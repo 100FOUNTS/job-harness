@@ -420,6 +420,14 @@ def route_of(ad: dict[str, Any]) -> dict[str, str]:
             "apply_gate": ad.get("apply_gate") or ""}
 
 
+def since_of(a: dict[str, Any], sent: str) -> str:
+    """The day the card entered its current column, for the board's per-day filter: the send date in Applied, otherwise
+    the latest history entry with the current status, otherwise the day the ad was listed."""
+    if column(a["status"]) == "sent" and sent:
+        return sent
+    return next((h["date"][:10] for h in reversed(a.get("history") or []) if h.get("status") == a["status"] and h.get("date")), a["date"])
+
+
 def data(slug: str) -> dict[str, Any]:
     items = package_items(slug)
     all_apps = load(slug)
@@ -435,7 +443,7 @@ def data(slug: str) -> dict[str, Any]:
         apps.append({"key": a["key"], "title": a["title"], "company": a.get("company") or "", "url": a["url"],
                      "platform": a["platform"], "status": a["status"], "col": column(a["status"]), "fit": a.get("fit"),
                      "track": a.get("track") or "", "location": a.get("location") or "", "date": a["date"],
-                     "sent": sent, "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
+                     "sent": sent, "since": since_of(a, sent), "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
                      "match": c["match_pct"] if c else None, "gaps": (c or {}).get("gaps", [])[:3],
                      "have_it": (c or {}).get("have_it", [])[:3],
                      "tailored": any("tailored" in (h.get("note") or "") for h in a["history"]),

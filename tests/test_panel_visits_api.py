@@ -140,5 +140,15 @@ class MapTilesTests(unittest.TestCase):
         self.assertNotIn("{s}.tile.openstreetmap", call)
 
 
+class SinceTests(unittest.TestCase):
+    """The board's per-day filter for Applied, Interview, Offer and Closed uses the day the card entered its column."""
+    def test_since_of(self):
+        import panel
+        h = [{"status": "applied", "date": "2026-11-20T09:00"}, {"status": "interview", "date": "2026-11-25T10:00"}]
+        self.assertEqual(panel.since_of({"status": "interview", "date": "2026-11-18", "history": h}, "2026-11-20"), "2026-11-25")
+        self.assertEqual(panel.since_of({"status": "applied", "date": "2026-11-18", "history": h}, "2026-11-20"), "2026-11-20")
+        self.assertEqual(panel.since_of({"status": "rejected", "date": "2026-11-18", "history": h}, "2026-11-20"), "2026-11-18")
+
+
 if __name__ == "__main__":
     unittest.main()

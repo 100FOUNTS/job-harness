@@ -463,6 +463,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const daysTo = iso => iso ? Math.round((new Date(iso + "T00:00:00") - today) / 864e5) : null;
+const localIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const fmt = iso => iso ? new Date(iso + "T00:00:00").toLocaleDateString("en-AU", {day: "numeric", month: "short"}) : "";
 const icon = {
   cal: '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -485,7 +486,7 @@ const S = {view: "board", city: "", plat: "", track: "", min: 0, q: "", focus: n
 try { Object.assign(S, JSON.parse(localStorage.getItem("panel-v2") || "{}"), {open: null, focus: null, q: ""}); } catch (e) {}
 const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile"};
 if (HASH[location.hash]) S.view = HASH[location.hash];
-const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, city: S.city, plat: S.plat, track: S.track, sp: S.sp, min: S.min, csort: S.csort, noagency: S.noagency, todoDay: S.todoDay, vis: S.vis})); } catch (e) {} };
+const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, city: S.city, plat: S.plat, track: S.track, sp: S.sp, min: S.min, csort: S.csort, noagency: S.noagency, todoDay: S.todoDay, colDay: S.colDay, vis: S.vis})); } catch (e) {} };
 try { const t = localStorage.getItem("panel-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 
 const TOP_N = 15;
@@ -610,9 +611,18 @@ function board() {
         ${shown.slice(0, slim).map(card).join("") || `<div class="empty">${emptyMsg}</div>`}
         ${shown.length > slim ? `<button class="more" data-more="todo">Show ${shown.length - slim} more</button>` : ""}</section>`;
     }
+    /* the other columns: every day by default; the selector narrows to the day the card entered the column */
+    const cdays = [...new Set(g.map(a => a.since).filter(Boolean))].sort().reverse(), cd = S.colDay || {};
+    const cpick = cdays.includes(cd[id]) ? cd[id] : "all", shownC = cpick === "all" ? g : g.filter(a => a.since === cpick);
+    const climit = S.expanded[id] ? shownC.length : PER_COL, verb = {sent: "Applied", interview: "Moved here", offer: "Moved here", closed: "Closed"}[id];
+    const copt = (v, label, n) => `<option value="${v}" ${cpick === v ? "selected" : ""}>${label} (${n})</option>`;
+    const cselect = g.length ? `<label class="field" style="font-size:12px">${verb} <select class="colday" data-colday="${id}" aria-label="${name}: which day">`
+      + copt("all", "All days", g.length)
+      + cdays.map(d => copt(d, d === localIso() ? "Today" : fmt(d), g.filter(a => a.since === d).length)).join("") + `</select></label>` : "";
     return `<section class="col" data-col="${id}" aria-label="${name}"><h2>${name} <span class="num">${g.length}</span></h2>
-      ${g.slice(0, lim).map(card).join("") || `<div class="empty">${empty}</div>`}
-      ${g.length > lim ? `<button class="more" data-more="${id}">Show ${g.length - lim} more</button>` : ""}</section>`;
+      ${cselect}
+      ${shownC.slice(0, climit).map(card).join("") || `<div class="empty">${g.length ? "Nothing on that day with these filters." : empty}</div>`}
+      ${shownC.length > climit ? `<button class="more" data-more="${id}">Show ${shownC.length - climit} more</button>` : ""}</section>`;
   }).join("");
   $("#main").innerHTML = `<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
   $("#keys").innerHTML = `<b style="color:var(--ink)">Shortcuts</b><span><kbd>/</kbd> search</span><span><kbd>J</kbd> <kbd>K</kbd> move</span><span><kbd>Enter</kbd> details</span><span><kbd>A</kbd> I applied</span><span><kbd>X</kbd> drop (not interested)</span><span><kbd>1</kbd>–<kbd>5</kbd> move to column</span>${D.local ? `<span><kbd>O</kbd> open folder</span>` : ""}<span><kbd>T</kbd> <kbd>E</kbd> <kbd>C</kbd> <kbd>D</kbd> views</span><span><kbd>?</kbd> help</span>`;
@@ -1239,7 +1249,7 @@ async function setStatus(key, opts) {
   try {
     const r = await post("/status", {key, ...opts});
     if (a) { a.status = r.status; a.col = Object.entries({todo: ["prepared", "dry-run", "manual-review", "shortlisted"], sent: ["applied", "submitted"], interview: ["interview"], offer: ["offer", "hired"], closed: ["closed", "rejected", "no-response", "withdrawn"]}).find(([, v]) => v.includes(r.status))?.[0] || null;
-      if (a.col === "sent" && !a.sent) a.sent = new Date().toISOString().slice(0, 10); if (!a.col) D.apps = D.apps.filter(x => x !== a); }
+      if (a.col === "sent" && !a.sent) a.sent = new Date().toISOString().slice(0, 10); if (a.col) a.since = a.col === "sent" ? a.sent : localIso(); if (!a.col) D.apps = D.apps.filter(x => x !== a); }
     toast(`${a ? a.title : "Application"}: ${STATUS[r.status] || r.status}`);
     if (S.open === key) { S.job.col = a?.col; S.job.status = r.status; await openDetail(key, S.tab); }
     render();
@@ -1306,6 +1316,7 @@ document.addEventListener("input", e => {
   if (e.target.id === "min") { S.min = +e.target.value; e.target.nextElementSibling.textContent = S.min; save(); S.view === "companies" ? companiesView() : board(); }
 });
 document.addEventListener("change", async e => {
+  if (e.target.dataset?.colday) { S.colDay = {...(S.colDay || {}), [e.target.dataset.colday]: e.target.value}; S.expanded[e.target.dataset.colday] = false; save(); board(); return; }
   if (e.target.id === "tododay") { S.todoDay = e.target.value; S.expanded.todo = false; save(); board(); return; }
   if (e.target.id === "noagency") { S.noagency = e.target.checked; save(); companiesView(); return; }
   if (e.target.id === "cand") location.search = "?slug=" + encodeURIComponent(e.target.value);
