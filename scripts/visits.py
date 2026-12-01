@@ -587,6 +587,43 @@ def verified_elsewhere(slug: str, key: str) -> dict[str, Any] | None:
     return None
 
 
+_UNIT = re.compile(r"^\s*(level|lvl|l|suite|ste|unit|floor|ground floor|ground|gf|shop|office|tenancy|building|bldg)\b\.?\s*[\w-]*\s*$", re.I)
+_UNIT_SLASH = re.compile(r"^\s*(?:(?:level|lvl|l|suite|unit|shop)\s*)?[\w-]+\s*/\s*(?=\d)", re.I)
+
+
+def address_queries(address: str) -> list[str]:
+    """Nominatim finds a street, not an office: the address as typed, then without the level/suite/unit parts and
+    building names ("Level 12, Parmelia House, 191 St Georges Terrace, Perth WA 6000" -> "191 St Georges Terrace,
+    Perth WA 6000"), then with "WA" spelt out. Each ends in ", Australia"."""
+    address = " ".join((address or "").split())
+    if not address:
+        return []
+    parts = [p.strip() for p in address.split(",") if p.strip()]
+    while len(parts) > 1 and any(re.match(r"\d", p) for p in parts[1:]) and not re.match(r"\d", parts[0]) \
+            and not _UNIT_SLASH.match(parts[0]):
+        parts.pop(0)                                       # "Level 3", "Tower 2", "QV1", "Parmelia House": up to the street number
+    if parts:
+        parts[0] = _UNIT_SLASH.sub("", parts[0])            # "Level 12/191 St Georges Tce", "3/45 Hay St"
+        parts[0] = re.sub(r"^\s*(level|suite|unit|floor)\s+\w+\s+(?=\d)", "", parts[0], flags=re.I)
+    street = ", ".join(parts)
+    out = []
+    no_number = re.sub(r"^\d+[\w-]*\s+", "", street)     # last resort: the street itself (the card keeps the full address)
+    for q in (address, street, re.sub(r"\bWA\b", "Western Australia", street), no_number):
+        q = q if re.search(r"\baustralia\b", q, re.I) else f"{q}, Australia"
+        if q not in out:
+            out.append(q)
+    return out
+
+
+def geocode_address(address: str) -> dict[str, Any] | None:
+    """The first hit among address_queries(address)."""
+    for q in address_queries(address):
+        hit = geocode(q)
+        if hit:
+            return hit
+    return None
+
+
 def name_matches(company: str, display: str) -> bool:
     """A name search hit counts only when the place's own name (the first part of Nominatim's display name) begins with
     the employer's name, word for word: "Rio Tinto, 37 Belmont Avenue" for Rio Tinto, but not "Marmion Street After
@@ -614,7 +651,7 @@ def locate(slug: str, city: str, limit: int = 40) -> dict[str, Any]:
                          note=str(known.get("note") or "")[:MAX_ADDRESS])
             found += 1
             continue
-        hit = geocode(have["address"] if have.get("address") else f"{c['company']}, {city}, Australia")
+        hit = geocode_address(have["address"]) if have.get("address") else geocode(f"{c['company']}, {city}, Australia")
         if not hit or (centre and km(centre["lat"], centre["lon"], hit["lat"], hit["lon"]) > MAX_KM_FROM_CITY) \
                 or (not have.get("address") and not name_matches(c["company"], hit.get("display", ""))):
             missing.append(c["company"])
@@ -633,8 +670,7 @@ def set_address(slug: str, company: str, city: str, address: str) -> dict[str, A
     address = _text(address, MAX_ADDRESS)
     if not address or not (company or "").strip() or not (city or "").strip():
         return {"ok": False, "error": "company, city and address are required", "place": None}
-    query = address if re.search(r"\baustralia\b", address, re.I) else f"{address}, Australia"
-    hit = geocode(query)
+    hit = geocode_address(address)
     if hit:
         return {"ok": True, "place": _store_place(slug, company, city, address=address, lat=hit["lat"], lon=hit["lon"],
                                                    source="manual", confidence="exact")}

@@ -460,6 +460,20 @@ class TestPlacesWrite(VBase):
                                                                         "display": "Marmion Street After Fortescue Street, East Fremantle"}):
             self.assertEqual(self.v.locate("ana", "Perth"), {"found": 0, "missing": ["Fortescue"]})
 
+    def test_address_queries_drop_levels_and_building_names(self):
+        q = self.v.address_queries
+        self.assertEqual(q("Level 12, Parmelia House, 191 St Georges Terrace, Perth WA 6000"),
+                         ["Level 12, Parmelia House, 191 St Georges Terrace, Perth WA 6000, Australia",
+                          "191 St Georges Terrace, Perth WA 6000, Australia",
+                          "191 St Georges Terrace, Perth Western Australia 6000",
+                          "St Georges Terrace, Perth WA 6000, Australia"])
+        self.assertEqual(q("Level 3/45 Hay St, Perth WA 6000")[1], "45 Hay St, Perth WA 6000, Australia")
+        self.assertEqual(q("Ground Floor, 256 St Georges Terrace, Perth WA 6000")[1], "256 St Georges Terrace, Perth WA 6000, Australia")
+        self.assertEqual(q("Level 9, Tower 2, Brookfield Place, 123 St Georges Terrace, Perth WA 6000")[1], "123 St Georges Terrace, Perth WA 6000, Australia")
+        self.assertEqual(q("QV1, Level 33, 250 St Georges Terrace, Perth WA 6000")[1], "250 St Georges Terrace, Perth WA 6000, Australia")
+        self.assertEqual(q("9 Hay St, Perth, Australia"), ["9 Hay St, Perth, Australia", "Hay St, Perth, Australia"])
+        self.assertEqual(q(""), [])
+
     def test_locate_reuses_an_exact_address_another_person_has(self):
         self.ad("Acme", fit=90)
         other = self.v.cand_dir("ana").parent / "bo"
@@ -483,7 +497,7 @@ class TestPlacesWrite(VBase):
             self.v.set_address("ana", "Beta", "Perth", "9 Hay St")          # address without coordinates
         with unittest.mock.patch.object(self.v, "geocode", return_value={"lat": 1.0, "lon": 2.0, "display": ""}) as g:
             self.v.locate("ana", "Perth", limit=5)
-        self.assertIn(unittest.mock.call("9 Hay St"), g.call_args_list)
+        self.assertIn(unittest.mock.call("9 Hay St, Australia"), g.call_args_list)
         beta = next(c for c in self.v.places("ana", "Perth")["companies"] if c["company"] == "Beta")["place"]
         self.assertEqual((beta["address"], beta["lat"], beta["source"]), ("9 Hay St", 1.0, "manual"))
 
