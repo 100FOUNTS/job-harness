@@ -448,6 +448,31 @@ class TestPlacesWrite(VBase):
         self.assertEqual(by["Gamma"]["source"], "manual")                   # untouched
         self.assertEqual(self.v.places("ana", "Perth")["missing"], 1)
 
+    def test_a_name_search_hit_must_carry_the_employer_name(self):
+        for company, display, ok in [("Rio Tinto", "Rio Tinto, 37, Belmont Avenue, Perth", True),
+                                     ("Sandvik", "Sandvik Rock Processing, 17 Marriott Road", True),
+                                     ("Fortescue", "Marmion Street After Fortescue Street, East Fremantle", False),
+                                     ("Verse", "Candy Verse, 273, William Street, Perth", False),
+                                     ("RAC WA", "RAC Arena, 700, Wellington Street, Perth", False), ("Acme", "", False)]:
+            self.assertEqual(self.v.name_matches(company, display), ok, (company, display))
+        self.ad("Fortescue", fit=90)
+        with unittest.mock.patch.object(self.v, "geocode", return_value={"lat": -32.0, "lon": 115.77,
+                                                                        "display": "Marmion Street After Fortescue Street, East Fremantle"}):
+            self.assertEqual(self.v.locate("ana", "Perth"), {"found": 0, "missing": ["Fortescue"]})
+
+    def test_locate_reuses_an_exact_address_another_person_has(self):
+        self.ad("Acme", fit=90)
+        other = self.v.cand_dir("ana").parent / "bo"
+        other.mkdir(parents=True, exist_ok=True)
+        (other / "places.json").write_text(json.dumps({"version": 1, "places": {self.v.key_of("Acme", "Perth"): {
+            "company": "Acme", "city": "Perth", "address": "1 Hay St, Perth WA 6000", "lat": -31.95, "lon": 115.86,
+            "source": "import", "confidence": "exact", "zone": "CBD", "note": ""}}}), encoding="utf-8")
+        with unittest.mock.patch.object(self.v, "geocode", return_value=None) as g:
+            self.assertEqual(self.v.locate("ana", "Perth"), {"found": 1, "missing": []})
+        self.assertNotIn(unittest.mock.call("Acme, Perth, Australia"), g.call_args_list)
+        acme = self.v.places("ana", "Perth")["companies"][0]["place"]
+        self.assertEqual((acme["address"], acme["confidence"], acme["zone"]), ("1 Hay St, Perth WA 6000", "exact", "CBD"))
+
     def test_locate_respects_limit_and_geocodes_a_saved_address_first(self):
         self.ad("Acme", fit=90)
         self.ad("Beta", fit=80)
@@ -465,7 +490,7 @@ class TestPlacesWrite(VBase):
     def test_locate_rejects_a_match_far_from_the_city(self):
         self.ad("Acme", fit=90)
         self.ad("Beta", fit=80)
-        perth, near, far = {"lat": -31.95, "lon": 115.86, "display": "Perth"}, {"lat": -31.90, "lon": 115.80, "display": "1 Tce, Perth"}, \
+        perth, near, far = {"lat": -31.95, "lon": 115.86, "display": "Perth"}, {"lat": -31.90, "lon": 115.80, "display": "Acme, 1 Tce, Perth"}, \
             {"lat": -34.93, "lon": 138.60, "display": "Adelaide"}
 
         def fake(q):
@@ -473,7 +498,7 @@ class TestPlacesWrite(VBase):
         with unittest.mock.patch.object(self.v, "geocode", side_effect=fake):
             self.assertEqual(self.v.locate("ana", "Perth"), {"found": 1, "missing": ["Beta"]})
         acme = next(c for c in self.v.places("ana", "Perth")["companies"] if c["company"] == "Acme")["place"]
-        self.assertEqual(acme["address"], "1 Tce, Perth")                    # what the map matched, so the person can check it
+        self.assertEqual(acme["address"], "Acme, 1 Tce, Perth")                    # what the map matched, so the person can check it
         self.assertLess(self.v.km(-31.95, 115.86, -34.93, 138.60), 2200)
         self.assertGreater(self.v.km(-31.95, 115.86, -34.93, 138.60), 2000)
 

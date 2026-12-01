@@ -571,6 +571,32 @@ def km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 6371.0 * 2 * math.asin(math.sqrt(min(1.0, a)))
 
 
+def verified_elsewhere(slug: str, key: str) -> dict[str, Any] | None:
+    """An office another person on this machine already has with an exact address (researched or typed), so a second
+    candidate looking at the same employer gets the checked address, not a fresh name guess."""
+    for d in sorted(cand_dir(slug).parent.iterdir()):
+        if d.name == slug or not (d / "places.json").is_file():
+            continue
+        try:
+            rec = (read_json(d / "places.json", {}).get("places") or {}).get(key)
+        except Exception:
+            continue
+        if isinstance(rec, dict) and rec.get("confidence") == "exact" and isinstance(rec.get("lat"), (int, float)) \
+                and isinstance(rec.get("lon"), (int, float)) and rec.get("address"):
+            return rec
+    return None
+
+
+def name_matches(company: str, display: str) -> bool:
+    """A name search hit counts only when the place's own name (the first part of Nominatim's display name) begins with
+    the employer's name, word for word: "Rio Tinto, 37 Belmont Avenue" for Rio Tinto, but not "Marmion Street After
+    Fortescue Street" (a bus stop) for Fortescue, "Candy Verse" for Verse or "RAC Arena" for RAC WA."""
+    from sponsors import core, normalize
+    want = (core(normalize(company)) or normalize(company)).split()
+    name = normalize((display or "").split(",")[0]).split()
+    return bool(want) and name[:len(want)] == want
+
+
 def locate(slug: str, city: str, limit: int = 40) -> dict[str, Any]:
     """Look up the offices of the city's employers that have no coordinates yet (at most `limit`, best first): the
     address when there is one, else "<company>, <city>, Australia". What is found is stored as source 'nominatim',
@@ -581,8 +607,16 @@ def locate(slug: str, city: str, limit: int = 40) -> dict[str, Any]:
     centre = geocode(f"{city}, Australia") if todo else None   # a name search can land in another town: keep hits near the city
     for c in todo:
         have = c["place"] or {}
+        known = None if have.get("address") else verified_elsewhere(slug, key_of(c["company"], city))
+        if known:
+            _store_place(slug, c["company"], city, lat=known["lat"], lon=known["lon"], address=str(known["address"])[:MAX_ADDRESS],
+                         source=known.get("source") or "import", confidence="exact", zone=str(known.get("zone") or "")[:60],
+                         note=str(known.get("note") or "")[:MAX_ADDRESS])
+            found += 1
+            continue
         hit = geocode(have["address"] if have.get("address") else f"{c['company']}, {city}, Australia")
-        if not hit or (centre and km(centre["lat"], centre["lon"], hit["lat"], hit["lon"]) > MAX_KM_FROM_CITY):
+        if not hit or (centre and km(centre["lat"], centre["lon"], hit["lat"], hit["lon"]) > MAX_KM_FROM_CITY) \
+                or (not have.get("address") and not name_matches(c["company"], hit.get("display", ""))):
             missing.append(c["company"])
             continue
         _store_place(slug, c["company"], city, lat=hit["lat"], lon=hit["lon"], source=have.get("source") or "nominatim",
