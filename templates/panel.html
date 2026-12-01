@@ -729,6 +729,8 @@ const vSel = () => Array.isArray(vs().tracks) ? vs().tracks : [];
 const vAg = () => { const a = vs().agencies; return a === "all" || a === false ? "all" : a === "only" ? "only" : "hide"; };
 const vAgOk = c => vAg() === "all" || (vAg() === "only" ? c.agency : !c.agency);
 const VSORT = [["priority", "Most relevant"], ["best", "Best score"], ["ads", "Most ads"], ["name", "Name (A–Z)"]];
+const VTOP = [[0, "All"], [10, "Top 10"], [20, "Top 20"], [30, "Top 30"], [50, "Top 50"]];
+const vTopN = () => VTOP.some(([n]) => n === +vs().top) ? +vs().top : 0;   /* the first N in the chosen order, on the list AND the map */
 const vSortKey = () => VSORT.some(([k]) => k === vs().sort) ? vs().sort : "priority";
 const vHasCoords = c => !!c.place && c.place.lat != null && c.place.lon != null && c.place.lat !== "" && c.place.lon !== "" && Number.isFinite(+c.place.lat) && Number.isFinite(+c.place.lon);
 const vTrackLabel = t => t.length <= 3 ? t.toUpperCase() : t[0].toUpperCase() + t.slice(1);
@@ -830,6 +832,8 @@ function vCompute() {
   rows = [...rows].sort(by);
   if (V.near && V.me) rows.sort((a, b) => (a._d ?? 1e9) - (b._d ?? 1e9));
   else if (!st) rows = [...rows.filter(c => c.visit.stage !== "skip"), ...rows.filter(c => c.visit.stage === "skip")];
+  const top = vTopN();
+  if (top) { const pinned = rows.find(c => c.key === V.pin); rows = rows.slice(0, top); if (pinned && !rows.includes(pinned)) rows.push(pinned); }
   V.shown = rows;
 }
 
@@ -1057,8 +1061,9 @@ function visitsView() {
     <div class="vbar">
       <label class="field">City <select id="vcity" class="input"></select></label>
       <div class="vtracks" id="vtracks" role="group" aria-label="Tracks"></div>
-      <label class="field">Show <select id="vagency" class="input">${[["hide", "Employers only"], ["all", "Employers and agencies"], ["only", "Recruitment agencies only"]].map(([v, l]) => `<option value="${v}" ${vAg() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Type <select id="vagency" class="input">${[["hide", "Employers only"], ["all", "Employers and agencies"], ["only", "Recruitment agencies only"]].map(([v, l]) => `<option value="${v}" ${vAg() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field">Sort <select id="vsort" class="input">${VSORT.map(([v, l]) => `<option value="${v}" ${vSortKey() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Show <select id="vtop" class="input" aria-label="How many employers, on the list and the map">${VTOP.map(([n, l]) => `<option value="${n}" ${vTopN() === n ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button class="btn" id="vnear" type="button" aria-pressed="false" ${window.isSecureContext && navigator.geolocation ? "" : "hidden"}>${icon.pin}<span> Near me</span></button>
       <button class="icon-btn" type="button" data-vrefresh="1" aria-label="Refresh the list" title="Refresh">${icon.refresh}</button>
     </div>
@@ -1098,7 +1103,8 @@ function vBind() {
     const t = e.target;
     if (t.id === "vcity") { V.city = t.value; vs().city = V.city; save(); V.tracks = []; V.data = null; V.open = new Set(); V.selected = ""; vCompute(); vTrackChips(); vStageChips(); vFunnel(); vMarkers(false); vLoad(); return; }
     if (t.id === "vagency") { vs().agencies = t.value; V.pin = ""; save(); vFilterChanged(true); return; }
-    if (t.id === "vsort") { vs().sort = t.value; save(); vFilterChanged(false); return; }
+    if (t.id === "vsort") { vs().sort = t.value; save(); vFilterChanged(!!vTopN()); return; }
+    if (t.id === "vtop") { vs().top = +t.value; V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.dataset.vnote !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "note", t.value); return; }
     if (t.dataset.vcontact !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "contact", t.value); }
   });
