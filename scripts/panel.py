@@ -387,8 +387,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
             g["titles"].append(title)
         g["last"] = max(g["last"], seen or "")
         g["cities"].update(c for c in ("Perth", "Adelaide") if c.lower() in (location or "").lower())
-    agency = re.compile(r"(?i)recruit|talent|staff|personnel|people(bank)?\b|hays|randstad|hudson|robert half|"
-                        r"chandler macleod|paxus|halcyon|sharp ?& ?carter|michael page|adecco|manpower|\bhire")
+    from visits import AGENCY_RX as agency            # one list of recruiters for the Companies and Visits views
     out = []
     for g in groups.values():
         sp = lookup(g["company"])

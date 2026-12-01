@@ -72,7 +72,10 @@ CITIES = ("Perth", "Adelaide", "Sydney", "Melbourne", "Brisbane", "Canberra", "H
 CITY_RX = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(c) for c in sorted(CITIES, key=len, reverse=True)) + r")(?![A-Za-z])",
                      re.IGNORECASE)
 AGENCY_RX = re.compile(r"(?i)recruit|talent|staff|personnel|people(bank)?\b|hays|randstad|hudson|robert half|"
-                       r"chandler macleod|paxus|halcyon|sharp ?& ?carter|michael page|adecco|manpower|\bhire")
+                       r"chandler macleod|paxus|halcyon|sharp ?& ?carter|michael page|adecco|manpower|\bhire|robert walters|"
+                       r"hydra search|m ?& ?t resources|airswift|fircroft|persol|professional search group|beacham|"
+                       r"zone it solutions|whizdom|kelly services|korn ferry|davidson|julia ross|clicks it|finite it|"
+                       r"modis|akkodis|ignite|programmed|^verse( group)?$")
 MAX_TEXT = 2000                  # notes and contacts: a few lines, not a document
 MAX_ADDRESS = 300
 NOMINATIM = "https://nominatim.openstreetmap.org/search"

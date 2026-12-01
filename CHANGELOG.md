@@ -13,6 +13,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - `/job-visits <slug> [city]`: Claude fills in missing office addresses from official sources, proposes a route by zone and records what happened at each visit.
 - **The panel away from home.** `job panel --set-password` (an interactive terminal only, so an agent cannot set it; scrypt hash, or PBKDF2-SHA256 on a Python without scrypt such as macOS's own 3.9, in `~/.config/job-harness/panel_auth.json`, mode 0600) and `job panel --remote`: the panel, still bound to 127.0.0.1, is served through a free Cloudflare quick tunnel (`cloudflared`, no account) at a new `https://….trycloudflare.com` address on every start. Requests through the tunnel need a login: sessions in memory for 14 days (HttpOnly, Secure, SameSite=Lax cookie), 5 failed logins per address per 15 minutes and 30 per hour overall, the page's token on every POST, and "open folder" refused. Requests on the computer itself work as before. On macOS the computer is kept from idle sleep while it runs. *Log out* in the header ends a phone's session.
 - `job doctor` lists `cloudflared` as optional.
+- Visits: sort by most relevant, best score, most ads or name, and show employers only, everything, or recruitment agencies only. More recruiters are recognised (Robert Walters, Airswift, NES Fircroft, PERSOL…), the same list in Companies and Visits.
 - Board: Applied, Interview, Offer and Closed have a day selector too (the day each card entered the column; all days by default).
 
 ### Fixed

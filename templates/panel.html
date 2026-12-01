@@ -725,7 +725,11 @@ const V = {slug: "", data: null, city: "", cities: [], tracks: [], loading: fals
 /* the chosen city, tracks, stage and agency toggle are remembered per candidate, in the same localStorage entry as the other filters */
 const vs = () => { const o = (S.vis = S.vis || {}); return o[D.slug] = o[D.slug] || {}; };
 const vSel = () => Array.isArray(vs().tracks) ? vs().tracks : [];
-const vHide = () => vs().agencies !== false;
+/* agencies: "hide" (employers only, the default), "all", or "only" (recruiters only); older saves held true/false */
+const vAg = () => { const a = vs().agencies; return a === "all" || a === false ? "all" : a === "only" ? "only" : "hide"; };
+const vAgOk = c => vAg() === "all" || (vAg() === "only" ? c.agency : !c.agency);
+const VSORT = [["priority", "Most relevant"], ["best", "Best score"], ["ads", "Most ads"], ["name", "Name (A–Z)"]];
+const vSortKey = () => VSORT.some(([k]) => k === vs().sort) ? vs().sort : "priority";
 const vHasCoords = c => !!c.place && c.place.lat != null && c.place.lon != null && c.place.lat !== "" && c.place.lon !== "" && Number.isFinite(+c.place.lat) && Number.isFinite(+c.place.lon);
 const vTrackLabel = t => t.length <= 3 ? t.toUpperCase() : t[0].toUpperCase() + t.slice(1);
 const vWhen = iso => { const d = new Date(iso); return isNaN(d) ? String(iso || "") : d.toLocaleString("en-AU", {day: "numeric", month: "short", hour: "numeric", minute: "2-digit"}); };
@@ -816,10 +820,14 @@ async function vLoad() {
 }
 function vCompute() {
   V.base = []; V.shown = []; if (!V.data) return;
-  const q = S.q.trim().toLowerCase(), hide = vHide(), st = vs().stage || "";
-  V.base = V.data.companies.filter(c => (!hide || !c.agency) && (!q || (c.company + " " + c.jobs.map(j => j.title).join(" ")).toLowerCase().includes(q)));
+  const q = S.q.trim().toLowerCase(), st = vs().stage || "", sk = vSortKey();
+  V.base = V.data.companies.filter(c => vAgOk(c) && (!q || (c.company + " " + c.jobs.map(j => j.title).join(" ")).toLowerCase().includes(q)));
   let rows = V.base.filter(c => !st || c.visit.stage === st || c.key === V.pin);
   rows.forEach(c => { c._d = V.near && V.me && vHasCoords(c) ? vDist(V.me, {lat: +c.place.lat, lon: +c.place.lon}) : null; });
+  const by = {priority: (a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (b.best ?? 0) - (a.best ?? 0) || b.ads - a.ads,
+    best: (a, b) => (b.best ?? 0) - (a.best ?? 0) || b.ads - a.ads, ads: (a, b) => b.ads - a.ads || (b.best ?? 0) - (a.best ?? 0),
+    name: (a, b) => a.company.localeCompare(b.company, "en", {sensitivity: "base"})}[sk];
+  rows = [...rows].sort(by);
   if (V.near && V.me) rows.sort((a, b) => (a._d ?? 1e9) - (b._d ?? 1e9));
   else if (!st) rows = [...rows.filter(c => c.visit.stage !== "skip"), ...rows.filter(c => c.visit.stage === "skip")];
   V.shown = rows;
@@ -850,7 +858,7 @@ function vStageChips() {
 }
 function vFunnelCounts() {
   /* same rule as visits.places(): skipped employers are out of EVERY step; the other four count what was REACHED (stage or history) */
-  const cs = (V.data ? V.data.companies : []).filter(c => (!vHide() || !c.agency) && c.visit.stage !== "skip");
+  const cs = (V.data ? V.data.companies : []).filter(c => vAgOk(c) && c.visit.stage !== "skip");
   return [["To visit", cs.length], ["Visited", cs.filter(c => vReached(c, VREACH.visited)).length], ["Received", cs.filter(c => vReached(c, VREACH.received)).length],
     ["Interview", cs.filter(c => vReached(c, VREACH.interview)).length], ["Offer", cs.filter(c => vReached(c, VREACH.offer)).length]];
 }
@@ -1049,7 +1057,8 @@ function visitsView() {
     <div class="vbar">
       <label class="field">City <select id="vcity" class="input"></select></label>
       <div class="vtracks" id="vtracks" role="group" aria-label="Tracks"></div>
-      <label class="field vchk"><input type="checkbox" id="vagency" ${vHide() ? "checked" : ""}> Hide agencies</label>
+      <label class="field">Show <select id="vagency" class="input">${[["hide", "Employers only"], ["all", "Employers and agencies"], ["only", "Recruitment agencies only"]].map(([v, l]) => `<option value="${v}" ${vAg() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field">Sort <select id="vsort" class="input">${VSORT.map(([v, l]) => `<option value="${v}" ${vSortKey() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button class="btn" id="vnear" type="button" aria-pressed="false" ${window.isSecureContext && navigator.geolocation ? "" : "hidden"}>${icon.pin}<span> Near me</span></button>
       <button class="icon-btn" type="button" data-vrefresh="1" aria-label="Refresh the list" title="Refresh">${icon.refresh}</button>
     </div>
@@ -1088,7 +1097,8 @@ function vBind() {
   main.addEventListener("change", e => {
     const t = e.target;
     if (t.id === "vcity") { V.city = t.value; vs().city = V.city; save(); V.tracks = []; V.data = null; V.open = new Set(); V.selected = ""; vCompute(); vTrackChips(); vStageChips(); vFunnel(); vMarkers(false); vLoad(); return; }
-    if (t.id === "vagency") { vs().agencies = t.checked; V.pin = ""; save(); vFilterChanged(true); return; }
+    if (t.id === "vagency") { vs().agencies = t.value; V.pin = ""; save(); vFilterChanged(true); return; }
+    if (t.id === "vsort") { vs().sort = t.value; save(); vFilterChanged(false); return; }
     if (t.dataset.vnote !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "note", t.value); return; }
     if (t.dataset.vcontact !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "contact", t.value); }
   });
