@@ -11,7 +11,7 @@ functions (set_status, set_note), the same rules as `job track` (limits, history
 drag between columns), career-ops web (Today), Jobscan and LinkedIn Job Match (why a job fits or was dropped).
 
 Views: Tablero (board), Embudo (funnel and calibration), Empresas (who publishes most, best fits, sponsor lists: the
-employers worth contacting in person), Descartados (dropped ads with the rule that dropped them, a 'maybe worth a look' list of near misses, and the
+employers worth contacting in person; the person's own favourites, starred, with their applications at a glance), Descartados (dropped ads with the rule that dropped them, a 'maybe worth a look' list of near misses, and the
 filter suggestions learned from rescues).
 GET  /?slug=<s>                 the page, with the board data embedded
 GET  /api/job?slug=&key=        one application in full: description, keyword coverage, documents, history, notes
@@ -20,6 +20,7 @@ GET  /api/data?slug=            the board data again (the page refreshes itself 
 GET  /api/profile?slug=         the candidate's setup at a glance (candidate_profile.py), read when the Profile tab opens
 GET  /draft?slug=&key=          a follow-up draft (.md/.txt) that the tracker entry points to, as plain text
 GET  /api/visits?slug=&city=&tracks=   companies to visit in person in a city (scripts/visits.py): map pins, ranking, visit funnel
+POST /favorite {slug,company,on[,note]}   star a company (scripts/favorites.py): on=false takes it off the list
 POST /status {slug,key,status}  POST /note {slug,key,text}  POST /rescue {slug,key[,track]}  POST /open {slug,key}
 POST /visit {slug,company,city,stage[,note]}  POST /visit-details {slug,company,city[,note,contact]}
 POST /visit-address {slug,company,city[,address | lat,lon[,address]]}   (the address is geocoded, outside the write lock)
@@ -403,6 +404,31 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     return sorted(out, key=lambda g: (-g["priority"], -(g["best"] or 0), -g["ads"]))[:150]
 
 
+def favorites_of(slug: str, apps: list[dict[str, Any]], comps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The person's favourite companies (favorites.py), each with its applications on the board by column, the last
+    time one moved, and the company's row in `companies` (priority, best score, qualifying ads) when it has one.
+    Marks `fav` on the board cards and company rows it matches (whole normalised name, as the block list)."""
+    import favorites
+    from blocklist import normalise
+    favs = favorites.load(slug)
+    keys = {normalise(f["name"]) for f in favs}
+    for x in apps:
+        x["fav"] = normalise(x["company"]) in keys
+    for g in comps:
+        g["fav"] = normalise(g["company"]) in keys
+    out = []
+    for f in favs:
+        k = normalise(f["name"])
+        mine = [a for a in apps if normalise(a["company"]) == k]
+        row = next((g for g in comps if normalise(g["company"]) == k), None)
+        cols = {c: sum(a["col"] == c for a in mine) for c in ("todo", "sent", "interview", "offer", "closed")}
+        out.append({"name": f["name"], "note": f.get("note", ""), "added": f.get("added", ""), "cols": cols,
+                    "last": max((a["since"] for a in mine), default=""), "follow_up": sum(a["follow_up"] for a in mine),
+                    "priority": row["priority"] if row else None, "best": row["best"] if row else None,
+                    "ads": row["ads"] if row else 0})
+    return out
+
+
 def sponsor_of(company: str) -> dict[str, str]:
     """How the company matches the visa sponsor lists, for the board card's icon (the person's eyes only): 'exact', 'likely'
     or 'possible' plus the listed name; empty without data or a match."""
@@ -450,6 +476,8 @@ def data(slug: str) -> dict[str, Any]:
                      "red_flags": red_flags_of(a), "follow_up": follow_up_due(a), "draft": draft_file(slug, a) is not None,
                      "new": a["date"] == today, **sponsor_of(a.get("company") or ""), **route_of(ad)})
     pending_answers = len(read_json(cand_dir(slug) / "pending_questions.json", {"questions": []}).get("questions", []))
+    comps = companies(slug)
+    favs = favorites_of(slug, apps, comps)
     return {"slug": slug, "name": read_json(cand_dir(slug) / "intake.json")["name"], "apps": apps,
             "state": summary(slug)["state"],
             "today": {"to_apply": sum(a["col"] == "todo" for a in apps), "new": sum(a["new"] for a in apps),
@@ -459,8 +487,8 @@ def data(slug: str) -> dict[str, Any]:
                       "pending_answers": pending_answers},
             "funnel": funnel(slug, all_apps), "dropped": dropped(slug),
             "dropped_by_you": dropped_by_you(all_apps), "maybes": maybes(slug),
-            "suggestions": [{"phrase": x["phrase"], "track": x["track"]} for x in suggest.pending(slug)], "companies": companies(slug),
-            "candidates": list_candidates(), "support_url": setting("JOB_SUPPORT_URL", SUPPORT_URL),
+            "suggestions": [{"phrase": x["phrase"], "track": x["track"]} for x in suggest.pending(slug)], "companies": comps,
+            "favorites": favs, "candidates": list_candidates(), "support_url": setting("JOB_SUPPORT_URL", SUPPORT_URL),
             "generated": datetime.now().strftime("%H:%M")}
 
 
@@ -1204,6 +1232,19 @@ class Handler(BaseHTTPRequestHandler):
                 with WRITE:
                     set_note(slug, key, body.get("text") or "")
                 return self.json({"ok": True})
+            if self.path == "/favorite":
+                import favorites
+                try:
+                    company, note = text_in(body, "company", 200, True), text_in(body, "note", 2000)
+                except BadInput as e:
+                    return self.json({"ok": False, "error": str(e)}, 400)
+                if not isinstance(body.get("on"), bool):
+                    return self.json({"ok": False, "error": "on must be true or false."}, 400)
+                assert company
+                with WRITE:
+                    if body["on"]:
+                        return self.json({"ok": True, "favorite": favorites.add(slug, company, note)})
+                    return self.json({"ok": True, "removed": favorites.remove(slug, company)})
             if self.path == "/rescue":
                 return self.json(rescue(slug, key, body.get("track")))
             if self.path == "/add-link":
