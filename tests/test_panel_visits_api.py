@@ -52,6 +52,43 @@ class VisitsApiTests(PanelBase):
         self.assertEqual((out["city"], out["companies"], out["cities"]), ("", [], []))
         self.v.places.assert_not_called()
 
+    def test_get_with_several_cities_merges_them(self):
+        def places(slug, city, tracks):
+            n = {"Perth": 2, "Adelaide": 1}[city]
+            return {"city": city, "tracks": ["software"] if city == "Perth" else ["data", "software"], "missing": n,
+                    "funnel": [["Companies", n], ["Visited", 1]],
+                    "companies": [{"company": f"{city} Co {i}", "city": city, "key": f"co{i}|{city}", "priority": 50 + 10 * i + (5 if city == "Adelaide" else 0),
+                                   "best": 80, "ads": 1} for i in range(n)]}
+        self.v.places.side_effect = places
+        with Server(self.panel, lan=False) as s:
+            code, _, raw = s.req("GET", "/api/visits?slug=ana&cities=Perth,%20Adelaide,")
+            out = json.loads(raw)
+            self.assertEqual(code, 200)
+            self.assertEqual(out["selected"], ["Perth", "Adelaide"])
+            self.assertEqual([c["company"] for c in out["companies"]], ["Perth Co 1", "Adelaide Co 0", "Perth Co 0"])   # by priority, across cities
+            self.assertEqual({c["city"] for c in out["companies"]}, {"Perth", "Adelaide"})
+            self.assertEqual(out["missing"], 3)
+            self.assertEqual(out["funnel"], [["Companies", 3], ["Visited", 2]])
+            self.assertEqual(out["tracks"], ["software", "data"])
+            self.assertEqual([c["city"] for c in out["cities"]], ["Perth", "Adelaide"])
+            self.v.places.reset_mock()
+            out = json.loads(s.req("GET", "/api/visits?slug=ana&cities=all&tracks=software")[2])
+        self.assertEqual(out["selected"], ["Perth", "Adelaide"])
+        self.assertEqual([c.args for c in self.v.places.call_args_list], [("ana", "Perth", ["software"]), ("ana", "Adelaide", ["software"])])
+
+    def test_the_single_city_answer_still_works_and_says_which_city_it_covers(self):
+        with Server(self.panel, lan=False) as s:
+            out = json.loads(s.req("GET", "/api/visits?slug=ana&city=Adelaide")[2])
+        self.assertEqual((out["city"], out["selected"]), ("Perth", ["Adelaide"]))      # `city` is what the mock returned; `selected` is what was asked
+        self.assertIn("funnel", out)
+
+    def test_too_many_cities_is_a_400_and_no_cities_found_is_empty(self):
+        with Server(self.panel, lan=False) as s:
+            self.assertEqual(s.req("GET", "/api/visits?slug=ana&cities=" + ",".join(f"c{i}" for i in range(80)))[0], 400)
+            self.v.cities.return_value = []
+            out = json.loads(s.req("GET", "/api/visits?slug=ana&cities=all")[2])
+        self.assertEqual((out["selected"], out["companies"], out["cities"]), ([], [], []))
+
     def test_get_validates_and_never_shows_a_stack_trace(self):
         with Server(self.panel, lan=False) as s:
             code, _, raw = s.req("GET", "/api/visits?slug=ana&city=" + "x" * 81)

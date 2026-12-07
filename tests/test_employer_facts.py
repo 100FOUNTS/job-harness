@@ -84,7 +84,7 @@ class TestCompanies(EBase):
         # every size the panel's filter offers is a value the data can carry
         page = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
         groups = page.split("const SIZE_GROUPS = [")[1].split("];")[0]
-        for size in {g["size"] for g in got.values()} - {"under-100", "probably-small"}:
+        for size in {g["size"] for g in got.values()} - {"under-100", "probably-small", "agency"}:     # agencies have their own filter
             self.assertIn(f'"{size}"', groups)
         self.assertIn('"small"', groups)
 
@@ -161,8 +161,7 @@ class TestVisits(EBase):
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_the_panels_javascript_ranks_and_filters_like_python(self):
         page = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
-        src = "\n".join(re.search(pat, page, re.S).group(0) for pat in (
-            r"const sizeGroupOk = [^\n]*\n", r"const vSmallRank = [^\n]*\n[^\n]*; };\n"))
+        src = re.search(r"/\* @engine-begin \*/(.*?)/\* @engine-end \*/", page, re.S).group(1)
         cases = [{"size": s, "hiring": h, "agency": a} for s in ("under-100", "probably-small", "100-249", "medium", "large",
                  "government", "agency") for h in ("high", "medium", "") for a in (False, True)]
         js = src + f"const cases = {json.dumps(cases)};" + """
@@ -176,13 +175,14 @@ console.log(JSON.stringify({rank: cases.map(vSmallRank), small: cases.map(c => s
 
     def test_the_page_has_the_controls_the_note_and_the_sort(self):
         page = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
-        self.assertIn('["small", "Small and hiring first"]', page)
+        self.assertIn('"sort.small": ["Pequeñas y que contratan primero", "Small and hiring first"]', page)
         self.assertIn("WGEA 2024-25", page)
         self.assertIn("not in WGEA", page)
-        for needle in ('id="csize"', 'id="chire"', 'id="vsize"', 'id="vhire"', "Only those that hire a lot",
-                       "external hires", "${sizeChip(c)}${hireChip(c)}", "<th>Size</th><th>Hires</th>"):
+        for needle in ('"f.hire": ["Contratan mucho", "Hire a lot"]', "external hires", "${sizeChip(c)}${hireChip(c)}", 'esc(t("co.th.size"))',
+                       'esc(t("co.th.hires"))', "const SIZE_GROUPS = ["):
             self.assertIn(needle, page)
-        self.assertEqual(page.count("aria-pressed=\"${!!vs().hire}\""), 1)
+        self.assertIn('"f.agency.opt.only"', page)
+        self.assertNotIn("Sponsors only", page)                      # not a sort any more: it is a filter
 
 
 class TestPackageLine(EBase):

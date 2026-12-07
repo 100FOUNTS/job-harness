@@ -548,7 +548,9 @@ def places(slug: str, city: str, tracks: list[str] | None = None, days: int = 60
                     t["best"] = j["fit"]
         sp = sponsors[k]
         key = f"{k}|{want}"
-        out.append({"key": key, "company": g["company"], "agency": bool(AGENCY_RX.search(g["company"])),
+        out.append({"key": key, "company": g["company"], "city": city, "agency": bool(AGENCY_RX.search(g["company"])),
+                    "sponsor": sp["match"] if sp else None, "sponsor_name": sp["names"][0] if sp else "",
+                    "sponsor_lists": sp["lists"] if sp else [],
                     **facts(g["company"], lang), "ads": len(jobs), "best": best, "avg": avg,
                     "priority": company_priority(len(jobs), avg, sp["match"] if sp else None, has_sp),
                     "by_track": by_track,

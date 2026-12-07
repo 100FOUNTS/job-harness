@@ -31,20 +31,20 @@ class TestSponsorIcon(Base):
     def test_without_sponsor_data_nothing_is_marked(self):
         import panel
         with unittest.mock.patch("sponsors._index", return_value=({}, {})):
-            self.assertEqual(panel.sponsor_of("Acme Pty Ltd"), {"sponsor_match": "", "sponsor_name": ""})
+            self.assertEqual(panel.sponsor_of("Acme Pty Ltd"), {"sponsor_match": "", "sponsor_name": "", "sponsor_lists": []})
 
     def test_page_shows_a_badge_for_every_level_and_a_filter_with_words(self):
         html = panel_page()
         card = html.split("function card(a)")[1].split("</article>")[0]
         self.assertIn("passport:", html)
         self.assertIn("passportq:", html)                                                  # a question mark for the weakest level
-        self.assertIn("const hasSponsor = a => !!SPONSOR_TIP[a.sponsor_match];", html)
+        self.assertIn("const hasSponsor = a => SPONSOR_KINDS.includes(a.sponsor_match);", html)
         for level in ("exact", "likely", "possible"):
-            self.assertIn(f"{level}: \"", html.split("const SPONSOR_TIP = {")[1].split("};")[0])
+            self.assertIn(f'"sp.tip.{level}"', html)
         self.assertIn("${sponsorBadge(a)}", card)
-        self.assertIn("if (S.sp && !hasSponsor(a)) return false;", html)
-        self.assertIn("Sponsor lists</button>", html)                                      # the filter explains the badge once
-        self.assertIn("if (t.dataset.sp) { toast(t.dataset.sp); return; }", html)          # tap explains it on a phone
+        self.assertIn("!spOk(a.sponsor_match, a.sponsor_lists, F)", html)                  # the board's sponsor filter is the shared one
+        self.assertIn('"f.sponsor.chip": ["En listas de sponsor", "On sponsor lists"]', html)
+        self.assertIn("if (el.dataset.sp) { toast(el.dataset.sp); return; }", html)          # tap explains it on a phone
         self.assertNotIn("sponsor</span>", card)
 
 
