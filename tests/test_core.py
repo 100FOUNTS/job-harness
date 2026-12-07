@@ -267,6 +267,19 @@ class TestAnswerEngine(Base):
                          "I have a qualification in engineering that isn't listed", "I don't have a qualification in engineering"])["answer"],
                          "I have a qualification in engineering that isn't listed")
 
+    def test_years_answered_by_the_person_win_over_the_cv(self):
+        from answer import decide
+        ans = json.loads((self.d / "answers.json").read_text(encoding="utf-8"))
+        ans["answers"] += [{"match": ["government sector"], "answer": "Less than 1 year", "years": True},
+                           {"match": ["mechanical fitter"], "answer": "No experience", "years": True},
+                           {"match": ["environmental engineer"], "answer": "5 years"}]          # no "years": the CV decides
+        (self.d / "answers.json").write_text(json.dumps(ans), encoding="utf-8")
+        opts = ["No experience", "Less than 1 year", "1 year", "2 years", "5 years"]
+        ask = lambda q: decide("ana", q, "select", opts)
+        self.assertEqual(ask("How many years of experience do you have in the Government Sector?")["answer"], "Less than 1 year")
+        self.assertEqual(ask("How many years' experience do you have as a mechanical fitter?")["answer"], "No experience")
+        self.assertEqual(ask("How many years of experience as an environmental engineer?")["answer"], "1 year")
+
     def test_advertised_salary_in_line(self):
         from answer import decide
         p = self.d / "intake.json"

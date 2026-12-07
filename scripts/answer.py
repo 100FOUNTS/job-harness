@@ -214,7 +214,12 @@ def to_option(ans: Any, options: list[str], prefer: list[str] | None = None) -> 
 
 def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
     if YEARS.search(q):                       # computed from the CV, never a generic number
-        kw = re.search(r"(?:as an?|in|with|of) ([a-z][a-z /&-]{2,40}?)(?:\?|$| role| position| work)", q.lower())
+        a = from_answers(slug, q)             # ...unless the person answered this one ("years": true in answers.json)
+        if a and a.get("years"):
+            ans = to_option(a.get("answer"), options, a.get("option_prefer"))
+            if ans is not None:
+                return {"answer": ans, "source": "answers.json", "confidence": "approved"}
+        kw =re.search(r"(?:as an?|in|with|of) ([a-z][a-z /&-]{2,40}?)(?:\?|$| role| position| work)", q.lower())
         yrs = experience_years(slug, kw.group(1) if kw else "")
         src = f"rule:years-from-cv ({yrs})"
         if yrs < 1 and kw and experience_years(slug) >= 1:
