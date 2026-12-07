@@ -507,7 +507,7 @@ const S = {view: "board", city: "", plat: "", track: "", min: 0, q: "", focus: n
 try { Object.assign(S, JSON.parse(localStorage.getItem("panel-v2") || "{}"), {open: null, focus: null, q: ""}); } catch (e) {}
 const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile"};
 if (HASH[location.hash]) S.view = HASH[location.hash];
-const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, city: S.city, plat: S.plat, track: S.track, sp: S.sp, fav: S.fav, min: S.min, csort: S.csort, noagency: S.noagency, todoDay: S.todoDay, colDay: S.colDay, vis: S.vis})); } catch (e) {} };
+const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, city: S.city, plat: S.plat, track: S.track, sp: S.sp, fav: S.fav, min: S.min, csort: S.csort, noagency: S.noagency, csize: S.csize, chire: S.chire, todoDay: S.todoDay, colDay: S.colDay, vis: S.vis})); } catch (e) {} };
 try { const t = localStorage.getItem("panel-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
 
 const TOP_N = 15;
@@ -684,6 +684,19 @@ const SPONSOR_TIP = {exact: "This company is on the visa sponsor lists (same nam
   likely: "This company is probably on the visa sponsor lists (same name without Pty/Ltd/Group). Only you see this.",
   possible: "This company might be on the visa sponsor lists: a listed name starts the same, so it may be a look-alike. Only you see this."};
 const hasSponsor = a => !!SPONSOR_TIP[a.sponsor_match];
+/* employer facts (employers.py: WGEA 2024-25 headcount and external appointments, public data). For the person's eyes only. */
+const SIZE_NOTE = "Size from WGEA 2024-25. “Probably small” = not in WGEA, which employers with 100+ staff must report to.";
+const SIZE_GROUPS = [["", "All sizes"], ["small", "Small (under 100 or probably small)"], ["100-249", "100–249"], ["medium", "Medium 250–999"], ["large", "Large 1000+"], ["government", "Government"], ["agency", "Agency"]];
+const sizeGroupOk = (c, f) => !f || (f === "small" ? c.size === "under-100" || c.size === "probably-small" : c.size === f);
+const empOk = (c, size, hire) => sizeGroupOk(c, size) && (!hire || c.hiring === "high");
+const hasEmp = list => list.some(c => c.size);
+const empTip = c => SIZE_NOTE + (c.n ? ` About ${c.n} employees.` : "") + (c.industry ? ` ${c.industry}.` : "") + (c.employer_match === "possible" ? " The match with the name is only possible." : "")
+  + (c.linkedin_size ? ` LinkedIn shows ${c.linkedin_size}.` : "");
+const sizeChip = c => c.size ? `<span class="tag" title="${esc(empTip(c))}">${esc(c.size_label || c.size)}</span>` : "";
+const hireChip = c => c.hires_rate != null ? `<span class="tag ${c.hiring === "high" ? "on" : ""}" title="${esc("Hires: external appointments in 2024-25 as a share of its staff (the whole group when it is part of one). " + (c.hiring_label ? "Level: " + c.hiring_label + "." : ""))}">${esc(c.hires_rate)}% external hires</span>` : "";
+const topOcc = c => (c.occ_top || []).map(o => `${OCC_NAME[o.key] || o.key} ${o.pct}%`).join(", ");
+const OCC_NAME = {prof: "professionals", tech: "technicians and trades", admin: "administrative", community: "community and personal service", labour: "labourers", sales: "sales", machinery: "machinery and drivers", managers: "managers", other: "other"};
+const empNote = `<p class="vhint" style="margin:0;font-size:12px;color:var(--muted)">${esc(SIZE_NOTE)} “Hires” is the share of staff appointed from outside in 2024-25. Only you see this.</p>`;
 const sponsorBadge = a => hasSponsor(a) ? `<button class="sp ${a.sponsor_match}" draggable="false" data-sp="${esc(SPONSOR_TIP[a.sponsor_match] + (a.sponsor_name ? " Listed as: " + a.sponsor_name + "." : ""))}" title="${esc(SPONSOR_TIP[a.sponsor_match])}" aria-label="${esc(SPONSOR_TIP[a.sponsor_match])}">${a.sponsor_match === "possible" ? icon.passportq : icon.passport}</button>` : "";
 /* How worth contacting an employer is (0 to 100): average score of its ads (half), number of ads (a third; full marks from 5, so a busy
    employer or agency cannot bury a better one), sponsor lists (a fifth). Without sponsor data the other two share the weight.
@@ -736,7 +749,7 @@ async function setFav(company, on, note) {
 }
 function companiesView() {
   const q = S.q.toLowerCase(), sort = ["priority", "best", "ads", "sponsor"].includes(S.csort) ? S.csort : "priority";
-  const rank = {exact: 0, likely: 1, possible: 2}, withSp = D.companies.some(g => g.sponsor);
+  const rank = {exact: 0, likely: 1, possible: 2}, withSp = D.companies.some(g => g.sponsor), withEmp = hasEmp(D.companies);
   /* the same filters as the board, applied to each company's qualifying ads, then counted again */
   let rows = D.companies.map(g => {
     const js = g.jobs.filter(j => (!S.city || j.city === S.city) && (!S.plat || j.platform === S.plat)
@@ -747,7 +760,7 @@ function companiesView() {
     return {...g, ads: js.length, best: best?.fit ?? null, avg, priority: priorityOf(js.length, avg, g.sponsor, withSp), best_url: best?.url || "",
       titles: [...new Set(js.map(j => j.title))].slice(0, 4), cities: [...new Set(js.map(j => j.city).filter(Boolean))],
       last: js.reduce((m, j) => j.seen > m ? j.seen : m, "")};
-  }).filter(g => g && (!q || (g.company + " " + g.titles.join(" ")).toLowerCase().includes(q)) && (!S.noagency || !g.agency) && (!S.fav || g.fav));
+  }).filter(g => g && (!q || (g.company + " " + g.titles.join(" ")).toLowerCase().includes(q)) && (!S.noagency || !g.agency) && (!S.fav || g.fav) && (!withEmp || empOk(g, S.csize, S.chire)));
   const tie = (a, b) => (b.best ?? 0) - (a.best ?? 0) || b.ads - a.ads;
   if (sort === "priority") rows.sort((a, b) => b.priority - a.priority || tie(a, b));
   else if (sort === "best") rows = rows.filter(g => g.best != null).sort((a, b) => b.best - a.best || b.ads - a.ads);
@@ -760,18 +773,23 @@ function companiesView() {
   $("#main").innerHTML = `<div class="page">${favSection(q)}<section class="panel"><h2>Companies to contact</h2>
     <p style="margin:0;color:var(--muted);font-size:13px">Only ads that passed your rules in the last 60 days count, and the filters above (city, source, track, minimum score) apply here too. <b>Priority</b> (0 to 100) mixes the average score of the company's ads, how many there are${withSp ? " and whether it is on a sponsor list" : ""}. The best score is shown but does not decide the order.</p>
     <div class="actions">${seg("priority", "By priority")}${seg("best", "Best score")}${seg("ads", "Most ads")}${seg("sponsor", "Sponsors only")}
-      <label class="field" style="margin-left:auto"><input type="checkbox" id="noagency" ${S.noagency ? "checked" : ""}> Hide recruitment agencies</label></div>
-    <div class="scroll"><table><thead><tr><th>Company</th><th class="r">Priority</th><th class="r">Best</th><th class="r">Average</th><th class="r">Ads</th>${withSp ? "<th>Sponsor lists (for you only)</th>" : ""}<th>Roles</th><th></th></tr></thead><tbody>
+      ${withEmp ? `<label class="field" style="margin-left:auto">Size <select id="csize" class="input" title="${esc(SIZE_NOTE)}">${SIZE_GROUPS.map(([v, l]) => `<option value="${v}" ${(S.csize || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field"><input type="checkbox" id="chire" ${S.chire ? "checked" : ""}> Only those that hire a lot</label>` : ""}
+      <label class="field" ${withEmp ? "" : `style="margin-left:auto"`}><input type="checkbox" id="noagency" ${S.noagency ? "checked" : ""}> Hide recruitment agencies</label></div>
+    <div class="scroll"><table><thead><tr><th>Company</th><th class="r">Priority</th><th class="r">Best</th><th class="r">Average</th><th class="r">Ads</th>${withEmp ? "<th>Size</th><th>Hires</th>" : ""}${withSp ? "<th>Sponsor lists (for you only)</th>" : ""}<th>Roles</th><th></th></tr></thead><tbody>
     ${rows.slice(0, 60).map(g => `<tr><td><b>${esc(g.company)}</b>${favBtn(g.company, g.fav)}${g.agency ? ` <span class="tag">Agency</span>` : ""}<br><small style="color:var(--muted)">${esc(g.cities.join(", ") || "—")} · seen ${fmt(g.last)}</small></td>
       <td class="r"><b class="num" title="${esc(why(g))}" style="display:inline-grid;height:30px;align-items:center">${g.priority}</b></td>
       <td class="r">${pill(g.best, "Best score among its ads")}</td>
       <td class="r">${pill(g.avg, "Average score of its ads")}</td>
       <td class="r num"><span style="display:inline-grid;height:30px;align-items:center">${g.ads}</span></td>
+      ${withEmp ? `<td>${sizeChip(g) || `<span style="color:var(--muted)">—</span>`}${topOcc(g) ? `<br><small style="color:var(--muted)">${esc(topOcc(g))}</small>` : ""}</td>
+      <td>${hireChip(g) || `<span style="color:var(--muted)">—</span>`}</td>` : ""}
       ${withSp ? `<td>${g.sponsor ? `<b>${SPONSOR[g.sponsor]}</b><br><small style="color:var(--muted)">${esc(g.sponsor_name)}</small>` : `<span style="color:var(--muted)">Not listed</span>`}</td>` : ""}
       <td style="max-width:300px">${esc(g.titles.join(" · "))}</td>
       <td><div class="actions" style="flex-wrap:nowrap"><a class="btn" href="${li(g.company)}" target="_blank" rel="noopener">Find a contact ${icon.ext}</a>${g.best_url ? `<a class="btn" href="${esc(g.best_url)}" target="_blank" rel="noopener">Best ad</a>` : ""}</div></td></tr>`).join("")
-      || `<tr><td colspan="${withSp ? 8 : 7}" style="color:var(--muted)">No company has qualifying ads with these filters.</td></tr>`}
+      || `<tr><td colspan="${7 + (withSp ? 1 : 0) + (withEmp ? 2 : 0)}" style="color:var(--muted)">No company has qualifying ads with these filters.</td></tr>`}
     </tbody></table></div>
+    ${withEmp ? empNote : ""}
     ${withSp ? `<p style="margin:0;font-size:12px;color:var(--muted)">"Sponsor lists" matches the name against the Home Affairs lists (2023 and 2025). Not being listed does not mean the employer does not sponsor. Never goes in a CV or letter.</p>` : ""}</section></div>`;
   $("#keys").innerHTML = "";
 }
@@ -794,7 +812,10 @@ const vSel = () => Array.isArray(vs().tracks) ? vs().tracks : [];
 /* agencies: "hide" (employers only, the default), "all", or "only" (recruiters only); older saves held true/false */
 const vAg = () => { const a = vs().agencies; return a === "all" || a === false ? "all" : a === "only" ? "only" : "hide"; };
 const vAgOk = c => vAg() === "all" || (vAg() === "only" ? c.agency : !c.agency);
-const VSORT = [["priority", "Most relevant"], ["best", "Best score"], ["ads", "Most ads"], ["name", "Name (A–Z)"]];
+const VSORT = [["priority", "Most relevant"], ["best", "Best score"], ["ads", "Most ads"], ["small", "Small and hiring first"], ["name", "Name (A–Z)"]];
+/* same rule as visits.small_first_rank: 0 small and hiring a lot, 1 small, 2 hiring a lot, 3 the rest, 4 government and agencies */
+const vSmallRank = c => { if (c.agency || c.size === "government" || c.size === "agency") return 4;
+  const small = c.size === "under-100" || c.size === "probably-small", high = c.hiring === "high"; return small && high ? 0 : small ? 1 : high ? 2 : 3; };
 const VTOP = [[0, "All"], [10, "Top 10"], [20, "Top 20"], [30, "Top 30"], [50, "Top 50"]];
 const vTopN = () => VTOP.some(([n]) => n === +vs().top) ? +vs().top : 0;   /* the first N in the chosen order, on the list AND the map */
 const vSortKey = () => VSORT.some(([k]) => k === vs().sort) ? vs().sort : "priority";
@@ -889,15 +910,16 @@ async function vLoad() {
 function vCompute() {
   V.base = []; V.shown = []; if (!V.data) return;
   const q = S.q.trim().toLowerCase(), st = vs().stage || "", sk = vSortKey();
-  const favs = new Set((D.favorites || []).map(f => normCo(f.name)));
+  const favs = new Set((D.favorites || []).map(f => normCo(f.name))), withEmp = hasEmp(V.data.companies);
   V.data.companies.forEach(c => { c.fav = favs.has(normCo(c.company)); });
-  V.base = V.data.companies.filter(c => vAgOk(c) && (!vs().fav || c.fav) && (!q || (c.company + " " + c.jobs.map(j => j.title).join(" ")).toLowerCase().includes(q)));
+  V.base = V.data.companies.filter(c => vAgOk(c) && (!vs().fav || c.fav) && (!withEmp || empOk(c, vs().size, vs().hire)) && (!q || (c.company + " " + c.jobs.map(j => j.title).join(" ")).toLowerCase().includes(q)));
   let rows = V.base.filter(c => !st || c.visit.stage === st || c.key === V.pin);
   rows.forEach(c => { c._d = V.near && V.me && vHasCoords(c) ? vDist(V.me, {lat: +c.place.lat, lon: +c.place.lon}) : null; });
   const by = {priority: (a, b) => (b.priority ?? 0) - (a.priority ?? 0) || (b.best ?? 0) - (a.best ?? 0) || b.ads - a.ads,
     best: (a, b) => (b.best ?? 0) - (a.best ?? 0) || b.ads - a.ads, ads: (a, b) => b.ads - a.ads || (b.best ?? 0) - (a.best ?? 0),
-    name: (a, b) => a.company.localeCompare(b.company, "en", {sensitivity: "base"})}[sk];
-  rows = [...rows].sort(by);
+    name: (a, b) => a.company.localeCompare(b.company, "en", {sensitivity: "base"})};
+  by.small = (a, b) => vSmallRank(a) - vSmallRank(b) || by.priority(a, b);
+  rows = [...rows].sort(by[sk]);
   if (V.near && V.me) rows.sort((a, b) => (a._d ?? 1e9) - (b._d ?? 1e9));
   else if (!st) rows = [...rows.filter(c => c.visit.stage !== "skip"), ...rows.filter(c => c.visit.stage === "skip")];
   const top = vTopN();
@@ -906,7 +928,12 @@ function vCompute() {
 }
 
 /* paint: controls, funnel, chips, list, map */
-function vPaint(fit) { vCompute(); vCities(); vTrackChips(); vStageChips(); vFunnel(); vStatus(); vList(); vMarkers(fit); vMeMarker(); }
+function vEmpControls() {
+  const on = !V.data || hasEmp(V.data.companies);          /* shown while loading, hidden once we know there is no directory */
+  ["vsizefield", "vhire"].forEach(id => { const el = $("#" + id); if (el) el.hidden = !on; });
+  const n = $("#vempnote"); if (n) n.hidden = !(V.data && hasEmp(V.data.companies));
+}
+function vPaint(fit) { vEmpControls(); vCompute(); vCities(); vTrackChips(); vStageChips(); vFunnel(); vStatus(); vList(); vMarkers(fit); vMeMarker(); }
 function vFilterChanged(fit) { vCompute(); vStageChips(); vFunnel(); vStatus(); vList(); vMarkers(fit); }
 function vCities() {
   const sel = $("#vcity"); if (!sel) return;
@@ -977,7 +1004,7 @@ function vCard(c) {
     <button class="vhead" type="button" id="vh-${i}" data-vtoggle="${esc(c.key)}" aria-expanded="${open}" ${open ? `aria-controls="vb-${i}"` : ""}>
       <span class="vmain"><b class="vname">${esc(c.company)}</b>${c.agency ? `<span class="tag">Agency</span>` : ""}${vPill(st)}</span>
       <span class="vsub">${sub}</span>
-      <span class="vmeta"><span class="num">${esc(c.ads)} ad${c.ads === 1 ? "" : "s"}${c.best != null ? " · best " + esc(c.best) : ""}</span>${tracks}</span>
+      <span class="vmeta"><span class="num">${esc(c.ads)} ad${c.ads === 1 ? "" : "s"}${c.best != null ? " · best " + esc(c.best) : ""}</span>${sizeChip(c)}${hireChip(c)}${tracks}</span>
     </button>${favBtn(c.company, c.fav)}${body}</article>`;
 }
 function vList() {
@@ -1132,6 +1159,8 @@ function visitsView() {
       <div class="vtracks" id="vtracks" role="group" aria-label="Tracks"></div>
       <label class="field">Type <select id="vagency" class="input">${[["hide", "Employers only"], ["all", "Employers and agencies"], ["only", "Recruitment agencies only"]].map(([v, l]) => `<option value="${v}" ${vAg() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="field">Sort <select id="vsort" class="input">${VSORT.map(([v, l]) => `<option value="${v}" ${vSortKey() === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="field" id="vsizefield">Size <select id="vsize" class="input" title="${esc(SIZE_NOTE)}">${SIZE_GROUPS.map(([v, l]) => `<option value="${v}" ${(vs().size || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <button class="chip" id="vhire" type="button" aria-pressed="${!!vs().hire}" title="Only employers that hire a lot from outside (25% or more of their staff were external appointments)">Hire a lot</button>
       <label class="field">Show <select id="vtop" class="input" aria-label="How many employers, on the list and the map">${VTOP.map(([n, l]) => `<option value="${n}" ${vTopN() === n ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <button class="chip" id="vfav" type="button" aria-pressed="${!!vs().fav}" title="Only your favourite companies" style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex;color:var(--star)">${icon.star}</span>Favourites</button>
       <button class="btn" id="vnear" type="button" aria-pressed="false" ${window.isSecureContext && navigator.geolocation ? "" : "hidden"}>${icon.pin}<span> Near me</span></button>
@@ -1140,6 +1169,7 @@ function visitsView() {
     <div class="vstages" id="vstages" role="group" aria-label="Filter by stage"></div>
     <ol class="vfun" id="vfun" aria-label="Visit funnel"></ol>
     <p class="vhint" id="vhint" role="status"></p>
+    <p class="vhint" id="vempnote" hidden>${esc(SIZE_NOTE)} “Hire a lot” means 25% or more of the staff were appointed from outside in 2024-25. Only you see this.</p>
     <p class="vhint vnomap" id="vnomap" role="status" hidden></p>
     <div class="vsplit" id="vsplit">
       <div class="vmapwrap"><div id="vmap" class="vmap" role="region" aria-label="Map of employers"></div><div class="vmapmsg" id="vmapmsg" role="status"></div></div>
@@ -1165,6 +1195,7 @@ function vBind() {
     if (t.dataset.vtrack !== undefined) { const sel = vSel(), k = t.dataset.vtrack; vs().tracks = sel.includes(k) ? sel.filter(x => x !== k) : [...sel, k]; save(); vTrackChips(); vLoad(); return; }
     if (t.dataset.vst !== undefined) { vs().stage = t.dataset.vst; V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.id === "vnear") { vNearMe(); return; }
+    if (t.id === "vhire") { vs().hire = !vs().hire; t.setAttribute("aria-pressed", String(vs().hire)); V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.id === "vfav") { vs().fav = !vs().fav; t.setAttribute("aria-pressed", String(vs().fav)); V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.dataset.vretry || t.dataset.vrefresh) { vLoad(); return; }
     if (t.dataset.vmore) { V.limit += 100; vList(); return; }
@@ -1175,6 +1206,7 @@ function vBind() {
     if (t.id === "vcity") { V.city = t.value; vs().city = V.city; save(); V.tracks = []; V.data = null; V.open = new Set(); V.selected = ""; vCompute(); vTrackChips(); vStageChips(); vFunnel(); vMarkers(false); vLoad(); return; }
     if (t.id === "vagency") { vs().agencies = t.value; V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.id === "vsort") { vs().sort = t.value; save(); vFilterChanged(!!vTopN()); return; }
+    if (t.id === "vsize") { vs().size = t.value; V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.id === "vtop") { vs().top = +t.value; V.pin = ""; save(); vFilterChanged(true); return; }
     if (t.dataset.vnote !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "note", t.value); return; }
     if (t.dataset.vcontact !== undefined) { const c = byKey(t); if (c) vSaveDetail(c, "contact", t.value); }
@@ -1303,6 +1335,7 @@ function drawer() {
       <div><span>How to apply</span><b>${esc(j.how || PLAT[j.platform] || j.platform)}</b></div>
       ${(() => { const r = D.apps.find(x => x.key === j.key); return r && APPLY_TAG[r.apply] ? `<div><span>Where it is applied for</span><b>${esc((GATE_TAG[r.apply_gate] || APPLY_TAG[r.apply])[0] + (r.apply_ats ? " · " + r.apply_ats : ""))}</b></div>` : ""; })()}
       <div><span>Sponsor lists (for you only)</span><b>${esc(j.sponsor || "No data")}</b></div>
+      ${j.employer ? `<div><span>Employer (for you only)</span><b>${esc(j.employer)}</b></div>` : ""}
       ${j.salary ? `<div><span>Salary</span><b>${esc(j.salary)}</b></div>` : ""}<div><span>Track</span><b>${esc(j.track || "—")}</b></div></section>`;
     body += `<section><h2>History</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(STATUS[h.status] || h.status)}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(h.note)}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;
   } else if (S.tab === "aviso") {
@@ -1411,6 +1444,7 @@ document.addEventListener("change", async e => {
   if (e.target.dataset?.favnote != null) { const name = e.target.dataset.favnote, note = e.target.value.trim();
     try { await post("/favorite", {company: name, on: true, note}); const f = D.favorites.find(x => x.name === name); if (f) f.note = note; toast("Note saved"); } catch (err) { toast("Could not save: " + err.message); } return; }
   if (e.target.id === "noagency") { S.noagency = e.target.checked; save(); companiesView(); return; }
+  if (e.target.id === "csize" || e.target.id === "chire") { const id = e.target.id; if (id === "csize") S.csize = e.target.value; else S.chire = e.target.checked; save(); companiesView(); $("#" + id)?.focus(); return; }
   if (e.target.id === "cand") location.search = "?slug=" + encodeURIComponent(e.target.value);
   if (e.target.id === "moveto" && S.job) await setStatus(S.job.key, {column: e.target.value});
 });

@@ -7,6 +7,7 @@
   job visits <slug> coords "Company" -31.95 115.86 --city Perth [--address "..."]    exact point, no geocoding
   job visits <slug> set "Company" visited --city Perth [--note "left it at reception"]   move it along the funnel
   job visits <slug> import offices.json --city Perth         places from a file (list of {company, address, lat, lon, ...})
+  job visits <slug> share --city Perth [--dry-run]           add your verified addresses to reference/places/perth.json
 
 The list is the panel's Companies view for one city: ads that QUALIFIED in the last 60 days (a tracker entry, or a
 'shortlisted' verdict in jobs.db), grouped by employer. What the person records is kept apart from the ads, in two files
@@ -17,6 +18,19 @@ Windows). A file that is not JSON is set aside as <name>.bad-<timestamp> (never 
 cannot be READ (permissions) is reported and left alone; records of the wrong shape are dropped or repaired on load:
 - visits.json  per "<employer>|<city>": stage, note, contact and the history of stages (like the tracker's).
 - places.json  per "<employer>|<city>": address, lat, lon, how sure we are (exact | approx), zone, note, where it came from.
+
+Shared directory: reference/places/<city>.json (committed to the repo, public) holds office addresses of employers that
+somebody verified: {"version": 1, "city": "Perth", "places": {"<employer key>": {"company", "address", "lat", "lon", "zone"
+(optional), "verified": "YYYY-MM-DD"}}}, keys without the city, sorted, one-space indent so diffs stay small. `list` uses it
+as a fallback so a new person starts with them: a place in the candidate's own places.json wins (unless it is only an
+approximate guess without a verified point), otherwise the shared one is used, shown as exact with source "shared" and its
+`verified` date; `locate` only looks up employers that have no coordinates after both. A place verified more than 365 days
+ago is still used but flagged "stale": true, so the person re-checks it. A missing or broken shared file means no shared
+places, never an error (read once per mtime change). `share` copies the candidate's places that are exact, have an address
+and a point into that file (only employers not there yet, or whose `verified` date is older than the candidate's) and
+nothing else: no notes, contacts, visit stages, history or slug. It publishes COMPANY ADDRESSES ONLY. The result is meant to
+be sent to the project as a pull request (review the diff of reference/places/<city>.json first; `--dry-run` shows the counts
+without writing). Nothing is ever shared by itself.
 
 Stages: todo (the default) > visited (went, left the CV) > received (someone received me) | not_received > interview >
 offer, or skip (not going). The funnel counts what was REACHED (stage or history), so a company that went on to an
@@ -45,7 +59,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from common import HARNESS_VERSION, cand_dir, now_iso, read_json, today
+from common import HARNESS_VERSION, ROOT, cand_dir, now_iso, read_json, today
 
 try:                              # POSIX
     import fcntl
@@ -85,10 +99,14 @@ GEO_TTL_HIT = 180 * 86400        # a found place is kept 180 days in the query c
 GEO_TTL_MISS = 14 * 86400        # "no match" is kept 14 days
 GEO_CACHE_MAX = 5000             # entries kept in the query cache (the oldest go first)
 
+SHARED_DIR = ROOT / "reference" / "places"   # the public directory of verified office addresses (tests point it elsewhere)
+SHARED_STALE_DAYS = 365          # a shared place verified longer ago than this is still used, but flagged "stale"
+
 LOCK = threading.Lock()          # visits.json and places.json are rewritten whole: one read-modify-write at a time
 _GEO_LOCK = threading.Lock()     # serialises geocoding threads inside one process
 _held = threading.local()        # candidate folders this thread already holds the lock of (re-entrant)
 _mem_geo: dict[str, Any] = {}    # fallback state when the cache folder cannot be used
+_shared_cache: dict[str, tuple[int, int, dict[str, dict[str, Any]]]] = {}   # file -> (mtime_ns, size, places)
 
 
 class StoreError(OSError):
@@ -260,12 +278,12 @@ def _load(slug: str, name: str, kind: str) -> dict[str, Any]:
         return data
 
 
-def _write(path: Path, data: dict[str, Any]) -> None:
+def _write(path: Path, data: dict[str, Any], indent: int = 2, sort_keys: bool = False) -> None:
     """Atomic: write next to the file, then os.replace, so a crash leaves the old file or the new one."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     try:
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=indent, sort_keys=sort_keys) + "\n", encoding="utf-8")
         os.replace(tmp, path)
     finally:
         if tmp.exists():
@@ -295,6 +313,135 @@ def ckey(company: str) -> str:
 
 def key_of(company: str, city: str) -> str:
     return f"{ckey(company)}|{city.strip().lower()}"
+
+
+# ---------------------------------------------------------------------------------------------------------- shared places
+
+def _shared_file(city: str) -> Path | None:
+    name = re.sub(r"[^a-z0-9]+", "-", (city or "").lower()).strip("-")
+    return SHARED_DIR / f"{name}.json" if name else None
+
+
+def _iso_date(v: Any) -> date | None:
+    try:
+        return date.fromisoformat(v) if isinstance(v, str) and len(v) == 10 else None
+    except ValueError:
+        return None
+
+
+def _clean_shared(rec: Any) -> dict[str, Any] | None:
+    """A shared record with a usable address and point, or None (the entry is ignored)."""
+    if not isinstance(rec, dict) or not isinstance(rec.get("address"), str) or not rec["address"].strip():
+        return None
+    lat, lon = _coord(rec.get("lat"), 90), _coord(rec.get("lon"), 180)
+    if lat is None or lon is None:
+        return None
+    verified = _iso_date(rec.get("verified"))
+    stale = verified is None or (date.today() - verified).days > SHARED_STALE_DAYS     # no date: cannot vouch for it
+    return {"address": rec["address"].strip()[:MAX_ADDRESS], "lat": lat, "lon": lon, "confidence": "exact",
+            "zone": _text(rec.get("zone"), 60) if isinstance(rec.get("zone"), str) else "", "note": "", "source": "shared",
+            "verified": verified.isoformat() if verified else "", "stale": stale}
+
+
+def _read_shared(path: Path) -> dict[str, Any] | None:
+    """The shared file's top-level object, or None when it is missing, unreadable, not JSON or the wrong shape."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("places"), dict) else None
+
+
+def shared_places(city: str) -> dict[str, dict[str, Any]]:
+    """The shared places of a city as place views, by employer key (no city). Cached per process and re-read when the
+    file's mtime or size changes. Never raises: nothing usable means {}. 'stale' is worked out on every read of the file."""
+    path = _shared_file(city)
+    if path is None:
+        return {}
+    try:
+        st = path.stat()
+    except OSError:
+        _shared_cache.pop(str(path), None)
+        return {}
+    hit = _shared_cache.get(str(path))
+    if hit and hit[:2] == (st.st_mtime_ns, st.st_size) and _stale_ok(hit[2]):
+        return hit[2]
+    data = _read_shared(path)
+    out: dict[str, dict[str, Any]] = {}
+    for k, rec in ((data or {}).get("places") or {}).items():
+        c = _clean_shared(rec)
+        if c is not None:
+            out[str(k)] = c
+    _shared_cache[str(path)] = (st.st_mtime_ns, st.st_size, out)
+    return out
+
+
+def _stale_ok(places_: dict[str, dict[str, Any]]) -> bool:
+    """False when the day changed enough that a cached 'stale' flag may be out of date (a long-running panel)."""
+    return all(p["stale"] == _is_stale(p["verified"]) for p in places_.values())
+
+
+def _is_stale(verified: str) -> bool:
+    d = _iso_date(verified)
+    return d is None or (date.today() - d).days > SHARED_STALE_DAYS
+
+
+def _own_wins(own: dict[str, Any] | None) -> bool:
+    """The candidate's own place beats a shared one when it has a point and is not just a name-search guess."""
+    return bool(own) and own.get("lat") is not None and own.get("lon") is not None and own.get("confidence") != "approx"
+
+
+def share(slug: str, city: str, dry_run: bool = False) -> dict[str, Any]:
+    """Add the candidate's verified places of one city to reference/places/<city>.json: exact confidence, a non-empty
+    address and a point. Employers not in the file yet are added; ones whose `verified` date is older than the
+    candidate's are replaced; the rest are skipped (also every place that does not qualify). Only company, address, lat,
+    lon, zone and verified are written: never notes, contacts, visit stages, history or the slug. Returns
+    {added, updated, skipped, file}; with dry_run nothing is written. A shared file that is not valid JSON is left alone
+    (ok False)."""
+    city = (city or "").strip()
+    path = _shared_file(city)
+    if path is None:
+        return {"ok": False, "error": "city is required", "added": 0, "updated": 0, "skipped": 0, "file": ""}
+    shown = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+    raw = _read_shared(path) if path.exists() else {"places": {}}
+    if raw is None:
+        return {"ok": False, "error": f"{shown} is not a valid shared places file; fix or remove it first",
+                "added": 0, "updated": 0, "skipped": 0, "file": shown}
+    theirs = dict(raw["places"])
+    suffix = "|" + city.lower()
+    added = updated = skipped = 0
+    mine = _load(slug, "places.json", "places")["places"]
+    for key in sorted(mine):
+        rec = mine[key]
+        if not key.endswith(suffix):
+            continue
+        k = key[:-len(suffix)]
+        lat, lon = _coord(rec.get("lat"), 90), _coord(rec.get("lon"), 180)
+        address = _text(rec.get("address"), MAX_ADDRESS)
+        if rec.get("confidence") != "exact" or not address or lat is None or lon is None or not k:
+            skipped += 1
+            continue
+        when = _iso_date(_text(rec.get("updated"), 10)) or date.today()
+        new: dict[str, Any] = {"company": _text(rec.get("company"), 120) or k, "address": address,
+                               "lat": round(lat, 6), "lon": round(lon, 6), "verified": when.isoformat()}
+        zone = _text(rec.get("zone"), 60)
+        if zone:
+            new["zone"] = zone
+        old = theirs.get(k)
+        if old is None:
+            added += 1
+        else:
+            old_date = _iso_date(old.get("verified")) if isinstance(old, dict) else None
+            if old_date is not None and when <= old_date:
+                skipped += 1
+                continue
+            updated += 1
+        theirs[k] = new
+    if (added or updated) and not dry_run:
+        _write(path, {"version": 1, "city": raw.get("city") if isinstance(raw.get("city"), str) and raw.get("city")
+                      else next((c for c in CITIES if c.lower() == city.lower()), city),
+                      "places": theirs}, indent=1, sort_keys=True)
+    return {"added": added, "updated": updated, "skipped": skipped, "file": shown}
 
 
 # ---------------------------------------------------------------------------------------------------------- ads
@@ -383,6 +530,9 @@ def places(slug: str, city: str, tracks: list[str] | None = None, days: int = 60
     except StoreError as e:                      # unreadable (permissions): show the ads, say why the records are missing
         visits, spots, err = {}, {}, str(e)
     sponsors = {k: lookup(g["company"]) for k, g in groups.items()}
+    from employers import facts                  # size and hiring, for the person's eyes; empty without the directory
+    lang = read_json(cand_dir(slug) / "intake.json", {}).get("ui_language", "en")
+    shared = shared_places(city) if groups else {}
     has_sp = any(sponsors.values())
     out = []
     for k, g in groups.items():
@@ -399,11 +549,12 @@ def places(slug: str, city: str, tracks: list[str] | None = None, days: int = 60
         sp = sponsors[k]
         key = f"{k}|{want}"
         out.append({"key": key, "company": g["company"], "agency": bool(AGENCY_RX.search(g["company"])),
-                    "ads": len(jobs), "best": best, "avg": avg,
+                    **facts(g["company"], lang), "ads": len(jobs), "best": best, "avg": avg,
                     "priority": company_priority(len(jobs), avg, sp["match"] if sp else None, has_sp),
                     "by_track": by_track,
                     "jobs": [{x: j[x] for x in ("title", "url", "fit", "track", "seen", "platform", "applied")} for j in jobs],
-                    "place": _place_view(spots.get(key)), "visit": _visit_view(visits.get(key))})
+                    "place": _place_view(spots.get(key)) if _own_wins(spots.get(key)) or k not in shared
+                    else dict(shared[k]), "visit": _visit_view(visits.get(key))})
     out.sort(key=lambda c: (-c["priority"], -(c["best"] or 0), -c["ads"], c["company"]))
     shown = [c for c in out if c["visit"]["stage"] != "skip"]
     funnel: list[list[Any]] = [["To visit", len(shown)]]
@@ -414,6 +565,24 @@ def places(slug: str, city: str, tracks: list[str] | None = None, days: int = 60
     if err:
         res["error"] = err
     return res
+
+
+SMALL = ("under-100", "probably-small")
+
+
+def small_first_rank(c: dict[str, Any]) -> int:
+    """Walk-in order for 'small employers that hire first': 0 small and hiring a lot, 1 small, 2 hiring a lot, 3 the
+    rest, 4 government bodies and agencies (they hire online / are not walk-in targets). Ties keep the usual order
+    (priority, best score, ads). The panel's "Small and hiring first" sort uses the same rule."""
+    if c.get("agency") or c.get("size") in ("government", "agency"):
+        return 4
+    small, high = c.get("size") in SMALL, c.get("hiring") == "high"
+    return 0 if small and high else 1 if small else 2 if high else 3
+
+
+def sort_places(companies: list[dict[str, Any]], how: str = "priority") -> list[dict[str, Any]]:
+    """`places()` already comes in the default order; "small" re-orders it by small_first_rank, stably."""
+    return sorted(companies, key=small_first_rank) if how == "small" else list(companies)
 
 
 def _reached(visit: dict[str, Any], stages: set[str]) -> bool:
@@ -742,7 +911,12 @@ def _print_list(res: dict[str, Any]) -> None:
     for i, c in enumerate(res["companies"], 1):
         pl = c["place"]
         where = (pl["address"] or "located") if pl and pl["lat"] is not None else "no location"
+        if pl and pl["source"] == "shared":
+            where += " [shared, stale: re-check]" if pl.get("stale") else " [shared]"
         flag = " [agency]" if c["agency"] else ""
+        if c.get("size"):
+            rate = f", {c['hires_rate']}% external hires" if c.get("hires_rate") is not None else ""
+            flag += f" [{c['size_label']}{rate}]"
         print(f"{i:>3}. {c['company']}{flag}  priority {c['priority']}  ads {c['ads']}  best {c['best']}  "
               f"{LABELS[c['visit']['stage']]}  | {where}")
 
@@ -761,6 +935,8 @@ def _run() -> None:
     c = sub.add_parser("cities"); c.add_argument("--json", action="store_true")
     ls = sub.add_parser("list"); ls.add_argument("--city"); ls.add_argument("--track", nargs="+", action="extend")
     ls.add_argument("--json", action="store_true")
+    ls.add_argument("--sort", choices=("priority", "small"), default="priority",
+                    help="small = small employers that hire a lot first (government and agencies last)")
     lo = sub.add_parser("locate"); lo.add_argument("--city"); lo.add_argument("--limit", type=int, default=40)
     ad = sub.add_parser("address"); ad.add_argument("company"); ad.add_argument("address"); ad.add_argument("--city")
     co = sub.add_parser("coords"); co.add_argument("company"); co.add_argument("lat"); co.add_argument("lon")
@@ -768,6 +944,7 @@ def _run() -> None:
     st = sub.add_parser("set"); st.add_argument("company"); st.add_argument("stage", choices=STAGES)
     st.add_argument("--city"); st.add_argument("--note", default="")
     im = sub.add_parser("import"); im.add_argument("file"); im.add_argument("--city")
+    sh = sub.add_parser("share"); sh.add_argument("--city", required=True); sh.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     cand_dir(a.slug)
     if a.cmd == "cities":
@@ -777,9 +954,16 @@ def _run() -> None:
         else:
             print("\n".join(f"{r['city']:<16}{r['companies']:>4} companies  {r['ads']:>4} ads" for r in res) or "No city has qualifying ads yet.")
         return
+    if a.cmd == "share":
+        res = share(a.slug, a.city, a.dry_run)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        if res.get("ok") is False:
+            raise SystemExit(1)
+        return
     city = _default_city(a.slug, a.city)
     if a.cmd == "list":
         res = places(a.slug, city, a.track)
+        res["companies"] = sort_places(res["companies"], a.sort)
         print(json.dumps(res, ensure_ascii=False, indent=2)) if a.json else _print_list(res)
         return
     if a.cmd == "locate":

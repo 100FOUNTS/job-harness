@@ -6,6 +6,14 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-07
+
+### Added
+- **Employer size, hiring and sponsor lists for every user, without importing anything.** `reference/employers.json.gz` (about 1 MB, rebuilt with `job employers build`) merges the WGEA 2024-25 public data (8,240 employers with 100 or more staff: headcount in Australia, also per corporate group, external hires and resignations in the year, occupation mix, industry) with the Home Affairs sponsor lists (FOI FA 25/01/01229, FA 23/11/00946, FA 25/05/01968), organisations only: names of individuals and trusts are left out unless WGEA publishes that exact legal name. `job employers check "<company>"` and `job employers stats`. An employer missing from WGEA is shown as *probably small* (every private employer with 100+ staff must report), *government* or *agency*. Sources and CC BY 3.0 AU attribution in `reference/README.md`. `job sponsors` falls back to this file when the person has no local import.
+- **Panel:** the *Companies* view and *Visits* show a size chip and the share of external hires, filter by size (small, 100–249, medium, large, government, agency) and by "hires a lot", and *Visits* can sort "small and hiring first". The daily package adds one employer line per job (for the person only, never in documents).
+- **LinkedIn size when it is already on screen:** `job employers seen "<company>" --linkedin "51-200"` records the size the form-filler sees while applying (local, git-ignored); no extra pages are opened for it.
+- **Shared office addresses:** `reference/places/<city>.json` is used when the person has no verified address of their own, before any map lookup; `job visits <slug> share --city <city>` adds the person's verified addresses (company address only: no notes, contacts or stages) to that file, to be sent as a pull request. Shared addresses older than a year are flagged for re-checking.
+
 ## [0.8.0] - 2026-12-04
 
 ### Added

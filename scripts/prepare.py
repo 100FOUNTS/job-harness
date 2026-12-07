@@ -5,7 +5,8 @@
     (template filled with company, role, source and the job's matching skills), checked with lint + facts,
     and a daily package $JOB_PACKAGE_DIR/<slug>/<date>/ with numbered folders, a summary (SUMMARY.md) and index.html.
     The summary also says whether the employer is on a Home Affairs sponsor list (`job sponsors`), for the person
-    only: it never goes into the CV or the letter.
+    only: it never goes into the CV or the letter. A second line gives the employer's size and external-hire rate
+    (`job employers`), also for the person only.
 
 Ranking (deterministic, see score()): compatibility (the track's core/support keywords found in the ad) + probability
 (title level, years asked, and the person's own `ranking` block in targets.json) + recency.
@@ -29,6 +30,7 @@ from common import cand_dir, read_json, run_dir, save_json, setting, today
 from discover import GUARD_MARK, alive
 from coverage import coverage
 from docs import build
+from employers import line as employer_line
 from facts import extract_text
 from flags import check_job
 from jobdb import REPOST_SIMILARITY, descriptions, record_outcome, similarity
@@ -102,7 +104,7 @@ LABELS = {
            "how_link": "Open the link → Apply on the employer's site (a link you pasted: check how the ad says to apply)",
            "title": "Applications", "howto": "How to apply: open the link → Apply → upload the CV and letter from the folder with the same number.",
            "what": "What it is", "fits": "Why it fits", "odds": "Odds", "watch": "Watch out", "apply": "How to apply",
-           "ad": "Ad", "folder": "Folder", "open_ad": "Open ad", "sponsor": "Visa sponsor lists (for you only)", "upload": "Upload the CV and cover letter in this folder.",
+           "ad": "Ad", "folder": "Folder", "open_ad": "Open ad", "sponsor": "Visa sponsor lists (for you only)", "employer": "Employer", "upload": "Upload the CV and cover letter in this folder.",
            "flags": "Red flags", "summary_file": "SUMMARY.md", "readme_file": "README.md"},
     "es": {"entry": "cargo de entrada", "officer": "nivel officer/coordinator", "senior": "senior", "principal": "principal",
            "lead": "jefatura", "specialist": "specialist", "off_field": "otra especialidad",
@@ -123,7 +125,7 @@ LABELS = {
            "how_link": "Abrir el link → Apply en la web de la empresa (link que pegaste: revisa cómo pide postular el aviso)",
            "title": "Postulaciones", "howto": "Cómo postular: abrir el link → Apply → subir el CV y la carta de la carpeta con el mismo número.",
            "what": "Qué es", "fits": "Por qué calza", "odds": "Probabilidad", "watch": "Ojo", "apply": "Cómo postular",
-           "ad": "Aviso", "folder": "Carpeta", "open_ad": "Abrir aviso", "sponsor": "Listas de patrocinio (solo para ti)", "upload": "Subir el CV y la carta de esta carpeta.",
+           "ad": "Aviso", "folder": "Carpeta", "open_ad": "Abrir aviso", "sponsor": "Listas de patrocinio (solo para ti)", "employer": "Empresa", "upload": "Subir el CV y la carta de esta carpeta.",
            "flags": "Alertas", "summary_file": "LISTA.md", "readme_file": "LEEME.md"},
 }
 SUMMARY_FILES = {v["summary_file"] for v in LABELS.values()}
@@ -317,7 +319,8 @@ def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None 
                 f"; {L[k]}: {', '.join(c[k][:6])}" for k in ("have_it", "gaps") if c[k])
     return {"role": first or job["title"], "fits": ", ".join(hits[:5]) or L["check_ad"], "coverage": cov,
             "prob": L.get(odds.get("prob", ""), ""), "watch": "; ".join(watch) or "—", "how": how,
-            "sponsor": sponsor_line(job.get("company") or "", lang)}
+            "sponsor": sponsor_line(job.get("company") or "", lang),
+            "employer": employer_line(job.get("company") or "", lang)}
 
 
 def primary_track(targets: dict[str, Any]) -> dict[str, Any]:
@@ -459,6 +462,7 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
                *([f"- **{L['flags']}:** {n['flags']}"] if n.get("flags") else []),
                *([f"- **{L['match']}:** {n['coverage']}"] if n.get("coverage") else []),
                *([f"- **{L['sponsor']}:** {n['sponsor']}"] if n.get("sponsor") else []),
+               *([f"- **{L['employer']}:** {n['employer']}"] if n.get("employer") else []),
                f"- **{L['ad']}:** {x['url']}", f"- **{L['folder']}:** `{x['dir']}`", ""]
         (pkg / x["dir"]).mkdir(exist_ok=True)
         (pkg / x["dir"] / L["readme_file"]).write_text(
@@ -466,13 +470,15 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
             f"- {L['watch']}: {n['watch']}\n- {L['apply']}: {n['how']}\n"
             + (f"- {L['flags']}: {n['flags']}\n" if n.get("flags") else "")
             + (f"- {L['match']}: {n['coverage']}\n" if n.get("coverage") else "")
-            + (f"- {L['sponsor']}: {n['sponsor']}\n" if n.get("sponsor") else "") + f"- {L['ad']}: {x['url']}\n\n{L['upload']}\n", encoding="utf-8")
+            + (f"- {L['sponsor']}: {n['sponsor']}\n" if n.get("sponsor") else "")
+            + (f"- {L['employer']}: {n['employer']}\n" if n.get("employer") else "") + f"- {L['ad']}: {x['url']}\n\n{L['upload']}\n", encoding="utf-8")
         cards.append(f"<li style='margin-bottom:14px'><b>{esc(x['n'])}. {esc(x['title'])}</b> — {esc(x['company'])}"
                      f"<br><i>{esc(n['role'])}</i><br>✅ {esc(n['fits'])}<br>🎯 {esc(L['odds'])}: {esc(prob)}"
                      f"<br>⚠️ {esc(n['watch'])}"
                      + (f"<br>🚩 {esc(L['flags'])}: {esc(n['flags'])}" if n.get("flags") else "")
                      + (f"<br>🔑 {esc(L['match'])}: {esc(n['coverage'])}" if n.get("coverage") else "")
-                     + (f"<br>🛂 {esc(L['sponsor'])}: {esc(n['sponsor'])}" if n.get("sponsor") else "") +
+                     + (f"<br>🛂 {esc(L['sponsor'])}: {esc(n['sponsor'])}" if n.get("sponsor") else "")
+                     + (f"<br>🏢 {esc(L['employer'])}: {esc(n['employer'])}" if n.get("employer") else "") +
                      f"<br>📝 {esc(n['how'])} · {ad_link(x['url'], L['open_ad'])} · <a href='{esc(x['dir'])}/'>{esc(L['folder'])}</a></li>")
     pkg.joinpath(L["summary_file"]).write_text("\n".join(md), encoding="utf-8")
     pkg.joinpath("index.html").write_text(

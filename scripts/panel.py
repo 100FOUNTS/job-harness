@@ -358,7 +358,9 @@ def company_priority(ads: int, avg: float | None, sponsor: str | None, has_spons
 def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     """Employers worth contacting, from the ads that QUALIFIED in the last `days` (passed the rules: tracked or
     shortlisted; dropped ads do not count). Ranked by `company_priority`: average score, number of qualifying ads and
-    sponsor list match. Each carries its best score too. Agencies post under their own name; they are flagged."""
+    sponsor list match. Each carries its best score too. Agencies post under their own name; they are flagged. Each also
+    carries the employer facts of employers.facts (size, size_label, n, hiring, hiring_label, hires_rate, industry,
+    occ_top; size '' when reference/employers.json.gz is missing)."""
     from sponsors import lookup, normalize, core
     db = cand_dir(slug) / "jobs.db"
     if not db.exists():
@@ -389,11 +391,13 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
         g["last"] = max(g["last"], seen or "")
         g["cities"].update(c for c in ("Perth", "Adelaide") if c.lower() in (location or "").lower())
     from visits import AGENCY_RX as agency            # one list of recruiters for the Companies and Visits views
+    from employers import facts                       # public size and hiring data; empty facts without the directory
+    lang = read_json(cand_dir(slug) / "intake.json", {}).get("ui_language", "en")
     out = []
     for g in groups.values():
         sp = lookup(g["company"])
         g["agency"] = bool(agency.search(g["company"]))
-        out.append(g | {"titles": g["titles"][:4], "cities": sorted(g["cities"]),
+        out.append(g | facts(g["company"], lang) | {"titles": g["titles"][:4], "cities": sorted(g["cities"]),
                         "sponsor": sp["match"] if sp else None,
                         "sponsor_name": sp["names"][0] if sp else "", "sponsor_lists": sp["lists"] if sp else []})
     has_sp = any(g["sponsor"] for g in out)
@@ -493,6 +497,7 @@ def data(slug: str) -> dict[str, Any]:
 
 
 def detail(slug: str, key: str) -> dict[str, Any]:
+    from employers import line as employer_line
     from sponsors import describe
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
@@ -516,6 +521,7 @@ def detail(slug: str, key: str) -> dict[str, Any]:
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
+            "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
             "coverage": c, "description": desc, "summary": app.get("summary") or "",
             "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or ""}
                         for h in reversed(app.get("history", []))],

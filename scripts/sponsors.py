@@ -22,10 +22,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from common import read_json, save_json, sponsors_file
+from common import read_json, reference_dir, save_json, sponsors_file
 
 # migration file → table whose rows are read; every row starts with ('<normalized>','<as printed>','<YYYY-MM-DD>'
 DATA: Path | None = None     # override of the data file (tests); None = common.sponsors_file()
+_DEFAULT_REFERENCE = reference_dir() / "employers.json.gz"
+REFERENCE: Path | None = _DEFAULT_REFERENCE
 SOURCES = {"0060_accredited_sponsors.sql": ("accredited_sponsors", "accredited"),
            "0087_active_sponsors_reocr.sql": ("active_sponsor_lists", "active")}
 FORMS = [(r"\bPTY\.?\s*LIMITED\b", "PTY LTD"), (r"\bPROPRIETARY\s+LIMITED\b", "PTY LTD"),
@@ -68,12 +70,22 @@ def import_lists(src: Path) -> dict[str, Any]:
                     e["lists"].append(tag)
     data = {"source": str(src), "lists": sorted({t for e in entries.values() for t in e["lists"]}), "entries": entries}
     save_json(data_file(), data)
+    _index.cache_clear()
     return {"companies": len(entries), "lists": data["lists"], "file": str(data_file())}
 
 
 @lru_cache(maxsize=1)
 def _index() -> tuple[dict[str, Any], dict[str, list[str]]]:
-    entries = read_json(data_file(), {}).get("entries", {})
+    path = data_file()
+    # An explicit data-file override is isolated from the shipped data by default.
+    use_reference = REFERENCE is not None and (DATA is None or REFERENCE != _DEFAULT_REFERENCE)
+    if use_reference and not path.exists():
+        from employers import load
+
+        entries = {key: {"name": entry["name"], "lists": entry["sponsor"]}
+                   for key, entry in load(REFERENCE).get("employers", {}).items() if entry.get("sponsor")}
+    else:
+        entries = read_json(path, {}).get("entries", {})
     by_core: dict[str, list[str]] = {}
     for norm in entries:
         by_core.setdefault(core(norm), []).append(norm)
