@@ -195,7 +195,7 @@ class DictionaryTests(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "node is not installed")
     def test_the_script_is_valid_javascript(self):
-        p = subprocess.run([NODE, "--check", "-"], input=script(), capture_output=True, text=True)
+        p = subprocess.run([NODE, "--check", "-"], input=script(), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(p.returncode, 0, p.stderr)
 
     @unittest.skipUnless(NODE, "node is not installed")
