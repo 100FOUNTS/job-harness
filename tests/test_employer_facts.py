@@ -167,7 +167,7 @@ class TestVisits(EBase):
         js = src + f"const cases = {json.dumps(cases)};" + """
 console.log(JSON.stringify({rank: cases.map(vSmallRank), small: cases.map(c => sizeGroupOk(c, "small")),
   medium: cases.map(c => sizeGroupOk(c, "medium")), all: cases.map(c => sizeGroupOk(c, ""))}));"""
-        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+        out = json.loads(subprocess.run(["node", "-"], input=js, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
         self.assertEqual(out["rank"], [self.v.small_first_rank(c) for c in cases])
         self.assertEqual(out["small"], [c["size"] in ("under-100", "probably-small") for c in cases])
         self.assertEqual(out["medium"], [c["size"] == "medium" for c in cases])

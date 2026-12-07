@@ -27,7 +27,8 @@ def script() -> str:
 
 
 def node(js: str):
-    out = subprocess.run([NODE, "-e", js], capture_output=True, text=True)
+    # the script goes through stdin: Windows caps a command line at 32,767 characters
+    out = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8")
     assert out.returncode == 0, out.stderr
     return json.loads(out.stdout)
 
