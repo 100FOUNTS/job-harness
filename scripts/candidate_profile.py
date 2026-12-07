@@ -30,17 +30,18 @@ def approvals(slug: str) -> list[dict[str, Any]]:
     allg = gates.load_all(slug)
     out = []
     for typ in APPROVALS:
+        kind = {"type": typ, "code": typ}
         mine = [g for g in allg if g["type"] == typ and g["status"] in ("signed", "pending")]
         if not mine:
-            out.append({"type": typ, "status": "none", "id": "", "date": ""})
+            out.append({**kind, "status": "none", "id": "", "date": ""})
             continue
         g = mine[-1]
         if g["status"] == "pending":
-            out.append({"type": typ, "status": "pending", "id": g["id"], "date": (g.get("requested") or "")[:10]})
+            out.append({**kind, "status": "pending", "id": g["id"], "date": (g.get("requested") or "")[:10]})
             continue
         ok, broken = gates.seals_ok(slug, g)
         by = (g.get("signed_by") or {}).get("by", "")
-        out.append({"type": typ, "status": "valid" if ok else "broken", "id": g["id"], "broken": broken, "files": sorted(g["files"]),
+        out.append({**kind, "status": "valid" if ok else "broken", "id": g["id"], "broken": broken, "files": sorted(g["files"]),
                     "date": (g.get("signed_at") or g.get("requested") or "")[:10], "by": by})
     return out
 
@@ -102,9 +103,11 @@ def checklist(p: dict[str, Any], lang: str = "en") -> list[dict[str, str]]:
         f"/job-onboard {undone[0] if undone else 0} {slug}")
     s = p["searches"]
     empty = [t["id"] for t in s["tracks"] if not t["searches"]]
+    n_tracks = len(s["tracks"])
     n_s = sum(len(t["searches"]) for t in s["tracks"])
     add("searches", L("Searches", "Búsquedas"), bool(s["tracks"]) and not empty,
-        L(f"{len(s['tracks'])} track(s), {n_s} searches.", f"{len(s['tracks'])} línea(s), {n_s} búsquedas.")
+        L(f"{n_tracks} {'track' if n_tracks == 1 else 'tracks'}, {n_s} {'search' if n_s == 1 else 'searches'}.",
+          f"{n_tracks} {'línea' if n_tracks == 1 else 'líneas'}, {n_s} {'búsqueda' if n_s == 1 else 'búsquedas'}.")
         if s["tracks"] and not empty else (L("No tracks yet.", "Aún no hay líneas.") if not s["tracks"]
                                            else L(f"No searches for: {', '.join(empty)}.", f"Sin búsquedas para: {', '.join(empty)}.")), f"/job-onboard 2 {slug}")
     bad = [x for x in s["sources"] if not x["known"] or not x["configured"]]
@@ -125,7 +128,7 @@ def checklist(p: dict[str, Any], lang: str = "en") -> list[dict[str, str]]:
             add(typ, label, True, L(f"Sealed by the go-live approval ({live['id']}).", f"Sellados por la aprobación de go-live ({live['id']})."))
             continue
         when = f"{a['id']}{', ' + a['date'] if a['date'] else ''}"
-        add(typ, label, a["status"] == "valid", L(f"Signed ({when}).", f"Firmada ({when}).") if a["status"] == "valid"
+        add(typ, label, a["status"] == "valid", L(f"Signed ({when}).", f"Firmados ({when}).") if a["status"] == "valid"
             else {"pending": L("Waiting for a signature.", "Esperando tu firma."),
                   "broken": L(f"A sealed file changed: {', '.join(a.get('broken', []))}.", f"Cambió un archivo sellado: {', '.join(a.get('broken', []))}."),
                   "none": L("Never approved.", "Nunca se aprobó.")}[a["status"]],
@@ -142,17 +145,19 @@ def checklist(p: dict[str, Any], lang: str = "en") -> list[dict[str, str]]:
         L("Nothing waiting.", "Nada pendiente.") if not ans["to_confirm"]
         else L(f"{ans['to_confirm']} improvised answer(s) wait for you.", f"{ans['to_confirm']} respuesta(s) improvisada(s) esperan tu confirmación."),
         f"job answer {slug} pending")
-    add("facts", L("Confirmed figures", "Cifras confirmadas"), p["facts"]["claims"] > 0,
-        L(f"{p['facts']['claims']} confirmed figure(s).", f"{p['facts']['claims']} cifra(s) confirmada(s).")
-        if p["facts"]["claims"] else L("No figures confirmed yet: a CV cannot state numbers.", "Aún no hay cifras confirmadas: un CV no puede incluir números."),
+    n_claims = p["facts"]["claims"]
+    add("facts", L("Confirmed figures", "Cifras confirmadas"), n_claims > 0,
+        L(f"{n_claims} {'confirmed figure' if n_claims == 1 else 'confirmed figures'}.",
+          f"{n_claims} {'cifra confirmada' if n_claims == 1 else 'cifras confirmadas'}.")
+        if n_claims else L("No figures confirmed yet: a CV cannot state numbers.", "Aún no hay cifras confirmadas: un CV no puede incluir números."),
         f"job facts {slug} add ...")
     add("go-live", L("Go-live", "Go-live (permiso de envío)"), live["status"] == "valid",
         L(f"Mode is {st['mode']}, and the go-live approval is valid.", f"El modo es {st['mode']} y la aprobación de go-live es válida.")
         if live["status"] == "valid" else L(f"Mode is {st['mode']}: nothing is sent until you sign go-live. That is the default.",
                                             f"El modo es {st['mode']}: no se envía nada hasta que firmes el go-live. Así viene por defecto."),
         f"job gate request {slug} --type go-live ...", info=True)
-    add("sponsors", L("Visa sponsor lists", "Listas de sponsor"), p["sponsor_lists"],
-        L("Loaded (shown only to the person).", "Cargadas (solo las ves tú).") if p["sponsor_lists"]
+    add("sponsors", L("Sponsor lists", "Listas de sponsor"), p["sponsor_lists"],
+        L("Loaded (only you see them).", "Cargadas (solo las ves tú).") if p["sponsor_lists"]
         else L("Not loaded: board cards show no sponsor badge.", "No están cargadas: las tarjetas del tablero no muestran la insignia de sponsor."),
         "job sponsors import <file>", info=True)
     return items
@@ -186,7 +191,7 @@ def profile(slug: str, lang: str = "en") -> dict[str, Any]:
                      "ui_language": intake.get("ui_language", "")},
         "folders": {"candidate": str(base), "packages": str(package_dir(slug)), "documents": str(base / "docs")},
         "state": {"mode": sm["mode"], "limits": sm["limits"], "quota": sm["quota"], "next": sm["next"], "label": sm["state"]["label"],
-                  "stages": {k: {"name": v.get("name", ""), "status": v.get("status", ""), "summary": v.get("summary", "")} for k, v in sorted(stages.items(), key=lambda x: int(x[0]))}},
+                  "stages": {k: {"code": k, "name": v.get("name", ""), "status": v.get("status", ""), "summary": v.get("summary", "")} for k, v in sorted(stages.items(), key=lambda x: int(x[0]))}},
         "approvals": approvals(slug),
         "searches": s,
         "rules": {"never_mention": rules.get("never_mention", []), "never_include": rules.get("never_include", []), "other": rules.get("other", []),

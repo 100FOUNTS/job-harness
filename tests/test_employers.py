@@ -111,6 +111,74 @@ class EmployersTest(unittest.TestCase):
                 row = employers.lookup(name)
                 self.assertEqual((row["match"], row["size"], row["hires_rate"]), (None, size, None))
 
+    def test_abr_locations_and_unique_active_sponsor_matches(self) -> None:
+        def record(abn, name, state, postcode, entity="PRV", status="ACT", main="MainEntity"):
+            return (
+                f'<ABR><ABN status="{status}">{abn}</ABN>'
+                f'<EntityType><EntityTypeInd>{entity}</EntityTypeInd></EntityType>'
+                f'<{main}><NonIndividualName><NonIndividualNameText>{name}</NonIndividualNameText>'
+                f'</NonIndividualName><BusinessAddress><AddressDetails><State>{state}</State>'
+                f'<Postcode>{postcode}</Postcode></AddressDetails></BusinessAddress></{main}></ABR>'
+            )
+
+        with ZipFile(self.root / "public_split_1_10.zip", "w") as z:
+            z.writestr("split/part1.xml", "<ABRList>" + "".join([
+                record("1", "Widget Australia Pty Ltd", "WA", "6000"),
+                record("2", "Private Person", "VIC", "9999", entity="IND", main="LegalEntity"),
+                record("20", "Beyond Logistics Ltd", "NT", "0800"),
+                record("21", "Beyond Logistics Ltd", "NSW", "2000", status="CAN"),
+                record("22", "Mallard GmbH", "QLD", "4000"),
+            ]) + "</ABRList>")
+        extra = self.root / "extracted"
+        extra.mkdir()
+        (extra / "part2.xml").write_text("<ABRList>" + "".join([
+            record("23", "Mallard GmbH", "WA", "6000"),
+            record("24", "Beyond Logistics Ltd", "VIC", "9999", entity="IND"),
+        ]) + "</ABRList>", encoding="utf-8")
+
+        report = employers.build(self.zip, self.local, self.out, [self.root / "public_split_1_10.zip", extra])
+        self.assertEqual({key: n for key, n in report.items() if key.startswith("abr_")}, {
+            "abr_records": 7, "abr_individuals_skipped": 2, "abr_locations": 2,
+            "abr_sponsor_matches": 1, "abr_ambiguous_names": 1,
+        })
+        self.assertEqual(employers.facts("Widget Australia Pty Ltd")["state"], "WA")
+        self.assertEqual(employers.lookup("Widget Pty Ltd")["postcode"], "")
+        beyond = employers.lookup("Beyond Logistics Ltd")
+        self.assertEqual((beyond["abn"], beyond["state"], beyond["postcode"], beyond["size"]),
+                         ("20", "NT", "0800", "probably-small"))
+        self.assertEqual(employers.facts("Beyond Logistics Ltd")["postcode"], "0800")
+        self.assertEqual(employers.stats()["sponsor_overlap"]["wgea"], 5)
+        self.assertIsNone(employers.lookup("Mallard GmbH")["abn"])
+        data = employers.load(self.out)
+        self.assertIn(employers.ABR_ATTRIBUTION, data["attribution"])
+        self.assertIn("abr", data["sources"])
+        self.assertNotIn("9999", json.dumps(data))
+
+    def test_flexible_work_policy_and_non_manager_options(self) -> None:
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(("employer_abn", "question_text", "additional_question_info_1",
+                         "additional_question_info_2", "response_type", "response"))
+        writer.writerows([
+            ("1", "3.1 Formal policy?", "Flexible working arrangements", "NA", "Select", " Yes "),
+            ("2", "3.1 Formal policy?", "Flexible working arrangements", "NA", "Select", "No"),
+            ("1", "3.2 Offered?", "NA", "All employees", "Checkbox", "Flexible hours of work"),
+            ("1", "3.2 Offered?", "NA", "Non-manager", "Checkbox", "Working fully remote"),
+            ("1", "3.2 Offered?", "NA", "Non-manager", "Checkbox", "Hybrid working"),
+            ("1", "3.2 Offered?", "NA", "Manager", "Checkbox", "Purchased leave"),
+            ("1", "3.2 Offered?", "NA", "No", "Checkbox", "Unpaid leave"),
+            ("1", "3.2 Offered?", "NA", "All employees", "Checkbox", "Future option"),
+            ("1", "3.20 A different question?", "NA", "All employees", "Checkbox", "Unpaid leave"),
+            ("2", "3.2 Offered?", "NA", "Manager", "Checkbox", "Flexible hours of work"),
+        ])
+        with ZipFile(self.zip, "a") as z:
+            z.writestr(employers.FLEXIBLE_WORK, buf.getvalue())
+        employers.build(self.zip, self.local, self.out)
+        self.assertEqual(employers.lookup("Widget Australia Pty Ltd")["flex"],
+                         {"policy": True, "options": ["hours", "remote"]})
+        self.assertEqual(employers.facts("Widget Pty Ltd", "es")["flex"], {"policy": False, "options": []})
+        self.assertEqual(employers.facts("Tiny Tools")["flex"], {})
+
     def test_sponsors_fallback_and_local_precedence(self) -> None:
         with patch.object(sponsors, "REFERENCE", self.out), patch.object(sponsors, "DATA", self.root / "missing"):
             sponsors._index.cache_clear()

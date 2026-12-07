@@ -84,6 +84,16 @@ Alternative: a scheduled task in the desktop app (**Scheduled** in the Code tab 
 - **The panel.** Say "open my job panel". Claude runs `job panel`, which serves a page on your own computer, normally at `http://127.0.0.1:8765`. Open that address in your browser. You see every job, why it fits or was dropped, and buttons to mark "applied", "interview" and so on. It is reachable only from your computer. **(not confirmed)** that Claude can keep the panel running in the background in the desktop app; if the address stops working, ask Claude to start it again.
 - **The package folder.** Each day: `job-packages/<name>/<date>/` in your home folder. Open `index.html` for the list of jobs with links, or `SUMMARY.md`. Each job has its own folder with the CV and cover letter as PDFs.
 
+### Companies and Visits
+
+Open **Companies** for employer size, hiring and historical visa sponsor lists. *Probably small* means we found no WGEA match, so treat the size as a guess. Sponsor lists show past records. See [sources and attribution](../reference/README.md).
+
+Combine filters such as city and size in the shared filter bar. Open **More filters** for options such as industry or favourites. Your filters carry over to **Visits**, including its map.
+
+Visits can use shared office addresses. To add your verified addresses to the shared file, run `job visits <slug> share --city <city>`. The file contains company addresses only.
+
+The panel starts in English and remembers your choice when you use **ES/EN** in the header.
+
 ## 11. Apply
 - **Walking in.** If you want to visit employers in person, open the panel's *Visits* tab, pick the city and say "/job-visits <name> <city>" so Claude finds the office addresses and proposes a route. To use the panel on your phone away from home, open the Terminal app once and type `job panel --set-password` (you choose the password; Claude never sees it, and it only works in a real terminal), install `cloudflared` (`brew install cloudflared` on a Mac) and ask Claude to "open my panel remotely". It prints an address to open on your phone. Leave the computer on while you are out.
 

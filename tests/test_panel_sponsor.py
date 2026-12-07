@@ -43,7 +43,7 @@ class TestSponsorIcon(Base):
             self.assertIn(f'"sp.tip.{level}"', html)
         self.assertIn("${sponsorBadge(a)}", card)
         self.assertIn("!spOk(a.sponsor_match, a.sponsor_lists, F)", html)                  # the board's sponsor filter is the shared one
-        self.assertIn('"f.sponsor.chip": ["En listas de sponsor", "On sponsor lists"]', html)
+        self.assertIn('"f.sponsor.chip": ["On sponsor lists", "En listas de sponsor"]', html)
         self.assertIn("if (el.dataset.sp) { toast(el.dataset.sp); return; }", html)          # tap explains it on a phone
         self.assertNotIn("sponsor</span>", card)
 

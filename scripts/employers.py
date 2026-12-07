@@ -1,6 +1,6 @@
 """Build and query the public Australian employer directory.
 
-  job employers build [--wgea PATH|URL] [--sponsors PATH] [--out PATH]
+  job employers build [--wgea PATH|URL] [--sponsors PATH] [--abn-extract PATH ...] [--out PATH]
   job employers check "<company>" [--json]
   job employers stats
   job employers seen "<company>" --linkedin "51-200"   remember the size LinkedIn shows (local, never shared)
@@ -23,7 +23,8 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Any
+from typing import Any, BinaryIO
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 import sponsors
@@ -37,16 +38,30 @@ REFERENCE = reference_dir() / "employers.json.gz"
 SEEN: Path | None = None     # override of the local "seen on LinkedIn" file (tests); None = data_dir()/data/employers_seen.json
 COMPOSITION = "wgea_workforce_composition_2025.csv"
 MOVEMENTS = "wgea_workforce_management_statistics_2025.csv"
+FLEXIBLE_WORK = "wgea_questionnaire_flexible_work_2025.csv"
+ABR_ATTRIBUTION = "ABN Bulk Extract, Australian Business Register, CC BY 3.0 AU"
 ATTRIBUTION = ("Contains data derived from the WGEA Dataset (Workplace Gender Equality Agency, 2024-25 public data "
                "file, data.gov.au) and from Freedom of Information releases FA 25/01/01229, FA 23/11/00946 and "
                "FA 25/05/01968 (Australian Government Department of Home Affairs), all licensed under CC BY 3.0 AU "
-               "(https://creativecommons.org/licenses/by/3.0/au/). Modified: summarised into employer size, hiring "
-               "and sponsor-list presence; names of individuals left out. Not endorsed by the Commonwealth, WGEA or "
-               "the Department of Home Affairs.")
+               "(https://creativecommons.org/licenses/by/3.0/au/). Modified: summarised into employer size, hiring, "
+               "flexible work and sponsor-list presence; names of individuals left out. Not endorsed by the "
+               "Commonwealth, WGEA or the Department of Home Affairs.")
 SPONSOR_SOURCES = {
     "accredited 2025-01-15": "FOI FA 25/01/01229",
     "active 2023-10-31": "FOI FA 23/11/00946",
     "active 2025-04-30": "FOI FA 25/05/01968",
+}
+FLEX_OPTIONS = {
+    "flexible hours of work": "hours",
+    "compressed working weeks": "compressed",
+    "reduced hours or part time work": "part-time",
+    "job sharing arrangements": "job-share",
+    "working fully remote": "remote",
+    "hybrid working": "remote",
+    "working from home": "remote",
+    "time-in-lieu": "time-in-lieu",
+    "purchased leave": "purchased-leave",
+    "unpaid leave": "unpaid-leave",
 }
 OCCUPATIONS = {
     "Professionals": "prof",
@@ -136,6 +151,28 @@ def occupation_mix(counts: Counter[str], n: int) -> dict[str, int]:
     return {key: value for key, value in shares.items() if value}
 
 
+def read_flexible_work(z: ZipFile, by_abn: dict[str, dict]) -> None:
+    if FLEXIBLE_WORK not in z.namelist():
+        return
+    for row in wgea_rows(z, FLEXIBLE_WORK):
+        entry = by_abn.get((row.get("employer_abn") or "").strip())
+        if entry is None:
+            continue
+        question = (row.get("question_text") or "").strip().split(maxsplit=1)
+        response = (row.get("response") or "").strip().casefold()
+        if question and question[0] == "3.1" and response in {"yes", "no"}:
+            entry.setdefault("flex", {})["policy"] = response == "yes"
+        elif question and question[0] == "3.2" and (option := FLEX_OPTIONS.get(response)):
+            audience = (row.get("additional_question_info_2") or "").strip().casefold()
+            if audience in {"all employees", "non-manager", "non-managers", "manager", "no"}:
+                options = entry.setdefault("flex", {}).setdefault("options", set())
+                if audience in {"all employees", "non-manager", "non-managers"}:
+                    options.add(option)
+    for entry in by_abn.values():
+        if "options" in entry.get("flex", {}):
+            entry["flex"]["options"] = sorted(entry["flex"]["options"])
+
+
 def read_wgea(path: Path) -> tuple[dict, dict, str, int]:
     by_abn: dict[str, dict] = {}
     group_keys: dict[str, str] = {}
@@ -167,6 +204,7 @@ def read_wgea(path: Path) -> tuple[dict, dict, str, int]:
             entry = by_abn.get(row["employer_abn"].strip())
             if field and entry is not None:
                 entry[field] += count(row) or 0
+        read_flexible_work(z, by_abn)
 
     employers: dict[str, dict] = {}
     groups = {key: {"name": name, "n": 0, "hires": 0, "resign": 0, "members": 0}
@@ -227,9 +265,113 @@ def merge_sponsors(path: Path, employers: dict[str, dict]) -> dict:
     return {**report, "samples": samples}
 
 
-def build(wgea: str | Path, sponsor_path: Path, out: Path) -> dict:
+def abr_records(stream: BinaryIO) -> Iterator[ET.Element]:
+    """Keep the current ABR record intact and detach completed XML from its parent."""
+    stack: list[ET.Element] = []
+    record = None
+    for event, element in ET.iterparse(stream, events=("start", "end")):
+        if event == "start":
+            stack.append(element)
+            if element.tag == "ABR":
+                record = element
+        else:
+            if element is record:
+                yield element
+                record = None
+            if record is None:
+                element.clear()
+                if len(stack) > 1:
+                    stack[-2].remove(element)
+            stack.pop()
+
+
+def abr_extract(paths: Iterable[Path]) -> Iterator[ET.Element]:
+    files = set()
+    for path in paths:
+        path = path.expanduser().resolve()
+        if path.is_dir():
+            members = {p.resolve() for p in path.rglob("*")
+                       if p.suffix.lower() in {".xml", ".zip"} and p.is_file()}
+            if not members:
+                raise ValueError(f"no XML or ZIP files in {path}")
+            files.update(members)
+        else:
+            files.add(path)
+    for path in sorted(files):
+        if path.suffix.lower() == ".zip":
+            with ZipFile(path) as archive:
+                members = [m for m in archive.infolist() if m.filename.lower().endswith(".xml")]
+                if not members:
+                    raise ValueError(f"no XML files in {path}")
+                for member in members:
+                    with archive.open(member) as stream:
+                        yield from abr_records(stream)
+        else:
+            with path.open("rb") as stream:
+                yield from abr_records(stream)
+
+
+def merge_abr(paths: Iterable[Path], employers: dict[str, dict]) -> dict[str, int]:
+    by_abn = defaultdict(list)
+    sponsor_names = set()
+    for key, entry in employers.items():
+        if entry.get("abn"):
+            by_abn[entry["abn"]].append(key)
+        elif entry.get("sponsor"):
+            sponsor_names.add(key)
+    report = dict.fromkeys(("abr_records", "abr_individuals_skipped", "abr_locations",
+                            "abr_sponsor_matches", "abr_ambiguous_names"), 0)
+    located = set()
+    matches: dict[str, dict[str, str] | None] = {}
+    for record in abr_extract(paths):
+        report["abr_records"] += 1
+        entity_type = record.findtext("EntityType/EntityTypeInd", "").strip().upper()
+        if entity_type == "IND":
+            report["abr_individuals_skipped"] += 1
+        if not entity_type or entity_type == "IND":
+            continue
+        abn_node = record.find("ABN")
+        if abn_node is None:
+            continue
+        abn = (abn_node.text or "").strip()
+        if not abn:
+            continue
+        keys = by_abn.get(abn, [])
+        name = ""
+        if sponsor_names and abn_node.get("status") == "ACT":
+            name = normalize(record.findtext("MainEntity/NonIndividualName/NonIndividualNameText", ""))
+        sponsor_match = name in sponsor_names
+        if not keys and not sponsor_match:
+            continue
+        address = record.find("MainEntity/BusinessAddress/AddressDetails")
+        location = {} if address is None else {
+            field.lower(): value for field in ("State", "Postcode")
+            if (value := address.findtext(field, "").strip())
+        }
+        for key in keys:
+            if location:
+                employers[key].update(location)
+                located.add(key)
+        if sponsor_match:
+            matches[name] = None if name in matches else {"abn": abn, **location}
+    for name, match in matches.items():
+        if match is None:
+            report["abr_ambiguous_names"] += 1
+        else:
+            employers[name].update(match, abr_sponsor=True)
+            report["abr_sponsor_matches"] += 1
+            if "state" in match or "postcode" in match:
+                located.add(name)
+    report["abr_locations"] = len(located)
+    return report
+
+
+def build(wgea: str | Path, sponsor_path: Path, out: Path, abn_extract: Iterable[Path] = ()) -> dict:
     employers, groups, built, abns = read_wgea(wgea_file(str(wgea)))
     report = merge_sponsors(sponsor_path, employers)
+    abn_paths = tuple(abn_extract)
+    if abn_paths:
+        report.update(merge_abr(abn_paths, employers))
     directory = {
         "version": 1, "built": built, "attribution": ATTRIBUTION,
         "sources": {
@@ -249,6 +391,9 @@ def build(wgea: str | Path, sponsor_path: Path, out: Path) -> dict:
         "groups": {key: {field: value for field, value in group.items() if value}
                    for key, group in groups.items()},
     }
+    if abn_paths:
+        directory["attribution"] += f" {ABR_ATTRIBUTION}. Modified: matched ABNs, states and postcodes."
+        directory["sources"]["abr"] = {"attribution": ABR_ATTRIBUTION, "licence": "CC BY 3.0 AU"}
     out.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=out.parent, delete=False) as f:
         tmp = Path(f.name)
@@ -288,7 +433,7 @@ def core_index(keys: Iterable[str]) -> dict[str, list[str]]:
 def _index(path: Path) -> tuple:
     data = load(path)
     entries = data.get("employers", {})
-    entities = {key: entry for key, entry in entries.items() if "abn" in entry}
+    entities = {key: entry for key, entry in entries.items() if "abn" in entry and not entry.get("abr_sponsor")}
     groups = data.get("groups", {})
     entity_cores = core_index(entities)
     sponsor_cores = core_index(key for key, entry in entries.items() if entry.get("sponsor"))
@@ -327,7 +472,7 @@ def result(company: str, match: str | None, entry: dict, group: dict, tags: set[
     total = level.get("n", 0)
     rate = level.get("hires", 0) * 100 // total if total else None
     kind = "employer"
-    if entry.get("abn") or group:
+    if (entry.get("abn") and not entry.get("abr_sponsor")) or group:
         size = size_band(total)
     elif GOVERNMENT.search(normalize(company)):
         kind = size = "government"
@@ -336,13 +481,14 @@ def result(company: str, match: str | None, entry: dict, group: dict, tags: set[
     else:
         size = "probably-small"
     return {"match": match, "name": entry.get("name") or group.get("name") or company,
-            "abn": entry.get("abn"), "n": total, "entity_n": n, "group": group.get("name", ""),
+            "abn": entry.get("abn"), "state": entry.get("state", ""), "postcode": entry.get("postcode", ""),
+            "flex": entry.get("flex", {}), "n": total, "entity_n": n, "group": group.get("name", ""),
             "size": size, "hires_rate": rate, "hiring": hiring_band(rate), "occ": dict(entry.get("occ", {})),
             "industry": entry.get("industry", ""), "sponsor": sorted(tags), "kind": kind}
 
 
 def lookup(company: str) -> dict:
-    """Match WGEA names and attach historical sponsor tags."""
+    """Match employer names and attach historical sponsor tags."""
     entries, entities, groups, entity_cores, group_cores, sponsor_cores, ordered, sponsor_ordered = _index(REFERENCE)
     norm = normalize(company or "")
     # Trading names such as “WSP in Australia” use a geographic qualifier.
@@ -350,6 +496,8 @@ def lookup(company: str) -> dict:
     entry, group, match = {}, {}, None
     if norm in entities:
         entry, match = entities[norm], "exact"
+    elif entries.get(norm, {}).get("abr_sponsor"):
+        entry, match = entries[norm], "exact"
     elif candidates := entity_cores.get(short):
         entry = entities[max(candidates, key=lambda key: (entities[key].get("n", 0), key))]
         match = "likely"
@@ -447,7 +595,8 @@ def mark_seen(company: str, linkedin_size: str, today: date | None = None) -> di
 
 
 NO_FACTS: dict[str, Any] = {"size": "", "size_label": "", "n": 0, "hiring": "", "hiring_label": "", "hires_rate": None,
-                            "industry": "", "occ_top": [], "employer_match": None, "linkedin_size": ""}
+                            "industry": "", "occ_top": [], "employer_match": None, "linkedin_size": "",
+                            "state": "", "postcode": "", "flex": {}}
 
 
 @lru_cache(maxsize=4096)
@@ -459,7 +608,8 @@ def _facts(company: str, lang: str, path: Path, seen: tuple) -> dict:
     return {"size": row["size"], "size_label": labels[row["size"]], "n": row["n"], "hiring": row["hiring"],
             "hiring_label": hiring[row["hiring"]], "hires_rate": row["hires_rate"], "industry": row["industry"],
             "occ_top": [{"key": key, "pct": pct} for key, pct in top], "employer_match": row["match"],
-            "linkedin_size": row.get("linkedin_size", "")}
+            "linkedin_size": row.get("linkedin_size", ""), "state": row["state"], "postcode": row["postcode"],
+            "flex": row["flex"]}
 
 
 def facts(company: str, lang: str = "en") -> dict:
@@ -502,12 +652,13 @@ def stats() -> dict:
     hiring: Counter[str] = Counter()
     overlap: Counter[str] = Counter()
     for entry in entries.values():
-        row = lookup(entry["name"]) if "abn" in entry else result(
+        wgea = "abn" in entry and not entry.get("abr_sponsor")
+        row = lookup(entry["name"]) if wgea else result(
             entry["name"], "exact", entry, {}, set(entry.get("sponsor", []))
         )
         sizes[row["size"]] += 1
         hiring[row["hiring"] or "unknown"] += 1
-        if "abn" in entry:
+        if wgea:
             overlap["wgea"] += 1
             overlap["wgea_with_sponsor"] += bool(row["sponsor"])
         else:
@@ -523,6 +674,8 @@ def main() -> None:
     b.add_argument("--wgea", default=WGEA_URL)
     b.add_argument("--sponsors", type=Path, default=sponsors.data_file())
     b.add_argument("--out", type=Path, default=REFERENCE)
+    b.add_argument("--abn-extract", nargs="+", type=Path, default=(), metavar="PATH",
+                   help="local directories or ZIPs containing ABN Bulk Extract XML")
     c = sub.add_parser("check")
     c.add_argument("company")
     c.add_argument("--json", action="store_true")
@@ -532,7 +685,7 @@ def main() -> None:
     sn.add_argument("--linkedin", required=True, help='size band LinkedIn shows, e.g. "51-200"')
     args = ap.parse_args()
     if args.cmd == "build":
-        output = build(args.wgea, args.sponsors.expanduser(), args.out.expanduser())
+        output = build(args.wgea, args.sponsors.expanduser(), args.out.expanduser(), args.abn_extract)
     elif args.cmd == "stats":
         output = stats()
     elif args.cmd == "seen":

@@ -159,12 +159,14 @@ class CompaniesViewTests(unittest.TestCase):
         company_js = script().split("const FILLER =", 1)[1].split("/* ---------- visits:", 1)[0]
         out = node(engine_js() + ENTS + "const FILLER =" + company_js + """
 const cbody = {}, $ = () => cbody;
-const t = k => k, tn = k => k, esc = String, fmt = String, scoreCls = () => "";
+const t = (k, args) => k === "flex.summary" ? args.options : k;
+const tn = k => k, esc = String, fmt = String, scoreCls = () => "";
 const icon = {star: "", ext: ""};
 const F = F0(), FS = () => F, S = {csort: "name", climit: 60, q: ""};
 const fctx = () => ({...ctx, q: S.q, withEmp: false, withSp: false});
 const favorite = (name, note) => ({name, note, cols: {todo: 1, sent: 0, interview: 0, offer: 0, closed: 0}, follow_up: 1});
-const D = {companies: [E("Zeta Pty Ltd", {fav: true, jobs: [J(80, "gis")]})],
+const D = {companies: [E("Zeta Pty Ltd", {fav: true, jobs: [J(80, "gis")],
+  flex: {policy: true, options: ["hours", "remote"]}})],
   favorites: [favorite("Alpha", "Check next week"), favorite("Zeta", "")]};
 let count;
 const fbarPaint = (_, n) => { count = n; };
@@ -177,6 +179,7 @@ console.log(JSON.stringify({off: paint(false), on: paint(true), match: paint(tru
         off, on, match, miss = (out[k] for k in ("off", "on", "match", "miss"))
         self.assertNotIn("<b>Alpha</b>", off["html"])
         self.assertIn('data-favnote="Zeta"', off["html"])
+        self.assertIn('title="flex.policy.yes">flex.hours, flex.remote</small>', off["html"])
         self.assertLess(on["html"].index("<b>Zeta Pty Ltd</b>"), on["html"].index("<b>Alpha</b>"))
         self.assertNotIn("<b>Zeta</b>", on["html"])
         self.assertIn("fav.noads", match["html"])
@@ -229,8 +232,22 @@ class DictionaryTests(unittest.TestCase):
         src = script()
         self.assertNotRegex(src, r"\bt\s*=>")                                        # an arrow parameter named t would hide t()
         self.assertNotRegex(src, r"\((?:[^()]*,\s*)?t\)\s*=>")
-        for needle in ('localStorage.getItem(LANG_KEY)', 'navigator.language', 'startsWith("es")', 'data-lang="es"', 'data-lang="en"'):
+        for needle in ('localStorage.setItem(LANG_KEY, l)', 'data-lang="es"', 'data-lang="en"'):
             self.assertIn(needle, src + page())
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_english_default_and_saved_choice(self):
+        language = re.search(r"const LANG_KEY .*?(?=let LANG)", script(), re.S).group()
+        result = node("""
+            const navigator = {language: "es-AU"};
+            let saved;
+            const localStorage = {getItem: () => saved};
+        """ + language + """
+            const choices = [null, "es", "en", "fr"].map(value => { saved = value; return pickLang(); });
+            localStorage.getItem = () => { throw Error("Storage unavailable"); };
+            console.log(JSON.stringify([...choices, pickLang()]));
+        """)
+        self.assertEqual(result, ["en", "es", "en", "en", "en"])
 
 
 class PayloadCodeTests(PanelBase):

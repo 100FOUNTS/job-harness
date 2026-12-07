@@ -175,10 +175,10 @@ console.log(JSON.stringify({rank: cases.map(vSmallRank), small: cases.map(c => s
 
     def test_the_page_has_the_controls_the_note_and_the_sort(self):
         page = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
-        self.assertIn('"sort.small": ["Pequeñas y que contratan primero", "Small and hiring first"]', page)
+        self.assertIn('"sort.small": ["Small, hiring first", "Pequeñas, primero las que contratan"]', page)
         self.assertIn("WGEA 2024-25", page)
-        self.assertIn("not in WGEA", page)
-        for needle in ('"f.hire": ["Contratan mucho", "Hire a lot"]', "external hires", "${sizeChip(c)}${hireChip(c)}", 'esc(t("co.th.size"))',
+        self.assertIn("employers with 100+ staff must report", page)
+        for needle in ('"f.hire": ["Hires a lot from outside", "Contratan mucho de afuera"]', "external hires", "${sizeChip(c)}${hireChip(c)}", 'esc(t("co.th.size"))',
                        'esc(t("co.th.hires"))', "const SIZE_GROUPS = ["):
             self.assertIn(needle, page)
         self.assertIn('"f.agency.opt.only"', page)

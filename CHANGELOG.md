@@ -14,7 +14,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - **LinkedIn size when it is already on screen:** `job employers seen "<company>" --linkedin "51-200"` records the size the form-filler sees while applying (local, git-ignored); no extra pages are opened for it.
 - **One filter bar for Companies and Visits (list and map), all combinable:** city (several at once, from the cities in the ads; the map shows all of them and counts the employers it cannot place), tracks, relevance (Top 10/20/30/50, minimum priority), sponsor lists (also possible matches, only the 2025 active list), size (several at once), and under *More filters*: source, minimum score, age of the ad, applied or not yet, industry, hires a lot, favourites, agencies, only with an address and the visit stage. Each option shows how many employers it would leave; active filters are removable chips with *Clear filters*; the filters stay when switching views. Sorting is separate (the former *Sponsors only* sort is now a filter). Companies shows every row with *Show more*.
 - **Favourites inside the Companies table:** the separate block above is gone; a favourite's row shows its board counts, follow-ups and note, and favourites without ads appear when the *Favourites* filter is on.
-- **The panel in Spanish and English:** an ES/EN switch in the header (default: the browser's language), every label, tooltip and message translated.
+- **The panel in Spanish and English:** an ES/EN switch in the header, every label, tooltip and message translated.
+- `job employers build --abn-extract PATH ...` adds state and postcode from the ABN Bulk Extract and fills ABNs for unique active organisation matches on sponsor lists.
+- The employer directory reads WGEA’s flexible work policy and non-manager options. **Companies** shows them when available.
+- The panel defaults to English and remembers the language selected with **ES/EN**.
 - **Shared office addresses:** `reference/places/<city>.json` is used when the person has no verified address of their own, before any map lookup; `job visits <slug> share --city <city>` adds the person's verified addresses (company address only: no notes, contacts or stages) to that file, to be sent as a pull request. Shared addresses older than a year are flagged for re-checking.
 
 ## [0.8.0] - 2026-12-04
