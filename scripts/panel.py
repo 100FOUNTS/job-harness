@@ -19,7 +19,9 @@ GET  /files/<slug>/<path>       a file from the candidate's package folder (CV, 
 GET  /api/data?slug=            the board data again (the page refreshes itself after adding a link)
 GET  /api/profile?slug=         the candidate's setup at a glance (candidate_profile.py), read when the Profile tab opens
 GET  /draft?slug=&key=          a follow-up draft (.md/.txt) that the tracker entry points to, as plain text
-GET  /api/visits?slug=&city=&tracks=   companies to visit in person in a city (scripts/visits.py): map pins, ranking, visit funnel
+GET  /api/visits?slug=&city=&tracks=   companies to visit in person in a city (scripts/visits.py): map pins, ranking, visit funnel;
+                                       ?cities=Perth,Adelaide or ?cities=all merges several cities (each company carries its city)
+GET  /api/job, /api/profile  accept ?lang=es|en for the lines the server words (sponsor note, employer line, profile checklist)
 POST /favorite {slug,company,on[,note]}   star a company (scripts/favorites.py): on=false takes it off the list
 POST /status {slug,key,status}  POST /note {slug,key,text}  POST /rescue {slug,key[,track]}  POST /open {slug,key}
 POST /visit {slug,company,city,stage[,note]}  POST /visit-details {slug,company,city[,note,contact]}
@@ -204,9 +206,10 @@ def red_flags_of(app: dict[str, Any]) -> list[str]:
     return [str(x).strip() for x in raw if str(x).strip()] if isinstance(raw, list) else []
 
 
-def calibration_hint(cal: dict[str, Any]) -> str:
-    """One plain sentence when a score band, track or source clearly outperforms; '' otherwise. A suggestion only:
-    targets.json is sealed by an approval and nothing here touches it."""
+def calibration_hint_info(cal: dict[str, Any]) -> dict[str, Any] | None:
+    """The same suggestion as calibration_hint, as data the page can word in either language: {kind: 'fit', cut, hi, lo} when a
+    score band clearly outperforms, {kind: 'track' | 'platform', key, hi, lo} when a track or source does, else None. hi and lo
+    are percentages of the answers that became interviews."""
     def lo_of(band: str) -> int | None:
         return int(band.split("-")[0]) if band[:1].isdigit() else None
     bands = [(lo_of(b), r) for b, r in cal["by_fit"].items() if lo_of(b) is not None]
@@ -223,8 +226,7 @@ def calibration_hint(cal: dict[str, Any]) -> str:
             best = (hr - lr, cut, hr, lr)
     if best:
         _, cut, hr, lr = best
-        return (f"Interviews come from scores {cut}+ ({round(hr * 100)}% of the answers, against {round(lr * 100)}% below {cut}). "
-                f"Consider applying less below {cut}.")
+        return {"kind": "fit", "cut": cut, "hi": round(hr * 100), "lo": round(lr * 100)}
     for key in ("by_track", "by_platform"):
         rows = cal[key]
         pool = {k: r for k, r in rows.items() if r["answered"] >= 3 and r["interviews"]}
@@ -235,10 +237,22 @@ def calibration_hint(cal: dict[str, Any]) -> str:
         ra, rg = sum(x["answered"] for x in rest), sum(x["interviews"] for x in rest)
         hr, lr = pool[k]["interviews"] / pool[k]["answered"], (rg / ra if ra else 0)
         if ra >= 3 and hr - lr >= 0.15 and (lr == 0 or hr >= 2 * lr):
-            what = f"the {k} track" if key == "by_track" else PLATFORM_NAME.get(k, k)
-            return (f"Interviews come mostly from {what} ({round(hr * 100)}% of the answers, against {round(lr * 100)}% "
-                    f"for the rest). Consider spending more time there.")
-    return ""
+            return {"kind": "track" if key == "by_track" else "platform", "key": k, "hi": round(hr * 100), "lo": round(lr * 100)}
+    return None
+
+
+def calibration_hint(cal: dict[str, Any]) -> str:
+    """One plain sentence when a score band, track or source clearly outperforms; '' otherwise. A suggestion only:
+    targets.json is sealed by an approval and nothing here touches it."""
+    i = calibration_hint_info(cal)
+    if not i:
+        return ""
+    if i["kind"] == "fit":
+        return (f"Interviews come from scores {i['cut']}+ ({i['hi']}% of the answers, against {i['lo']}% below {i['cut']}). "
+                f"Consider applying less below {i['cut']}.")
+    what = f"the {i['key']} track" if i["kind"] == "track" else PLATFORM_NAME.get(i["key"], i["key"])
+    return (f"Interviews come mostly from {what} ({i['hi']}% of the answers, against {i['lo']}% "
+            f"for the rest). Consider spending more time there.")
 
 
 def calibration(cal: dict[str, Any]) -> dict[str, Any]:
@@ -246,7 +260,7 @@ def calibration(cal: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"answered": n, "needed": MIN_ANSWERED, "ready": n >= MIN_ANSWERED}
     if out["ready"]:
         out |= {"by_fit": cal["by_fit"], "by_track": cal["by_track"], "by_platform": cal["by_platform"],
-                "hint": calibration_hint(cal)}
+                "hint": calibration_hint(cal), "hint_info": calibration_hint_info(cal)}
     return out
 
 
@@ -265,6 +279,7 @@ def funnel(slug: str, apps: list[dict[str, Any]]) -> dict[str, Any]:
     cal = calibrate(slug)
     return {"stages": [["Prepared", len(prepared)], ["Applied", len(sent)], ["Interview", len(interview)],
                        ["Offer", len(offer)]],
+            "stage_codes": ["prepared", "applied", "interview", "offer"],
             "known": cal["total"]["with_outcome"], "by_fit": cal["by_fit"], "by_track": cal["by_track"],
             "by_platform": cal["by_platform"], "calibration": calibration(cal), "avg_wait": round(sum(waits) / len(waits)) if waits else None}
 
@@ -341,6 +356,7 @@ def maybes(slug: str, days: int = 7, n: int = 10) -> list[dict[str, Any]]:
 
 
 SPONSOR_POINTS = {"exact": 100, "likely": 70, "possible": 35}
+COMPANIES_MAX = 500               # employers sent to the page; the filters narrow them there, so the cut is far above what one screen needs
 
 
 def company_priority(ads: int, avg: float | None, sponsor: str | None, has_sponsor_data: bool = True) -> int:
@@ -358,7 +374,9 @@ def company_priority(ads: int, avg: float | None, sponsor: str | None, has_spons
 def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     """Employers worth contacting, from the ads that QUALIFIED in the last `days` (passed the rules: tracked or
     shortlisted; dropped ads do not count). Ranked by `company_priority`: average score, number of qualifying ads and
-    sponsor list match. Each carries its best score too. Agencies post under their own name; they are flagged."""
+    sponsor list match. Each carries its best score too. Agencies post under their own name; they are flagged. Each also
+    carries the employer facts of employers.facts (size, size_label, n, hiring, hiring_label, hires_rate, industry,
+    occ_top; size '' when reference/employers.json.gz is missing)."""
     from sponsors import lookup, normalize, core
     db = cand_dir(slug) / "jobs.db"
     if not db.exists():
@@ -370,6 +388,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     con.close()
     apps = {a["key"]: a for a in load(slug)}
     fits = {k: a.get("fit") for k, a in apps.items()}
+    from visits import AGENCY_RX as agency, city_of    # one list of recruiters and of cities for the Companies and Visits views
     groups: dict[str, dict[str, Any]] = {}
     for key, company, title, location, verdict, fit, seen, url, platform, track in rows:
         if key not in fits and verdict != "shortlisted":       # only ads that qualified count
@@ -379,7 +398,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
                                "cities": set(), "best_url": "", "jobs": []})
         g["ads"] += 1
         f = fits.get(key, fit)
-        city = next((c for c in ("Perth", "Adelaide") if c.lower() in (location or "").lower()), "")
+        city = city_of(location or "")
         g["jobs"].append({"fit": f, "platform": platform, "track": (apps.get(key) or {}).get("track") or track or "",
                           "city": city, "title": title, "url": url, "seen": seen})
         if f is not None and (g["best"] is None or f > g["best"]):
@@ -387,13 +406,15 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
         if title and title not in g["titles"]:
             g["titles"].append(title)
         g["last"] = max(g["last"], seen or "")
-        g["cities"].update(c for c in ("Perth", "Adelaide") if c.lower() in (location or "").lower())
-    from visits import AGENCY_RX as agency            # one list of recruiters for the Companies and Visits views
+        if city:
+            g["cities"].add(city)
+    from employers import facts                       # public size and hiring data; empty facts without the directory
+    lang = read_json(cand_dir(slug) / "intake.json", {}).get("ui_language", "en")
     out = []
     for g in groups.values():
         sp = lookup(g["company"])
         g["agency"] = bool(agency.search(g["company"]))
-        out.append(g | {"titles": g["titles"][:4], "cities": sorted(g["cities"]),
+        out.append(g | facts(g["company"], lang) | {"titles": g["titles"][:4], "cities": sorted(g["cities"]),
                         "sponsor": sp["match"] if sp else None,
                         "sponsor_name": sp["names"][0] if sp else "", "sponsor_lists": sp["lists"] if sp else []})
     has_sp = any(g["sponsor"] for g in out)
@@ -401,7 +422,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
         fs = [j["fit"] for j in g["jobs"] if j["fit"] is not None]
         g["avg"] = round(sum(fs) / len(fs)) if fs else None
         g["priority"] = company_priority(g["ads"], g["avg"], g["sponsor"], has_sp)
-    return sorted(out, key=lambda g: (-g["priority"], -(g["best"] or 0), -g["ads"]))[:150]
+    return sorted(out, key=lambda g: (-g["priority"], -(g["best"] or 0), -g["ads"]))[:COMPANIES_MAX]
 
 
 def favorites_of(slug: str, apps: list[dict[str, Any]], comps: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -434,7 +455,8 @@ def sponsor_of(company: str) -> dict[str, str]:
     or 'possible' plus the listed name; empty without data or a match."""
     from sponsors import lookup
     sp = lookup(company)
-    return {"sponsor_match": sp["match"], "sponsor_name": sp["names"][0]} if sp else {"sponsor_match": "", "sponsor_name": ""}
+    return ({"sponsor_match": sp["match"], "sponsor_name": sp["names"][0], "sponsor_lists": sp["lists"]} if sp
+            else {"sponsor_match": "", "sponsor_name": "", "sponsor_lists": []})
 
 
 def route_of(ad: dict[str, Any]) -> dict[str, str]:
@@ -454,6 +476,7 @@ def since_of(a: dict[str, Any], sent: str) -> str:
 
 
 def data(slug: str) -> dict[str, Any]:
+    from visits import city_of
     items = package_items(slug)
     all_apps = load(slug)
     board = [a for a in all_apps if column(a["status"])]
@@ -467,7 +490,8 @@ def data(slug: str) -> dict[str, Any]:
         sent = a.get("submitted") or next((h["date"][:10] for h in a["history"] if h["status"] in SENT), "")
         apps.append({"key": a["key"], "title": a["title"], "company": a.get("company") or "", "url": a["url"],
                      "platform": a["platform"], "status": a["status"], "col": column(a["status"]), "fit": a.get("fit"),
-                     "track": a.get("track") or "", "location": a.get("location") or "", "date": a["date"],
+                     "track": a.get("track") or "", "location": a.get("location") or "", "city": city_of(a.get("location") or ""),
+                     "date": a["date"],
                      "sent": sent, "since": since_of(a, sent), "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
                      "match": c["match_pct"] if c else None, "gaps": (c or {}).get("gaps", [])[:3],
                      "have_it": (c or {}).get("have_it", [])[:3],
@@ -492,7 +516,16 @@ def data(slug: str) -> dict[str, Any]:
             "generated": datetime.now().strftime("%H:%M")}
 
 
-def detail(slug: str, key: str) -> dict[str, Any]:
+def ui_lang(slug: str, asked: str | None = None) -> str:
+    """The language of the server-worded lines (sponsor note, employer line, profile): the one the page asks for (?lang=es|en,
+    the person's choice in the header), else the candidate's own ui_language, else English."""
+    if asked in ("es", "en"):
+        return asked
+    return "es" if read_json(cand_dir(slug) / "intake.json", {}).get("ui_language") == "es" else "en"
+
+
+def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
+    from employers import line as employer_line
     from sponsors import describe
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
@@ -510,12 +543,13 @@ def detail(slug: str, key: str) -> dict[str, Any]:
                          "pdf": f.suffix == ".pdf"})
     c = cover(slug, app, ad)
     desc = ad.get("description") or ad.get("teaser") or ""
-    lang = read_json(cand_dir(slug) / "intake.json").get("ui_language", "en")
+    lang = ui_lang(slug, lang)
     return {"key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
+            "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
             "coverage": c, "description": desc, "summary": app.get("summary") or "",
             "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or ""}
                         for h in reversed(app.get("history", []))],
@@ -836,10 +870,10 @@ def check_password(password: str, rec: dict[str, Any] | None, slow: bool) -> boo
 LOGIN = LoginGuard()
 
 LOGIN_PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="__LANG__"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Job panel: sign in</title>
+<title>__TITLE__</title>
 <style>
 :root { --ground: #eef1f3; --surface: #fff; --ink: #18232b; --muted: #5a6872; --line: #c9d2d8; --accent: #1f5b8f; --accent-ink: #fff; --err: #a32020; color-scheme: light dark; }
 @media (prefers-color-scheme: dark) { :root { --ground: #0f1519; --surface: #172026; --ink: #e6ecef; --muted: #9aa8b1; --line: #2c3a43; --accent: #7fb3dd; --accent-ink: #0f1519; --err: #ff9b9b; } }
@@ -851,25 +885,43 @@ p { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
 label { display: block; font-size: 14px; margin-bottom: 6px; }
 input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); }
 button { width: 100%; margin-top: 14px; padding: 12px; font-size: 16px; font-weight: 600; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.langs { margin: 14px 0 0; font-size: 13px; }
+.langs a { color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .err { color: var(--err); margin: 0 0 12px; }
 </style></head>
 <body><main>
-<h1>Job panel</h1>
-<p>Enter the panel password.</p>
+<h1>__T_TITLE__</h1>
+<p>__T_ENTER__</p>
 __ERROR__
 <form method="post" action="/login">
-<label for="p">Password</label>
+<label for="p">__T_PASSWORD__</label>
 <input id="p" name="password" type="password" autocomplete="current-password" autofocus required>
-<button type="submit">Sign in</button>
+<button type="submit">__T_SIGNIN__</button>
 </form>
-</main></body></html>
+<p class="langs">__LANGLINK__</p>
+</main>
+</body></html>
 """
+LOGIN_TEXT = {"title": ("Panel de empleos", "Job panel"), "enter": ("Escribe la contraseña del panel.", "Enter the panel password."),
+              "password": ("Contraseña", "Password"), "signin": ("Entrar", "Sign in")}
+LOGIN_ERRORS = {"That password is not right.": "Esa contraseña no es correcta.",
+                "Too many attempts. Try again later.": "Demasiados intentos. Prueba de nuevo más tarde."}
 
 
-def login_page(error: str = "") -> bytes:
-    msg = f'<p class="err" role="alert">{error}</p>' if error else ""
-    return LOGIN_PAGE.replace("__ERROR__", msg).encode("utf-8")
+def login_page(error: str = "", accept_language: str = "", lang: str = "") -> bytes:
+    """The sign-in page runs no script: the language is ?lang=es|en, else the browser's Accept-Language (Spanish when it starts with es)."""
+    lang = lang if lang in ("es", "en") else "es" if accept_language.strip().lower().startswith("es") else "en"
+    i = 0 if lang == "es" else 1
+    shown = (LOGIN_ERRORS.get(error, error) if lang == "es" else error)
+    msg = f'<p class="err" role="alert">{shown}</p>' if error else ""
+    other = ("en", "English") if lang == "es" else ("es", "Español")
+    page = (LOGIN_PAGE.replace("__LANG__", lang).replace("__ERROR__", msg)
+            .replace("__LANGLINK__", f'<a href="/login?lang={other[0]}" lang="{other[0]}">{other[1]}</a>')
+            .replace("__TITLE__", LOGIN_TEXT["title"][i]))
+    for k, pair in LOGIN_TEXT.items():
+        page = page.replace(f"__T_{k.upper()}__", pair[i])
+    return page.encode("utf-8")
 
 
 def parse_tunnel_url(line: str) -> str | None:
@@ -978,20 +1030,64 @@ def number_in(body: dict[str, Any], name: str, lo: float, hi: float) -> float:
     return x
 
 
+MAX_CITIES = 30
+
+
+def _csv(q: dict[str, list[str]], name: str, cap: int, item_cap: int) -> list[str]:
+    out: list[str] = []
+    for part in (q.get(name, [""])[0] or "").split(","):
+        part = part.strip()
+        if part and part not in out:
+            out.append(part)
+    if len(out) > cap or any(len(x) > item_cap for x in out):
+        raise BadInput(f"{name} is not valid.")
+    return out
+
+
+def merge_places(parts: list[dict[str, Any]]) -> dict[str, Any]:
+    """Several cities' `visits.places` results as one: every company (each already carries its city and a key that includes
+    it), in the usual order (priority, best score, ads, name); the funnel steps and the missing count added up; the track ids
+    in the order they first appear. `selected` lists the cities the result covers."""
+    companies = sorted((c for p in parts for c in p.get("companies", [])),
+                       key=lambda c: (-(c.get("priority") or 0), -(c.get("best") or 0), -(c.get("ads") or 0), c.get("company", "")))
+    steps: dict[str, int] = {}
+    for p in parts:
+        for label, n in p.get("funnel", []):
+            steps[label] = steps.get(label, 0) + n
+    tracks: list[str] = []
+    for p in parts:
+        tracks += [t for t in p.get("tracks", []) if t not in tracks]
+    out: dict[str, Any] = {"city": parts[0].get("city", "") if parts else "", "selected": [p.get("city", "") for p in parts],
+                           "tracks": tracks, "companies": companies, "funnel": [[k, v] for k, v in steps.items()],
+                           "missing": sum(p.get("missing", 0) for p in parts)}
+    errors = [p["error"] for p in parts if p.get("error")]
+    if errors:
+        out["error"] = errors[0]
+    return out
+
+
 def visits_get(slug: str, q: dict[str, list[str]]) -> dict[str, Any]:
-    """GET /api/visits: the city's companies (visits.places) plus the list of cities."""
+    """GET /api/visits: the companies to visit (visits.places) plus the list of cities.
+    ?city=Perth          one city (the first city with ads when it is empty), as always
+    ?cities=Perth,Adelaide   several cities, merged: every company carries its `city`; `selected` names the cities
+    ?cities=all          every city that has qualifying ads
+    ?tracks=a,b          only the ads of those tracks"""
     import visits
     city = (q.get("city", [""])[0] or "").strip()
     if len(city) > 80:
         raise BadInput("city is too long (at most 80 characters).")
-    tracks = [t.strip() for t in (q.get("tracks", [""])[0] or "").split(",") if t.strip()]
-    if len(tracks) > 30 or any(len(t) > 60 for t in tracks):
-        raise BadInput("tracks is not valid.")
+    tracks = _csv(q, "tracks", 30, 60)
+    wanted = _csv(q, "cities", MAX_CITIES, 80)
     cities = visits.cities(slug)
+    if wanted:
+        names = [c["city"] for c in cities] if [w.lower() for w in wanted] == ["all"] else wanted
+        parts = [visits.places(slug, c, tracks or None) for c in names]
+        res = merge_places(parts) if parts else {"city": "", "selected": [], "tracks": [], "companies": [], "funnel": [], "missing": 0}
+        return res | {"cities": cities}
     city = city or (cities[0]["city"] if cities else "")
     if not city:
         return {"city": "", "tracks": [], "companies": [], "funnel": [], "missing": 0, "cities": cities}
-    return dict(visits.places(slug, city, tracks or None)) | {"cities": cities}
+    return dict(visits.places(slug, city, tracks or None)) | {"cities": cities, "selected": [city]}
 
 
 def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -1075,7 +1171,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.session_ok():
                 self.send(303, b"", headers={"Location": "/"})
             else:
-                self.send(200, login_page())
+                self.send(200, login_page(accept_language=self.headers.get("Accept-Language", ""),
+                                                 lang=(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("lang") or [""])[0]))
             return False
         if path == "/favicon.ico":
             self.send(404, b"")
@@ -1098,20 +1195,20 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.client_key()
         wait, attempt = LOGIN.begin(ip)
         if wait:
-            return self.send(429, login_page("Too many attempts. Try again later."), headers={"Retry-After": str(wait)})
+            return self.send(429, login_page("Too many attempts. Try again later.", self.headers.get("Accept-Language", "")), headers={"Retry-After": str(wait)})
         password = urllib.parse.parse_qs(raw.decode("utf-8", "replace")).get("password", [""])[0]
         rec = current_auth()
         ok = check_password(password, rec, LOGIN.throttled()) if password else False
         if ok is None:                                 # too many checks queued: not a failed guess
             LOGIN.success(ip, attempt)
-            return self.send(429, login_page("Too many attempts. Try again later."), headers={"Retry-After": "5"})
+            return self.send(429, login_page("Too many attempts. Try again later.", self.headers.get("Accept-Language", "")), headers={"Retry-After": "5"})
         if ok:
             LOGIN.success(ip, attempt)
             sid = new_session(rec)
             return self.send(303, b"", headers={"Location": "/", "Set-Cookie":
                                                 f"{SESSION_COOKIE}={sid}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age={SESSION_TTL}"})
         time.sleep(LOGIN_DELAY)
-        self.send(401, login_page("That password is not right."))
+        self.send(401, login_page("That password is not right.", self.headers.get("Accept-Language", "")))
 
     def other_method(self) -> None:
         """PUT, DELETE and the rest are not supported; from a remote client without a session they are 401, never a hint."""
@@ -1174,10 +1271,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/data":
             return self.json(self.page_data(slug))
         if u.path == "/api/job":
-            return self.json(detail(slug, q.get("key", [""])[0]))
+            return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
         if u.path == "/api/profile":
             from candidate_profile import profile
-            return self.json(profile(slug))
+            return self.json(profile(slug, ui_lang(slug, q.get("lang", [""])[0])))
         if u.path == "/api/visits":
             try:
                 return self.json(visits_get(slug, q))

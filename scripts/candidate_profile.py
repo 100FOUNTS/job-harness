@@ -30,17 +30,18 @@ def approvals(slug: str) -> list[dict[str, Any]]:
     allg = gates.load_all(slug)
     out = []
     for typ in APPROVALS:
+        kind = {"type": typ, "code": typ}
         mine = [g for g in allg if g["type"] == typ and g["status"] in ("signed", "pending")]
         if not mine:
-            out.append({"type": typ, "status": "none", "id": "", "date": ""})
+            out.append({**kind, "status": "none", "id": "", "date": ""})
             continue
         g = mine[-1]
         if g["status"] == "pending":
-            out.append({"type": typ, "status": "pending", "id": g["id"], "date": (g.get("requested") or "")[:10]})
+            out.append({**kind, "status": "pending", "id": g["id"], "date": (g.get("requested") or "")[:10]})
             continue
         ok, broken = gates.seals_ok(slug, g)
         by = (g.get("signed_by") or {}).get("by", "")
-        out.append({"type": typ, "status": "valid" if ok else "broken", "id": g["id"], "broken": broken, "files": sorted(g["files"]),
+        out.append({**kind, "status": "valid" if ok else "broken", "id": g["id"], "broken": broken, "files": sorted(g["files"]),
                     "date": (g.get("signed_at") or g.get("requested") or "")[:10], "by": by})
     return out
 
@@ -75,56 +76,90 @@ def documents(slug: str, tracks: list[dict[str, Any]]) -> dict[str, Any]:
     return {"master_pdfs": have, "missing": missing}
 
 
-def checklist(p: dict[str, Any]) -> list[dict[str, str]]:
+def checklist(p: dict[str, Any], lang: str = "en") -> list[dict[str, str]]:
+    """The setup checklist. `lang` ('es' or 'en') words the labels and details; the `fix` commands stay as typed in the terminal."""
     slug, st, ap = p["slug"], p["state"], {a["type"]: a for a in p["approvals"]}
     items: list[dict[str, str]] = []
+    es = lang == "es"
+
+    def L(en: str, es_: str) -> str:
+        return es_ if es else en
 
     def add(id_: str, label: str, ok: bool, detail: str, fix: str = "", info: bool = False) -> None:
         items.append({"id": id_, "label": label, "status": "ok" if ok else ("info" if info else "todo"), "detail": detail, "fix": "" if ok else fix})
 
     c = p["identity"]
     missing = [k for k in ("email", "phone") if not c.get(k)]
-    add("contact", "Contact details", not missing, "Email and phone are set." if not missing else f"Missing: {', '.join(missing)}.",
-        f"Fill them in candidates/{slug}/intake.json")
+    names = {"email": L("email", "correo"), "phone": L("phone", "teléfono")}
+    add("contact", L("Contact details", "Datos de contacto"), not missing,
+        L("Email and phone are set.", "El correo y el teléfono están completos.") if not missing
+        else L(f"Missing: {', '.join(missing)}.", f"Falta: {', '.join(names[k] for k in missing)}."),
+        L(f"Fill them in candidates/{slug}/intake.json", f"Complétalos en candidates/{slug}/intake.json"))
     undone = [str(k) for k in range(SETUP_STAGES) if (st["stages"].get(str(k)) or {}).get("status") != "done"]     # a stage never recorded is not done
-    add("onboarding", "Onboarding stages 0 to 5", not undone, "Intake, profile, tracks, master documents, platform profiles and alerts are done."
-        if not undone else f"Not done: stage {', '.join(sorted(undone, key=int))}.", f"/job-onboard {undone[0] if undone else 0} {slug}")
+    add("onboarding", L("Onboarding stages 0 to 5", "Etapas de inicio 0 a 5"), not undone,
+        L("Intake, profile, tracks, master documents, platform profiles and alerts are done.",
+          "Entrevista inicial, perfil, líneas, documentos base, perfiles de las plataformas y alertas: todo listo.")
+        if not undone else L(f"Not done: stage {', '.join(sorted(undone, key=int))}.", f"Sin terminar: etapa {', '.join(sorted(undone, key=int))}."),
+        f"/job-onboard {undone[0] if undone else 0} {slug}")
     s = p["searches"]
     empty = [t["id"] for t in s["tracks"] if not t["searches"]]
-    add("searches", "Searches", bool(s["tracks"]) and not empty, f"{len(s['tracks'])} track(s), {sum(len(t['searches']) for t in s['tracks'])} searches."
-        if s["tracks"] and not empty else ("No tracks yet." if not s["tracks"] else f"No searches for: {', '.join(empty)}."), f"/job-onboard 2 {slug}")
+    n_tracks = len(s["tracks"])
+    n_s = sum(len(t["searches"]) for t in s["tracks"])
+    add("searches", L("Searches", "Búsquedas"), bool(s["tracks"]) and not empty,
+        L(f"{n_tracks} {'track' if n_tracks == 1 else 'tracks'}, {n_s} {'search' if n_s == 1 else 'searches'}.",
+          f"{n_tracks} {'línea' if n_tracks == 1 else 'líneas'}, {n_s} {'búsqueda' if n_s == 1 else 'búsquedas'}.")
+        if s["tracks"] and not empty else (L("No tracks yet.", "Aún no hay líneas.") if not s["tracks"]
+                                           else L(f"No searches for: {', '.join(empty)}.", f"Sin búsquedas para: {', '.join(empty)}.")), f"/job-onboard 2 {slug}")
     bad = [x for x in s["sources"] if not x["known"] or not x["configured"]]
-    add("sources", "Job sources", not bad, "Every source the searches use is available." if not bad
-        else "; ".join(f"{x['name']}: {x['setup'] or 'not available'}" for x in bad), "job doctor")
+    add("sources", L("Job sources", "Fuentes de empleos"), not bad,
+        L("Every source the searches use is available.", "Todas las fuentes que usan las búsquedas están disponibles.") if not bad
+        else "; ".join(f"{x['name']}: {x['setup'] or L('not available', 'no disponible')}" for x in bad), "job doctor")
     docs = p["documents"]
     no_pdf = not docs["master_pdfs"]
-    add("documents", "Master documents", not docs["missing"] and not no_pdf,
-        f"{len(docs['master_pdfs'])} master PDFs built." if not docs["missing"] and not no_pdf
-        else (f"Missing: {', '.join(docs['missing'])}." if docs["missing"] else "The CV files exist but no master PDF is built yet."), f"/job-onboard 3 {slug}")
+    add("documents", L("Master documents", "Documentos base"), not docs["missing"] and not no_pdf,
+        L(f"{len(docs['master_pdfs'])} master PDFs built.", f"{len(docs['master_pdfs'])} PDF base listos.") if not docs["missing"] and not no_pdf
+        else (L(f"Missing: {', '.join(docs['missing'])}.", f"Falta: {', '.join(docs['missing'])}.") if docs["missing"]
+              else L("The CV files exist but no master PDF is built yet.", "Los archivos del CV existen, pero aún no hay un PDF base.")), f"/job-onboard 3 {slug}")
     live = ap["go-live"]
     sealed = live["status"] == "valid" and "targets.json" in live.get("files", [])        # go-live seals the targets too
-    for typ, label in (("master-docs", "Master documents approved"), ("targets", "Targets approved")):
+    for typ, label in (("master-docs", L("Master documents approved", "Documentos base aprobados")), ("targets", L("Targets approved", "Objetivos aprobados"))):
         a = ap[typ]
         if typ == "targets" and sealed and a["status"] != "valid":
-            add(typ, label, True, f"Sealed by the go-live approval ({live['id']}).")
+            add(typ, label, True, L(f"Sealed by the go-live approval ({live['id']}).", f"Sellados por la aprobación de go-live ({live['id']})."))
             continue
-        add(typ, label, a["status"] == "valid", f"Signed ({a['id']}{', ' + a['date'] if a['date'] else ''})." if a["status"] == "valid"
-            else {"pending": "Waiting for a signature.", "broken": f"A sealed file changed: {', '.join(a.get('broken', []))}.", "none": "Never approved."}[a["status"]],
+        when = f"{a['id']}{', ' + a['date'] if a['date'] else ''}"
+        add(typ, label, a["status"] == "valid", L(f"Signed ({when}).", f"Firmados ({when}).") if a["status"] == "valid"
+            else {"pending": L("Waiting for a signature.", "Esperando tu firma."),
+                  "broken": L(f"A sealed file changed: {', '.join(a.get('broken', []))}.", f"Cambió un archivo sellado: {', '.join(a.get('broken', []))}."),
+                  "none": L("Never approved.", "Nunca se aprobó.")}[a["status"]],
             f"job review {slug} {a['id']} then job sign {slug} {a['id']}" if a["status"] == "pending" else f"job gate request {slug} --type {typ} ...")
     ans = p["answers"]
     sens = [g["question"] for g in ans["unanswered"] if g["sensitive"]]
-    add("answers", "Answers to form questions", not ans["unanswered"], f"All {ans['total']} common questions have an answer."
-        if not ans["unanswered"] else f"{len(ans['unanswered'])} of {ans['total']} have no answer ({len(sens)} sensitive). A form that asks one stops for you.",
+    add("answers", L("Answers to form questions", "Respuestas a preguntas de formularios"), not ans["unanswered"],
+        L(f"All {ans['total']} common questions have an answer.", f"Las {ans['total']} preguntas comunes tienen respuesta.")
+        if not ans["unanswered"] else L(
+            f"{len(ans['unanswered'])} of {ans['total']} have no answer ({len(sens)} sensitive). A form that asks one stops for you.",
+            f"{len(ans['unanswered'])} de {ans['total']} no tienen respuesta ({len(sens)} sensibles). Un formulario que pregunte alguna se detiene y te la deja a ti."),
         f"job answer {slug} gaps")
-    add("confirm", "Improvised answers confirmed", ans["to_confirm"] == 0, "Nothing waiting." if not ans["to_confirm"]
-        else f"{ans['to_confirm']} improvised answer(s) wait for you.", f"job answer {slug} pending")
-    add("facts", "Confirmed figures", p["facts"]["claims"] > 0, f"{p['facts']['claims']} confirmed figure(s)."
-        if p["facts"]["claims"] else "No figures confirmed yet: a CV cannot state numbers.", f"job facts {slug} add ...")
-    add("go-live", "Go-live", live["status"] == "valid", f"Mode is {st['mode']}, and the go-live approval is valid."
-        if live["status"] == "valid" else f"Mode is {st['mode']}: nothing is sent until you sign go-live. That is the default.",
+    add("confirm", L("Improvised answers confirmed", "Respuestas improvisadas confirmadas"), ans["to_confirm"] == 0,
+        L("Nothing waiting.", "Nada pendiente.") if not ans["to_confirm"]
+        else L(f"{ans['to_confirm']} improvised answer(s) wait for you.", f"{ans['to_confirm']} respuesta(s) improvisada(s) esperan tu confirmación."),
+        f"job answer {slug} pending")
+    n_claims = p["facts"]["claims"]
+    add("facts", L("Confirmed figures", "Cifras confirmadas"), n_claims > 0,
+        L(f"{n_claims} {'confirmed figure' if n_claims == 1 else 'confirmed figures'}.",
+          f"{n_claims} {'cifra confirmada' if n_claims == 1 else 'cifras confirmadas'}.")
+        if n_claims else L("No figures confirmed yet: a CV cannot state numbers.", "Aún no hay cifras confirmadas: un CV no puede incluir números."),
+        f"job facts {slug} add ...")
+    add("go-live", L("Go-live", "Go-live (permiso de envío)"), live["status"] == "valid",
+        L(f"Mode is {st['mode']}, and the go-live approval is valid.", f"El modo es {st['mode']} y la aprobación de go-live es válida.")
+        if live["status"] == "valid" else L(f"Mode is {st['mode']}: nothing is sent until you sign go-live. That is the default.",
+                                            f"El modo es {st['mode']}: no se envía nada hasta que firmes el go-live. Así viene por defecto."),
         f"job gate request {slug} --type go-live ...", info=True)
-    add("sponsors", "Visa sponsor lists", p["sponsor_lists"], "Loaded (shown only to the person)." if p["sponsor_lists"]
-        else "Not loaded: board cards show no sponsor badge.", "job sponsors import <file>", info=True)
+    add("sponsors", L("Sponsor lists", "Listas de sponsor"), p["sponsor_lists"],
+        L("Loaded (only you see them).", "Cargadas (solo las ves tú).") if p["sponsor_lists"]
+        else L("Not loaded: board cards show no sponsor badge.", "No están cargadas: las tarjetas del tablero no muestran la insignia de sponsor."),
+        "job sponsors import <file>", info=True)
     return items
 
 
@@ -134,7 +169,7 @@ def only_if_asked(raw: Any) -> list[str]:
     return sorted({str(k).replace("_", " ").strip() for k in keys if not str(k).startswith("_")})
 
 
-def profile(slug: str) -> dict[str, Any]:
+def profile(slug: str, lang: str = "en") -> dict[str, Any]:
     from status import summary
     base = cand_dir(slug)
     intake = read_json(base / "intake.json", {})
@@ -156,7 +191,7 @@ def profile(slug: str) -> dict[str, Any]:
                      "ui_language": intake.get("ui_language", "")},
         "folders": {"candidate": str(base), "packages": str(package_dir(slug)), "documents": str(base / "docs")},
         "state": {"mode": sm["mode"], "limits": sm["limits"], "quota": sm["quota"], "next": sm["next"], "label": sm["state"]["label"],
-                  "stages": {k: {"name": v.get("name", ""), "status": v.get("status", ""), "summary": v.get("summary", "")} for k, v in sorted(stages.items(), key=lambda x: int(x[0]))}},
+                  "stages": {k: {"code": k, "name": v.get("name", ""), "status": v.get("status", ""), "summary": v.get("summary", "")} for k, v in sorted(stages.items(), key=lambda x: int(x[0]))}},
         "approvals": approvals(slug),
         "searches": s,
         "rules": {"never_mention": rules.get("never_mention", []), "never_include": rules.get("never_include", []), "other": rules.get("other", []),
@@ -168,7 +203,7 @@ def profile(slug: str) -> dict[str, Any]:
         "documents": documents(slug, targets.get("tracks", [])),
         "sponsor_lists": sponsors_file().exists(),
     }
-    out["checklist"] = checklist(out)
+    out["checklist"] = checklist(out, lang)
     out["progress"] = {"ok": sum(i["status"] == "ok" for i in out["checklist"]),
                        "todo": sum(i["status"] == "todo" for i in out["checklist"]),
                        "total": sum(i["status"] != "info" for i in out["checklist"])}

@@ -69,6 +69,13 @@ Also:
 
 Ads it dropped stay visible in the panel, with the reason; the best near misses of the week are listed under *Maybe worth a look*, and rescuing one teaches the filter a new title. You open each link, click Apply and upload the two PDFs. Nothing is sent for you unless you choose a submitting mode and sign it yourself (see *Modes*).
 
+### Employers in the panel
+
+- **Employer directory.** Companies and Visits show reported headcount, external hires as a share of staff and matches on historical visa sponsor lists. *Probably small* means we found no WGEA match. A trading name or a gap in coverage can also explain a miss. See [sources and attribution](reference/README.md).
+- **Filters.** Companies and Visits share one filter bar. Combine filters such as city, size and sponsor list, and open **More filters** for options such as industry, favourites and visit stage.
+- **Office addresses.** Visits can use shared addresses. Run `job visits <slug> share --city <city>` to add verified company addresses to the shared file. The file contains company addresses only.
+- **Language.** The panel starts in English. Use **ES/EN** in the header to switch. The panel remembers your choice.
+
 ## What it never does
 - Claude does not solve captchas, create accounts or type passwords. That is a limit of Claude itself, not a setting of this harness, so a job that needs one of those steps is marked `manual-review` for you to finish.
 - It never submits an application without your own signature on a **go-live** approval.

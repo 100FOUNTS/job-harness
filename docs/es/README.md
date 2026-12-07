@@ -75,6 +75,16 @@ claude
 - **La carpeta del día:** `~/job-packages/<nombre>/<fecha>/`, con `SUMMARY.md`, `index.html` y una subcarpeta por oferta con el CV y la carta en PDF.
 - Para parar todo: crea un archivo vacío llamado `STOP` en `candidates/<nombre>/`.
 
+### Empresas y Visitas
+
+En **Empresas** puedes ver el tamaño, las contrataciones externas y las coincidencias con listas históricas de patrocinadores de visas. *Probablemente pequeña* indica que no se encontró una coincidencia en WGEA y que el tamaño es una estimación. Consulta las [fuentes y atribuciones](../../reference/README.md).
+
+Combina filtros como ciudad y tamaño. Abre **Más filtros** para ver opciones como sector o favoritas. **Empresas** y **Visitas** comparten la misma barra, y los filtros también se aplican al mapa.
+
+**Visitas** puede usar direcciones de oficinas compartidas. Usa `job visits <slug> share --city <city>` para añadir direcciones verificadas al archivo compartido. El archivo solo guarda direcciones de empresas.
+
+El panel se abre en inglés por defecto. Usa **ES/EN** en la cabecera para cambiar el idioma. El panel recuerda tu elección.
+
 ## Costos
 La ejecución diaria no cuesta nada (son scripts, sin IA). La configuración inicial, `/job-harness:job-tailor` (adapta el CV y la carta de las mejores ofertas) `/job-harness:job-interview` (preparación de entrevistas) y `/job-harness:job-inbox` (lee las respuestas de empresas en tu Gmail, solo lectura, y propone cambiar el estado; tú apruebas) usan tu plan de Claude.
 

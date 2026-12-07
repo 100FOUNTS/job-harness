@@ -261,8 +261,9 @@ class CalibrationTests(PanelBase):
 
     def test_the_page_shows_the_empty_state_and_tables_only_when_ready(self):
         page = (Path(__file__).resolve().parent.parent / "templates" / "panel.html").read_text(encoding="utf-8")
-        self.assertIn("What leads to interviews", page)
-        self.assertIn("Shows up after ${C.needed} applications with an answer", page)
+        self.assertIn('"fn.calib": ["What leads to interviews", "Qué lleva a entrevistas"]', page)
+        self.assertIn('t("fn.calib.empty", {needed: C.needed, answered: C.answered})', page)
+        self.assertIn("Available after {needed} applications get a response", page)
         self.assertIn("targets change when you approve them", page)
 
 
@@ -339,7 +340,7 @@ class FlagsAndFollowUpTests(PanelBase):
 
     def test_the_page_has_the_chip_badge_and_hides_open_folder_off_the_computer(self):
         page = (Path(__file__).resolve().parent.parent / "templates" / "panel.html").read_text(encoding="utf-8")
-        for needle in ("⚠ ${a.red_flags.length}", "Follow up</span>", "D.local", "/draft?slug="):
+        for needle in ("⚠ ${a.red_flags.length}", '"tag.followup": ["Follow up", "Seguimiento"]', "D.local", "/draft?slug="):
             self.assertIn(needle, page)
 
 

@@ -9,6 +9,8 @@ You fill ONE job application. Inputs: job URL, CV PDF, cover letter PDF, `answer
 
 Token discipline: open your own tab; prefer `find` + `form_input` and short `javascript_tool` reads of specific fields over full page text; screenshots at scale 0.4 only when needed; batch predictable steps with `browser_batch`; close the tab at the end. Do not guess a new tab's id: read it from the tab list a click returns.
 
+When the job page already open in Chrome shows the company size (LinkedIn "About the company", e.g. 51-200 employees), record it once with `job employers seen "<company>" --linkedin "51-200"`; never open extra pages just for this.
+
 Flow
 1. Open the job. Read the full description once (extract only the description element). If it requires citizenship/PR/clearance or something the candidate lacks → stop: `manual-review` with the reason.
 2. **Click Apply, always.** Never decide from the job page, the employer's name or the address which kind of form it is: the apply step is what tells. A portal's job page often differs from what opens after Apply.

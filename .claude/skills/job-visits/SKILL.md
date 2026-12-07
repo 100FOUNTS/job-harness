@@ -19,14 +19,16 @@ Under the plugin this command is `/job-harness:job-visits`. The data and the map
 `job visits $slug cities` → cities with qualifying ads. No city given → ask which one, showing the top 3.
 
 ## 2. Addresses
+0. Addresses other people already verified (`reference/places/<city>.json`) are used first: `list` shows them as exact with source `shared`, and `locate` skips them. Any marked `stale: true` (verified over a year ago) is still used, but check it again with the employer's own site and correct it with `address`.
 1. `job visits $slug locate --city <city> --limit 60` looks names up on OpenStreetMap (free, 1 per second, so ~1 minute per 60). Hits farther than 80 km from the city are dropped. These are **approximate**.
 2. `job visits $slug list --city <city> --json` → the employers still without coordinates, best first. For the top ~25 (skip recruitment agencies unless asked), search the web for "<employer> <city> office address", prefer the employer's own site, and run
    `job visits $slug address "<Employer as listed>" "<street address, suburb STATE postcode>" --city <city>`.
    If an address cannot be found on the map, `job visits $slug coords "<Employer>" <lat> <lon> --city <city> --address "..."` with the coordinates from a reliable map.
 3. Approximate hits from step 1 for the top 10 employers: check them the same way and correct with `address`.
+4. After verifying new addresses, suggest `job visits $slug share --city <city>` (add `--dry-run` to preview) so the next person starts with them. It copies only company name, address, coordinates and date, never notes, contacts or visit stages; the person sends the changed `reference/places/<city>.json` as a pull request. Never run it without their OK.
 
 ## 3. The plan
-From `list --json`, group the employers that have coordinates by zone or suburb and propose an order: the zones with the most qualifying ads and best scores first, then a short route inside each zone (a person on foot does 4 to 6 visits in a morning in a CBD). Mention what to bring (printed CV for the track of each employer: `cv_<track>`), and which ads of each employer to name at reception.
+From `list --json` (each employer carries `size`, `hiring`, `hires_rate`; `list --sort small` puts small employers that hire a lot first), group the employers that have coordinates by zone or suburb and propose an order: the zones with the most qualifying ads and best scores first, then a short route inside each zone (a person on foot does 4 to 6 visits in a morning in a CBD). Prefer small employers that hire (`size` under-100 or probably-small, `hiring` high); government bodies (`size: government`) need the online process, and agencies are not walk-in targets: leave both out of the route unless asked. Mention what to bring (printed CV for the track of each employer: `cv_<track>`), and which ads of each employer to name at reception.
 
 ## 4. On the way
 Tell the person they can mark each visit on their phone in the panel's Visits tab:

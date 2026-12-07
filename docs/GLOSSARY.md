@@ -8,6 +8,8 @@ Words used in this project, in plain language.
 
 **Data folder.** Where your private files live. In a clone of the repository it is the repository folder itself (`candidates/` inside it). Installed as a plugin it is `~/job-harness-data` (or the folder in `JOB_DATA_DIR`), outside the plugin code, so updating the plugin never touches it. `python3 scripts/common.py where` prints it.
 
+**Employer directory.** Public data on Australian employers, including headcount, external hires and past visa sponsor lists. *Probably small* is a guess based on finding no WGEA match. See [sources and attribution](../reference/README.md).
+
 **Facts** (`facts.json`). The list of numbers and claims a CV or letter may use, each with its source ("managed 12 staff", "reduced costs by 8%"). `job facts verify` rejects any figure that is not in the list, so nothing can be invented.
 
 **Go-live.** The approval that allows the harness to *submit* applications for you (only in the optional modes `easy`, `full` and `live`). Without it nothing is ever submitted. Only you can sign it, unless the owner changed that setting.

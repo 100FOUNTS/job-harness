@@ -237,6 +237,46 @@ class TestAnswerEngine(Base):
         self.assertEqual(decide("ana", "What is your expected annual base salary?", "text", [])["answer"], "90000")  # not another person's
 
 
+    def test_qualification_questions_follow_the_cv(self):
+        # SEEK writes "Yes, Bachelor Degree": the level must be found inside the option, and only for a field the
+        # person holds (real misses 2026-11/12: every such form stopped unanswered)
+        from answer import decide
+        cvp = self.d / "docs" / "cv_environmental.json"
+        cv = json.loads(cvp.read_text(encoding="utf-8"))
+        cv["education"] = [["Graduate Certificate of Data Science (in progress)", "Uni", "Expected 2027"],
+                           ["Advanced Diploma of Program Management", "College", "2026"],
+                           ["Bachelor of Environmental and Sanitary Engineering", "Uni", "2019"]]
+        cvp.write_text(json.dumps(cv), encoding="utf-8")
+        ans = json.loads((self.d / "answers.json").read_text(encoding="utf-8"))
+        ans["qualifications"] = [{"name": "Bachelor of Environmental and Sanitary Engineering", "covers": ["water operations"]}]
+        (self.d / "answers.json").write_text(json.dumps(ans), encoding="utf-8")
+        q = lambda field: f"Have you completed a qualification in {field}?"
+        opts = lambda field: ["Yes, Certificate IV", "Yes, Diploma", "Yes, Advanced Diploma", "Yes, Bachelor Degree",
+                              "Yes, Bachelor Degree (Honours)", "Yes, Graduate Certificate", "Yes, Doctoral Degree",
+                              f"I have a qualification in {field} which isn't listed", f"I don't have a qualification in {field}"]
+        self.assertEqual(decide("ana", q("engineering"), "select", opts("engineering"))["answer"], "Yes, Bachelor Degree")
+        self.assertEqual(decide("ana", q("program management"), "select", opts("pm"))["answer"], "Yes, Advanced Diploma")
+        self.assertEqual(decide("ana", q("water operations"), "select", opts("water operations"))["answer"], "Yes, Bachelor Degree")
+        # a field none of them covers, and a course still in progress, are never claimed
+        self.assertEqual(decide("ana", q("engineering - fabrication"), "select", opts("engineering - fabrication"))["answer"],
+                         "I don't have a qualification in engineering - fabrication")
+        self.assertEqual(decide("ana", q("data science"), "select", opts("data science"))["answer"],
+                         "I don't have a qualification in data science")
+        # held, but the form stops below the person's level: never a lower level they do not hold
+        self.assertEqual(decide("ana", q("engineering"), "select", ["Yes, Certificate III", "Yes, Diploma",
+                         "I have a qualification in engineering that isn't listed", "I don't have a qualification in engineering"])["answer"],
+                         "I have a qualification in engineering that isn't listed")
+
+    def test_advertised_salary_in_line(self):
+        from answer import decide
+        p = self.d / "intake.json"
+        i = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        p.write_text(json.dumps(i | {"preferences": {"salary_expectation": "AUD 85,000 + super"}}), encoding="utf-8")
+        ask = lambda s: decide("ana", f"Is the advertised salary of {s} + super in line with your expectations?", "radio", ["Yes", "No"])
+        self.assertEqual(ask("$125,000")["answer"], "Yes")
+        self.assertIsNone(ask("$70,000")["answer"])                       # below the person's figure: they decide
+
+
 class TestRanking(unittest.TestCase):
     T = {"tracks": [{"id": "env", "keywords": {"core": ["monitoring", "sampling", "compliance", "approvals"], "support": []}},
                     {"id": "gis", "title_include": ["gis"],

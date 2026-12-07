@@ -43,25 +43,29 @@ def work_state(slug: str, pending: list[str], broken: list[str], questions: list
                apps: list[dict[str, Any]]) -> dict[str, str]:
     """One word + one sentence + the exact next action, derived from data that already exists."""
     if running(slug):
-        return {"label": "Working", "why": "A run is in progress; it finishes by itself.", "action": "Wait a few minutes, then open the panel: `job panel`"}
+        return {"label": "Working", "why": "A run is in progress; it finishes by itself.", "action": "Wait a few minutes, then open the panel: `job panel`",
+                "code": "working", "args": {}}
     if pending or broken:
         gid = (pending or broken)[0]
         return {"label": "Needs your decision",
                 "why": "An approval is waiting for you." if pending else "An approved document changed after you signed it.",
-                "action": f"Review the approval: `job review {slug} {gid}`"}
+                "action": f"Review the approval: `job review {slug} {gid}`",
+                "code": "approval" if pending else "broken", "args": {"slug": slug, "gid": gid}}
     if questions:
         return {"label": "Needs your decision", "why": f"{len(questions)} question(s) need your answer.",
-                "action": f"Read them with `job ask {slug} list` and answer in the Claude session."}
+                "action": f"Read them with `job ask {slug} list` and answer in the Claude session.",
+                "code": "questions", "args": {"slug": slug, "n": len(questions)}}
     if first_pending is not None and first_pending <= 5:
         return {"label": "Setting up", "why": f"Onboarding is not finished: next is step {first_pending} ({STAGES[first_pending].split(':')[0].lower()}).",
-                "action": f"Continue in Claude: `/job-onboard {first_pending} {slug}`"}
+                "action": f"Continue in Claude: `/job-onboard {first_pending} {slug}`",
+                "code": "setup", "args": {"slug": slug, "step": first_pending, "name": STAGES[first_pending].split(':')[0].lower()}}
     ready = [a for a in apps if a["status"] in PENDING and a["date"] == today()]
     if ready:
         n = len(ready)
         return {"label": "Ready", "why": f"{n} application{'s are' if n != 1 else ' is'} prepared for you to review and send.",
-                "action": "Open the panel: `job panel`"}
+                "action": "Open the panel: `job panel`", "code": "ready", "args": {"n": n}}
     return {"label": "Up to date", "why": "Nothing is waiting for you; the next daily run will bring new jobs.",
-            "action": f"Optional: run the daily cycle now with `/job-daily {slug}`"}
+            "action": f"Optional: run the daily cycle now with `/job-daily {slug}`", "code": "uptodate", "args": {"slug": slug}}
 
 
 def summary(slug: str) -> dict[str, Any]:
