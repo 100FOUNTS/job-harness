@@ -12,7 +12,8 @@ drag between columns), career-ops web (Today), Jobscan and LinkedIn Job Match (w
 
 Views: Tablero (board), Embudo (funnel and calibration), Empresas (who publishes most, best fits, sponsor lists: the
 employers worth contacting in person; the person's own favourites, starred, with their applications at a glance), Descartados (dropped ads with the rule that dropped them, a 'maybe worth a look' list of near misses, and the
-filter suggestions learned from rescues).
+filter suggestions learned from rescues), Perfil (setup at a glance) and Mejorar perfil (what the ads ask for that the CV lacks, by kind: licences,
+certificates, checks, memberships, tools, knowledge, with how to get each: scripts/gaps.py).
 GET  /?slug=<s>                 the page, with the board data embedded
 GET  /api/job?slug=&key=        one application in full: description, keyword coverage, documents, history, notes
 GET  /files/<slug>/<path>       a file from the candidate's package folder (CV, letter)
@@ -21,6 +22,8 @@ GET  /api/profile?slug=         the candidate's setup at a glance (candidate_pro
 GET  /draft?slug=&key=          a follow-up draft (.md/.txt) that the tracker entry points to, as plain text
 GET  /api/visits?slug=&city=&tracks=   companies to visit in person in a city (scripts/visits.py): map pins, ranking, visit funnel;
                                        ?cities=Perth,Adelaide or ?cities=all merges several cities (each company carries its city)
+GET  /api/gaps?slug=&days=30&lang=   what the market asks for that the master CV lacks, by kind (scripts/gaps.py), read when the Improve profile
+                                       tab opens (it takes ~10 s: cached in memory per candidate, days and day; ?refresh=1 recomputes)
 GET  /api/job, /api/profile  accept ?lang=es|en for the lines the server words (sponsor note, employer line, profile checklist)
 POST /favorite {slug,company,on[,note]}   star a company (scripts/favorites.py): on=false takes it off the list
 POST /status {slug,key,status}  POST /note {slug,key,text}  POST /rescue {slug,key[,track]}  POST /open {slug,key}
@@ -1067,6 +1070,29 @@ def merge_places(parts: list[dict[str, Any]]) -> dict[str, Any]:
     return out
 
 
+_GAPS: dict[tuple[str, int, str], dict[str, Any]] = {}      # (slug, days, day) -> gaps.gaps(...): ~10 s to compute, so once a day per person
+_GAPS_LOCK = threading.Lock()                                # one computation at a time: a second request waits for it and then hits the cache
+
+
+def gaps_get(slug: str, q: dict[str, list[str]]) -> dict[str, Any]:
+    """GET /api/gaps: gaps.gaps(slug, days) as it is (names and "how to get it" come from the English catalogue, so ?lang= changes nothing).
+    Computed when the tab asks, never with the board; cached in memory for the day (?refresh=1 recomputes)."""
+    raw = (q.get("days", ["30"])[0] or "30").strip()
+    if not raw.isdigit() or not 1 <= int(raw) <= 365:
+        raise BadInput("days must be a whole number from 1 to 365.")
+    days, today = int(raw), date.today().isoformat()
+    key = (slug, days, today)
+    refresh = q.get("refresh", [""])[0] == "1"
+    with _GAPS_LOCK:
+        if refresh or key not in _GAPS:
+            import gaps
+            result = gaps.gaps(slug, days)
+            for k in [k for k in _GAPS if k[2] != today]:
+                del _GAPS[k]
+            _GAPS[key] = result
+        return _GAPS[key]
+
+
 def visits_get(slug: str, q: dict[str, list[str]]) -> dict[str, Any]:
     """GET /api/visits: the companies to visit (visits.places) plus the list of cities.
     ?city=Perth          one city (the first city with ads when it is empty), as always
@@ -1276,6 +1302,13 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/profile":
             from candidate_profile import profile
             return self.json(profile(slug, ui_lang(slug, q.get("lang", [""])[0])))
+        if u.path == "/api/gaps":
+            try:
+                return self.json(gaps_get(slug, q))
+            except BadInput as e:
+                return self.json({"ok": False, "error": str(e)}, 400)
+            except Exception as e:                    # never a stack trace to the page
+                return self.json({"ok": False, "error": f"Could not work out the gaps ({e.__class__.__name__})."}, 500)
         if u.path == "/api/visits":
             try:
                 return self.json(visits_get(slug, q))

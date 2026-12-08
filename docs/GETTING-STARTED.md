@@ -84,6 +84,10 @@ Alternative: a scheduled task in the desktop app (**Scheduled** in the Code tab 
 - **The panel.** Say "open my job panel". Claude runs `job panel`, which serves a page on your own computer, normally at `http://127.0.0.1:8765`. Open that address in your browser. You see every job, why it fits or was dropped, and buttons to mark "applied", "interview" and so on. It is reachable only from your computer. **(not confirmed)** that Claude can keep the panel running in the background in the desktop app; if the address stops working, ask Claude to start it again.
 - **The package folder.** Each day: `job-packages/<name>/<date>/` in your home folder. Open `index.html` for the list of jobs with links, or `SUMMARY.md`. Each job has its own folder with the CV and cover letter as PDFs.
 
+### Improve profile
+
+Open **Improve profile** (or press **M**) to see what the ads ask for that your CV does not say: licences, certificates, checks, memberships, tools and knowledge, each with how many ads ask for it, how many require it and how to get it. It takes about ten seconds to work out, then stays ready for the day. Say "/job-improve <name>" and Claude turns it into a short ranked plan (`improve.md`) and asks about anything you have but never wrote down. Nothing is added to your CV until it is true.
+
 ### Companies and Visits
 
 Open **Companies** for employer size, hiring and historical visa sponsor lists. *Probably small* means we found no WGEA match, so treat the size as a guess. Sponsor lists show past records. See [sources and attribution](../reference/README.md).

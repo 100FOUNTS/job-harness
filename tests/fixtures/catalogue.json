@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "note": "Test fixture: a few items of each shape. The real catalogue is reference/catalogue.json.",
+  "categories": ["licence", "certificate", "check", "membership", "tool", "knowledge"],
+  "items": [
+    {"id": "white-card", "name": "White Card (General Construction Induction)", "category": "licence",
+     "aliases": ["white card", "cpcwhs1001", "construction induction card"], "stem": false,
+     "issuer": "Registered training organisation", "how": "One-day online or classroom course", "duration": "~6 h",
+     "cost_aud": "60-150", "url": "https://example.com/white-card"},
+    {"id": "police-check", "name": "National Police Check", "category": "check",
+     "aliases": ["police check", "national police check", "police clearance"], "how": "Apply online"},
+    {"id": "cert-iv-pm", "name": "Certificate IV in Project Management Practice", "category": "certificate",
+     "aliases": ["cert iv in project management", "certificate iv in project management"]},
+    {"id": "cert-iv-whs", "name": "Certificate IV in Work Health and Safety", "category": "certificate",
+     "aliases": ["certificate iv in work health and safety", "cert iv whs"]},
+    {"id": "reference-check", "name": "Reference check", "category": "check", "employer_arranged": true,
+     "aliases": ["reference check", "referee check"]},
+    {"id": "drug-alcohol", "name": "Drug and alcohol screen", "category": "check", "employer_arranged": true,
+     "aliases": ["drug & alcohol screen"]},
+    {"id": "geo", "name": "Geospatial", "category": "knowledge", "aliases": ["geospat"], "stem": true}
+  ],
+  "generic": ["reporting", "contractor", "induction"]
+}

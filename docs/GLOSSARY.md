@@ -26,6 +26,8 @@ Words used in this project, in plain language.
 
 **Package** (daily package). The folder for one day: `~/job-packages/<slug>/<date>/`, with `SUMMARY.md`, `index.html` and one subfolder per job holding the tailored CV and cover letter (PDF and docx) and a short summary of the job.
 
+**Improve profile.** The panel's tab (and `job gaps`, and the `/job-improve` skill) that shows what the relevant ads ask for that your CV lacks, by kind: licences, certificates, checks, memberships, tools, knowledge. *Have it* = your profile says you have it but the CV does not; *gap* = you do not have it yet. Checks the employer runs when hiring are listed on one line, not as gaps.
+
 **Panel.** The local board you open with `job panel`: every application across days, why each ad fits or was dropped, and buttons to record what happened. It runs on your computer only (`127.0.0.1`).
 
 **Plugin.** A bundle (skills, agents, hooks) that you install into Claude Code from a marketplace. Installed this way the commands are `/job-harness:<name>`. The alternative is a *clone*: downloading the repository and working inside it.

@@ -6,6 +6,23 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-09
+
+### Added
+- **Panel tab *Improve profile* / *Mejorar perfil*** (key `M`, `#mejorar`): per kind (licences, certificates, checks, memberships, tools, knowledge) what you already have but the CV does not say, and what is missing, each with the share of ads, how many require it, how to get it (how, duration, cost, official link opening in a new tab) and example titles; the number of relevant ads, a reminder that nothing goes into the CV until it is true, the checks employers run themselves and, collapsed at the bottom, the phrases the catalogue does not know. `GET /api/gaps?slug=&days=30` computes it only when the tab opens (about 10 s) and keeps the result in memory per candidate, days and day (`?refresh=1` recomputes). Every string from an ad is escaped.
+- **`/job-improve <slug>` skill**: the judgment layer on `job gaps`. It says where each "have it" item truthfully fits in the CV, asks (one short list) about things the person probably has but never wrote down, classifies unclassified phrases and proposes a small diff for `reference/catalogue.json`, and writes `candidates/<slug>/improve.md` in the person's language: the top 5 to 10 actions ranked by impact against effort, grouped by kind, quick wins first. Nothing goes into a CV without the person's approval.
+- **Catalogue field `"employer_arranged": true`** for what the employer runs when it hires: pre-employment medical, drug and alcohol screen and new items for reference, right to work, qualification and background screening checks. `job gaps` no longer counts them as gaps or quick wins: they appear on one line under *Checks and clearances* ("Arranged by the employer when hiring (nothing to do now)") and, in the JSON, in a top-level `employer_arranged` list.
+
+### Changed
+- **`job gaps` answers "how do I improve my profile?" by kind of requirement.** Gaps and quick wins are grouped as licences, certificates, checks and clearances, memberships, tools and knowledge (`--category <cat>` shows one). Each term counts how many ads call it *required* (its sentence or the heading above it says essential, must, mandatory, minimum, necessary...), *desirable* (preferred, advantage, bonus, nice to have...) or just mention it, and the list is ranked by that (per ad: required 1.0, mentioned 0.6, desirable 0.4). Items of the catalogue `reference/catalogue.json` count once per ad through all their aliases (a CV that says CPCWHS1001 covers the White Card) and show how to get them (how, duration, cost); words the catalogue calls generic (reporting, contractor...) are no longer reported. A new *Unclassified phrases* block lists credential-looking phrases seen in 3 or more ads that the catalogue does not know yet ("current HR licence", "Certificate IV in ...", "XYZ ticket"), for `/job-improve` to classify. The Monday report shows one line per category with the top three gaps and their required counts. The JSON keeps `have_it`, `gaps`, `covered`, `ads`, `days`, `track` and `near_misses`; every row gains `id`, `category`, `required`, `desirable`, `mentioned`, `score` and, for catalogue items, `issuer`, `how`, `duration`, `cost_aud`, `url`; new keys `by_category` and `unclassified`.
+- New `scripts/catalogue.py` loads the catalogue (a missing file is an empty catalogue; `JOB_CATALOGUE_FILE` points elsewhere).
+
+### Fixed
+- **"&" is "and"**: "Certificate IV in Work Health & Safety" now matches the catalogue item written with "and" (and the reverse), in `job coverage` and `job gaps`.
+- **Course titles with "and" were cut short** in the unclassified phrases ("diploma in work health" for "...health and safety"), and "drivers' licence" was read as "driver' licence". Discovery now drops obvious noise too ("skin check", "certified employer", "there are several check", "used under licence").
+- New catalogue aliases that real ads use (diploma in work health and safety / OHS, "C class driver licence", national and Australian criminal history check, police criminal background check, Cert IV in workplace health and safety) and a marine certificate item (coxswain, near coastal).
+- **Keywords matched the start of longer words**: "scala" counted every "scalable" (162 false hits in one real run). Terms now match whole words and phrases (plain endings such as -s or -ing allowed) in `job coverage` and `job gaps`; only catalogue items marked `"stem": true` and the track keywords written as stems in targets.json (hydrolog, cartograph, contaminat, statistic, agent, regulator, survey) still match longer words.
+
 ### Security
 - **The SEEK script checks the go-live itself.** `apply/apply_seek.js` asks `scripts/apply.py <slug> check` (mode easy/full, a signed and intact go-live, SEEK quota left) before opening the browser and again just before clicking *Submit application*. Running the script by hand with `submit` can no longer skip the checks `job apply` makes; a refusal is reported as `refused` and nothing is opened.
 - **Every status change says who made it.** The tracker history records `by`: `panel`, `script` (`job apply`), `agent` (a command run inside Claude Code or Codex) or `terminal`. The panel's history warns when an AI agent marked an application as sent, so a "sent" nobody sent stands out. A hint, not a proof.
@@ -122,7 +139,6 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ### Added
 - Each GitHub Release now attaches the three lite skill zips (tailor, interview prep, ad review), ready to upload to claude.ai without cloning the repository.
-
 
 ### Fixed
 - Paste a link: a WA Government ad now shows its agency (for example "Pilbara Ports Authority") instead of "WA Government", read from the ad page's Department field.

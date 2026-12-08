@@ -1,0 +1,4903 @@
+{
+  "version": 1,
+  "note": "Static catalogue of licences, certificates, checks, memberships, tools and knowledge areas that Australian job ads ask for, used by 'job gaps'. Costs and durations are typical and indicative; links go to official bodies. Not endorsed by any issuer; check the official link before paying for anything.",
+  "categories": [
+    "licence",
+    "certificate",
+    "check",
+    "membership",
+    "tool",
+    "knowledge"
+  ],
+  "items": [
+    {
+      "id": "white-card",
+      "name": "White Card (General Construction Induction)",
+      "category": "licence",
+      "aliases": [
+        "white card",
+        "cpcwhs1001",
+        "cpccwhs1001",
+        "general construction induction card",
+        "general construction induction training",
+        "construction induction card",
+        "construction induction",
+        "construction safety card"
+      ],
+      "issuer": "State WHS regulator, issued after a course with a registered training organisation",
+      "how": "One-day course (CPCWHS1001) with a registered training organisation, online in some states; the card is issued by the state regulator.",
+      "duration": "~6 h",
+      "cost_aud": "60-150",
+      "url": "https://training.gov.au/Training/Details/CPCWHS1001"
+    },
+    {
+      "id": "driver-licence-c",
+      "name": "Driver licence (Class C, car)",
+      "category": "licence",
+      "aliases": [
+        "driver's licence",
+        "drivers licence",
+        "driver licence",
+        "driver's license",
+        "drivers license",
+        "driver license",
+        "current licence",
+        "current license",
+        "valid licence",
+        "valid license",
+        "car licence",
+        "car license",
+        "class c licence",
+        "class c license",
+        "c class licence",
+        "c class license",
+        "full australian licence",
+        "full australian license",
+        "manual licence",
+        "manual license",
+        "c class driver licence",
+        "c class driver license",
+        "class c driver licence",
+        "class c driver license",
+        "drivers' licence",
+        "drivers' license",
+        "c class drivers licence",
+        "c class drivers license"
+      ],
+      "issuer": "State or territory road authority (Service NSW, VicRoads, TMR, etc.)",
+      "how": "Learner permit, logbook hours, then driving test through the state road authority; a foreign licence can often be converted or used for a limited time.",
+      "duration": "months (logbook hours)",
+      "cost_aud": "300-1000"
+    },
+    {
+      "id": "hr-licence",
+      "name": "Heavy Rigid (HR) driver licence",
+      "category": "licence",
+      "aliases": [
+        "hr licence",
+        "hr license",
+        "hr class licence",
+        "heavy rigid",
+        "heavy rigid licence",
+        "heavy rigid license",
+        "hr truck licence",
+        "class hr"
+      ],
+      "issuer": "State or territory road authority",
+      "how": "Held a car licence for a minimum period, then a heavy-rigid assessment, usually with a driving school (training plus test).",
+      "duration": "1-3 days",
+      "cost_aud": "800-1500"
+    },
+    {
+      "id": "mr-licence",
+      "name": "Medium Rigid (MR) driver licence",
+      "category": "licence",
+      "aliases": [
+        "mr licence",
+        "mr license",
+        "mr class licence",
+        "medium rigid",
+        "medium rigid licence",
+        "medium rigid license",
+        "class mr"
+      ],
+      "issuer": "State or territory road authority",
+      "how": "Assessment in a medium rigid truck (up to 8 t GVM and 2 axles+) with a driving school or the road authority.",
+      "duration": "1-2 days",
+      "cost_aud": "400-900"
+    },
+    {
+      "id": "hc-licence",
+      "name": "Heavy Combination (HC) driver licence",
+      "category": "licence",
+      "aliases": [
+        "hc licence",
+        "hc license",
+        "hc class licence",
+        "heavy combination",
+        "heavy combination licence",
+        "heavy combination license",
+        "semi trailer licence",
+        "semi licence",
+        "prime mover licence",
+        "class hc"
+      ],
+      "issuer": "State or territory road authority",
+      "how": "Needs a held HR (or equivalent) period first, then an HC assessment with a driving school.",
+      "duration": "1-3 days",
+      "cost_aud": "900-1800"
+    },
+    {
+      "id": "mc-licence",
+      "name": "Multi Combination (MC) driver licence",
+      "category": "licence",
+      "aliases": [
+        "mc licence",
+        "mc license",
+        "mc class licence",
+        "multi combination",
+        "multi combination licence",
+        "multi combination license",
+        "road train licence",
+        "b double licence",
+        "b double license",
+        "class mc"
+      ],
+      "issuer": "State or territory road authority",
+      "how": "Needs a held HC licence period first, then an MC assessment with a driving school.",
+      "duration": "1-3 days",
+      "cost_aud": "1000-2000"
+    },
+    {
+      "id": "forklift-licence",
+      "name": "Forklift licence (LF)",
+      "category": "licence",
+      "aliases": [
+        "forklift licence",
+        "forklift license",
+        "forklift ticket",
+        "forklift tickets",
+        "lf licence",
+        "lf license",
+        "licence to operate a forklift",
+        "forklift operator licence",
+        "forklift operator license",
+        "forklift truck licence",
+        "tlilic0003"
+      ],
+      "issuer": "State WHS regulator (high risk work licence), assessed by a registered training organisation",
+      "how": "One-day course and assessment (TLILIC0003) with a registered training organisation, then apply to the state regulator for the high risk work licence.",
+      "duration": "1 day",
+      "cost_aud": "200-450",
+      "url": "https://training.gov.au/Training/Details/TLILIC0003"
+    },
+    {
+      "id": "hrwl-general",
+      "name": "High Risk Work Licence (general)",
+      "category": "licence",
+      "aliases": [
+        "high risk work licence",
+        "high risk work license",
+        "high risk licence",
+        "high risk license",
+        "high risk licences",
+        "high risk work licences",
+        "hrwl",
+        "hr work licence"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Pick the class you need (forklift, crane, EWP, scaffolding, dogging, rigging...), pass the assessment with a registered training organisation, then apply to the state regulator.",
+      "duration": "1-5 days by class",
+      "cost_aud": "200-1500",
+      "url": "https://www.safeworkaustralia.gov.au/"
+    },
+    {
+      "id": "ewp-licence",
+      "name": "Elevating Work Platform licence (WP / boom type)",
+      "category": "licence",
+      "aliases": [
+        "ewp licence",
+        "ewp license",
+        "ewp ticket",
+        "ewp",
+        "elevated work platform",
+        "elevating work platform",
+        "elevated work platforms",
+        "boom lift licence",
+        "boom lift license",
+        "boom type licence",
+        "wp licence",
+        "wp license",
+        "scissor lift licence",
+        "scissor lift license",
+        "scissor lift ticket",
+        "cherry picker licence",
+        "cherry picker ticket",
+        "tlilic0005"
+      ],
+      "issuer": "State WHS regulator (boom-type 11 m or more is a high risk work licence), assessed by a registered training organisation",
+      "how": "Short course and assessment with a registered training organisation; the boom-type licence (11 m or more) is then issued by the state regulator.",
+      "duration": "1 day",
+      "cost_aud": "200-450",
+      "url": "https://training.gov.au/Training/Details/TLILIC0005"
+    },
+    {
+      "id": "dogging-licence",
+      "name": "Dogging licence (DG)",
+      "category": "licence",
+      "aliases": [
+        "dogging",
+        "dogging licence",
+        "dogging license",
+        "dogman",
+        "dogger",
+        "dogging ticket",
+        "cpccldg3001"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "One- to two-day course and assessment (CPCCLDG3001) with a registered training organisation, then the state regulator issues the high risk work licence.",
+      "duration": "1-2 days",
+      "cost_aud": "400-800",
+      "url": "https://training.gov.au/Training/Details/CPCCLDG3001"
+    },
+    {
+      "id": "rigging-basic",
+      "name": "Basic Rigging licence (RB)",
+      "category": "licence",
+      "aliases": [
+        "basic rigging",
+        "basic rigging licence",
+        "basic rigging license",
+        "rb licence",
+        "rb license",
+        "rigging licence",
+        "rigging license",
+        "rigger licence",
+        "rigger license",
+        "rigging ticket",
+        "cpcclrg3001"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Course and assessment (CPCCLRG3001) with a registered training organisation, then apply to the state regulator.",
+      "duration": "2-3 days",
+      "cost_aud": "600-1100",
+      "url": "https://training.gov.au/Training/Details/CPCCLRG3001"
+    },
+    {
+      "id": "rigging-intermediate-advanced",
+      "name": "Intermediate / Advanced Rigging licence (RI / RA)",
+      "category": "licence",
+      "aliases": [
+        "intermediate rigging",
+        "intermediate rigging licence",
+        "ri licence",
+        "ri license",
+        "advanced rigging",
+        "advanced rigging licence",
+        "ra licence",
+        "ra license",
+        "cpcclrg3002",
+        "cpcclrg3003"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Needs the previous rigging class first; course and assessment with a registered training organisation, then the state regulator.",
+      "url": "https://training.gov.au/Training/Details/CPCCLRG3002"
+    },
+    {
+      "id": "scaffolding-licence",
+      "name": "Scaffolding licence (SB / SI / SA)",
+      "category": "licence",
+      "aliases": [
+        "scaffolding licence",
+        "scaffolding license",
+        "scaffolding ticket",
+        "scaffolder licence",
+        "basic scaffolding",
+        "intermediate scaffolding",
+        "advanced scaffolding",
+        "sb licence",
+        "si licence",
+        "sa licence",
+        "cpcclsf2001",
+        "cpcclsf3001",
+        "cpcclsf4001"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Basic (CPCCLSF2001), intermediate and advanced scaffolding are separate classes, each with a course and assessment with a registered training organisation, then the state regulator.",
+      "url": "https://training.gov.au/Training/Details/CPCCLSF2001"
+    },
+    {
+      "id": "crane-licence",
+      "name": "Crane licence (vehicle loading, mobile, tower, bridge/gantry)",
+      "category": "licence",
+      "aliases": [
+        "crane licence",
+        "crane license",
+        "crane ticket",
+        "crane tickets",
+        "vehicle loading crane",
+        "vlc licence",
+        "mobile crane",
+        "mobile crane licence",
+        "tower crane",
+        "tower crane licence",
+        "bridge crane",
+        "overhead crane",
+        "gantry crane",
+        "crane operator licence",
+        "c2 licence",
+        "c6 licence",
+        "c1 licence",
+        "cn licence",
+        "cv licence",
+        "truck mounted crane",
+        "franna"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Choose the crane class, complete the course and assessment with a registered training organisation, then apply to the state regulator; most classes need dogging or rigging first."
+    },
+    {
+      "id": "earthmoving-tickets",
+      "name": "Earthmoving / plant operator tickets",
+      "category": "licence",
+      "aliases": [
+        "excavator ticket",
+        "excavator licence",
+        "excavator license",
+        "loader ticket",
+        "dozer ticket",
+        "plant operator ticket",
+        "plant tickets",
+        "earthmoving ticket",
+        "earthmoving tickets",
+        "plant licence",
+        "ticket to operate",
+        "operators ticket",
+        "operator tickets",
+        "operator's tickets",
+        "skid steer ticket",
+        "roller ticket"
+      ],
+      "issuer": "Registered training organisation (statement of attainment); not a regulator licence",
+      "how": "Short plant-operation courses with a registered training organisation and logged hours on site; there is no single national card."
+    },
+    {
+      "id": "dangerous-goods-licence",
+      "name": "Dangerous goods driver licence",
+      "category": "licence",
+      "aliases": [
+        "dangerous goods licence",
+        "dangerous goods license",
+        "dg licence",
+        "dg license",
+        "dangerous goods driver licence",
+        "dangerous goods driver license",
+        "dg driver licence",
+        "dangerous goods endorsement",
+        "dg endorsement"
+      ],
+      "issuer": "State or territory dangerous goods regulator",
+      "how": "Dangerous goods driver training with a registered training organisation, then apply to the state dangerous goods regulator.",
+      "duration": "1-2 days",
+      "cost_aud": "300-600"
+    },
+    {
+      "id": "electrical-licence",
+      "name": "Electrical licence (electrician / A-grade)",
+      "category": "licence",
+      "aliases": [
+        "electrical licence",
+        "electrical license",
+        "electrician licence",
+        "electrician license",
+        "a grade licence",
+        "a grade electrician",
+        "electrical contractor licence",
+        "electrical contractors licence",
+        "electrical worker licence",
+        "licensed electrician",
+        "electrical wiring licence"
+      ],
+      "issuer": "State electrical safety regulator (e.g. NSW Fair Trading, Energy Safe Victoria, Electrical Safety Office QLD)",
+      "how": "Trade apprenticeship (Certificate III in Electrotechnology Electrician), then a licence application with the state electrical regulator.",
+      "duration": "4 years apprenticeship"
+    },
+    {
+      "id": "plumbing-gasfitting-licence",
+      "name": "Plumbing / gasfitting licence",
+      "category": "licence",
+      "aliases": [
+        "plumbing licence",
+        "plumbing license",
+        "plumber licence",
+        "licensed plumber",
+        "gasfitting licence",
+        "gasfitting license",
+        "gas fitting licence",
+        "gas fitter licence",
+        "gasfitter licence",
+        "drainer licence",
+        "drainer license"
+      ],
+      "issuer": "State plumbing regulator (e.g. QBCC, Plumbing Industry Commission, NSW Fair Trading)",
+      "how": "Plumbing apprenticeship, then a licence application with the state plumbing regulator; gasfitting and drainage are separate licences.",
+      "duration": "4 years apprenticeship"
+    },
+    {
+      "id": "builders-licence",
+      "name": "Builder / contractor licence",
+      "category": "licence",
+      "aliases": [
+        "builders licence",
+        "builder's licence",
+        "builders license",
+        "builder's license",
+        "builder licence",
+        "building licence",
+        "building license",
+        "qbcc licence",
+        "qbcc license",
+        "contractor licence",
+        "contractors licence",
+        "contractor license",
+        "contractors license",
+        "registered builder"
+      ],
+      "issuer": "State building regulator (QBCC, NSW Fair Trading, VBA, etc.)",
+      "how": "Qualification plus experience and financial checks with the state building regulator; rules differ by state."
+    },
+    {
+      "id": "security-licence",
+      "name": "Security licence (guard / crowd controller)",
+      "category": "licence",
+      "aliases": [
+        "security licence",
+        "security license",
+        "security guard licence",
+        "security guard license",
+        "guard licence",
+        "crowd controller",
+        "crowd controller licence",
+        "crowd controller license",
+        "security officer licence",
+        "security officer license",
+        "class 1a licence",
+        "class 2a licence",
+        "master licence security"
+      ],
+      "issuer": "State police or licensing authority",
+      "how": "Security training units (e.g. security operations) with a registered training organisation, then apply to the state security licensing authority.",
+      "duration": "1-5 days",
+      "cost_aud": "300-800"
+    },
+    {
+      "id": "remote-pilot-licence",
+      "name": "Remote pilot licence (RePL) / drone",
+      "category": "licence",
+      "aliases": [
+        "repl",
+        "remote pilot licence",
+        "remote pilot license",
+        "drone licence",
+        "drone license",
+        "rpas licence",
+        "rpas license",
+        "rpas",
+        "uav licence",
+        "repl licence",
+        "drone pilot licence",
+        "drone pilot license",
+        "casa licence",
+        "remote operator certificate",
+        "reoc"
+      ],
+      "issuer": "Civil Aviation Safety Authority (CASA)",
+      "how": "Remote pilot training with a CASA-certified RPAS training provider, then apply to CASA for the RePL; commercial operations also need an operator certificate (ReOC).",
+      "cost_aud": "2000-4000",
+      "url": "https://www.casa.gov.au/"
+    },
+    {
+      "id": "asbestos-removal-licence",
+      "name": "Asbestos removal licence / asbestos assessor",
+      "category": "licence",
+      "aliases": [
+        "asbestos removal licence",
+        "asbestos removal license",
+        "class a asbestos",
+        "class b asbestos",
+        "asbestos assessor",
+        "licensed asbestos assessor",
+        "asbestos removalist licence",
+        "friable asbestos",
+        "non friable asbestos",
+        "non-friable asbestos"
+      ],
+      "issuer": "State WHS regulator",
+      "how": "Asbestos removal units (e.g. Class B non-friable, Class A friable) with a registered training organisation, then apply to the state regulator; assessors need further qualifications."
+    },
+    {
+      "id": "first-aid",
+      "name": "First Aid certificate (HLTAID011)",
+      "category": "certificate",
+      "aliases": [
+        "first aid",
+        "first aid certificate",
+        "first aid certification",
+        "first aider",
+        "first aid training",
+        "hltaid011",
+        "hltaid003",
+        "senior first aid",
+        "workplace first aid"
+      ],
+      "issuer": "Registered training organisation (St John, Red Cross, private RTOs)",
+      "how": "One-day course with a practical component (HLTAID011); valid for 3 years, with an online theory part at some providers.",
+      "duration": "~7 h",
+      "cost_aud": "80-160",
+      "url": "https://training.gov.au/Training/Details/HLTAID011"
+    },
+    {
+      "id": "cpr",
+      "name": "CPR certificate (HLTAID009)",
+      "category": "certificate",
+      "aliases": [
+        "cpr",
+        "cpr certificate",
+        "cpr training",
+        "hltaid009",
+        "cardiopulmonary resuscitation"
+      ],
+      "issuer": "Registered training organisation (St John, Red Cross, private RTOs)",
+      "how": "Short practical course (HLTAID009); must be renewed every 12 months.",
+      "duration": "~2-3 h",
+      "cost_aud": "40-90",
+      "url": "https://training.gov.au/Training/Details/HLTAID009"
+    },
+    {
+      "id": "remote-first-aid",
+      "name": "Remote area / advanced first aid",
+      "category": "certificate",
+      "aliases": [
+        "remote first aid",
+        "remote area first aid",
+        "advanced first aid",
+        "hltaid013",
+        "hltaid014",
+        "isolated site first aid",
+        "offshore first aid"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Two- to three-day course (HLTAID013 or HLTAID014) with a registered training organisation.",
+      "duration": "2-3 days",
+      "cost_aud": "300-700",
+      "url": "https://training.gov.au/Training/Details/HLTAID013"
+    },
+    {
+      "id": "mhfa",
+      "name": "Mental Health First Aid",
+      "category": "certificate",
+      "aliases": [
+        "mental health first aid",
+        "mhfa",
+        "mental health first aider"
+      ],
+      "issuer": "Mental Health First Aid Australia accredited instructors",
+      "how": "Accredited two-day course (or blended); the certificate is valid for 3 years.",
+      "duration": "~12-14 h",
+      "cost_aud": "200-350",
+      "url": "https://mhfa.com.au/"
+    },
+    {
+      "id": "rsa",
+      "name": "Responsible Service of Alcohol (RSA)",
+      "category": "certificate",
+      "aliases": [
+        "rsa",
+        "rsa certificate",
+        "rsa card",
+        "rsa competency card",
+        "responsible service of alcohol",
+        "sithfab021",
+        "sithfab027"
+      ],
+      "issuer": "State liquor regulator via an approved registered training organisation",
+      "how": "Short course, mostly online, then a state competency card in some states; rules differ by state.",
+      "duration": "~5-7 h",
+      "cost_aud": "30-100",
+      "url": "https://training.gov.au/Training/Details/SITHFAB021"
+    },
+    {
+      "id": "rsg",
+      "name": "Responsible Service of Gaming (RSG)",
+      "category": "certificate",
+      "aliases": [
+        "rsg",
+        "rsg certificate",
+        "rsg card",
+        "responsible service of gaming",
+        "responsible conduct of gambling",
+        "rcg",
+        "responsible gambling"
+      ],
+      "issuer": "State gaming regulator via an approved registered training organisation",
+      "how": "Short course, often online (state-specific unit); required for gaming-room staff.",
+      "duration": "~4-6 h",
+      "cost_aud": "30-100"
+    },
+    {
+      "id": "food-safety-supervisor",
+      "name": "Food Safety Supervisor certificate",
+      "category": "certificate",
+      "aliases": [
+        "food safety supervisor",
+        "food safety certificate",
+        "food handler certificate",
+        "food handling certificate",
+        "food safety training",
+        "sitxfsa005",
+        "sitxfsa006",
+        "sitxfsa001",
+        "sitxfsa002"
+      ],
+      "issuer": "Registered training organisation; state or council recognises the certificate",
+      "how": "Two units (e.g. SITXFSA005 and SITXFSA006) with a registered training organisation; in some states the supervisor certificate comes from the regulator.",
+      "duration": "1 day",
+      "cost_aud": "100-250",
+      "url": "https://training.gov.au/Training/Details/SITXFSA006"
+    },
+    {
+      "id": "cert-iv-whs",
+      "name": "Certificate IV in Work Health and Safety (BSB41419)",
+      "category": "certificate",
+      "aliases": [
+        "certificate iv in work health and safety",
+        "certificate iv in whs",
+        "certificate iv whs",
+        "cert iv in whs",
+        "cert iv whs",
+        "cert iv in work health and safety",
+        "certificate iv in ohs",
+        "cert iv ohs",
+        "certificate iv in occupational health and safety",
+        "bsb41419",
+        "bsb41415",
+        "cert iv in ohs",
+        "certificate iv work health and safety",
+        "cert iv work health and safety",
+        "certificate iv in workplace health and safety",
+        "cert iv in workplace health and safety"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Nationally recognised qualification (BSB41419), online or face to face; recognition of prior learning is possible with workplace evidence.",
+      "duration": "6-12 months",
+      "cost_aud": "1500-4000",
+      "url": "https://training.gov.au/Training/Details/BSB41419"
+    },
+    {
+      "id": "diploma-whs",
+      "name": "Diploma of Work Health and Safety (BSB51319)",
+      "category": "certificate",
+      "aliases": [
+        "diploma of work health and safety",
+        "diploma of whs",
+        "diploma whs",
+        "diploma in whs",
+        "diploma of ohs",
+        "diploma of occupational health and safety",
+        "bsb51319",
+        "bsb51315",
+        "diploma in work health and safety",
+        "diploma in work health",
+        "diploma in ohs",
+        "diploma in occupational health and safety"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Nationally recognised qualification (BSB51319), usually 12 months part time; the usual step into WHS advisor and manager roles.",
+      "duration": "~12 months",
+      "cost_aud": "2500-6000",
+      "url": "https://training.gov.au/Training/Details/BSB51319"
+    },
+    {
+      "id": "cert-iv-tae",
+      "name": "Certificate IV in Training and Assessment (TAE40122)",
+      "category": "certificate",
+      "aliases": [
+        "certificate iv in training and assessment",
+        "cert iv in training and assessment",
+        "cert iv tae",
+        "certificate iv tae",
+        "tae40122",
+        "tae40116",
+        "tae40110"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Nationally recognised qualification (TAE40122) needed to deliver and assess vocational training; usually part time over a few months.",
+      "duration": "3-6 months",
+      "cost_aud": "1000-3000",
+      "url": "https://training.gov.au/Training/Details/TAE40122"
+    },
+    {
+      "id": "cert-iii-individual-support",
+      "name": "Certificate III in Individual Support (CHC33021)",
+      "category": "certificate",
+      "aliases": [
+        "certificate iii in individual support",
+        "cert iii in individual support",
+        "cert iii individual support",
+        "chc33021",
+        "chc33015",
+        "certificate iii in aged care",
+        "cert iii aged care",
+        "certificate iii in disability",
+        "cert iii disability"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Nationally recognised qualification (CHC33021) with a work placement; the usual entry qualification for aged care and disability support work.",
+      "duration": "6-12 months",
+      "cost_aud": "1500-4500",
+      "url": "https://training.gov.au/Training/Details/CHC33021"
+    },
+    {
+      "id": "cert-iii-ecec",
+      "name": "Certificate III / Diploma of Early Childhood Education and Care",
+      "category": "certificate",
+      "aliases": [
+        "certificate iii in early childhood education and care",
+        "cert iii in early childhood education and care",
+        "cert iii ecec",
+        "cert iii in early childhood",
+        "chc30121",
+        "chc30113",
+        "diploma of early childhood education and care",
+        "diploma of ecec",
+        "chc50121",
+        "chc50113",
+        "cert iii in childcare",
+        "certificate iii in children's services"
+      ],
+      "issuer": "Registered training organisation; educator rules set by ACECQA",
+      "how": "Nationally recognised qualification (CHC30121 or CHC50121) with a work placement; ACECQA publishes which qualifications count for educator ratios.",
+      "duration": "6-18 months",
+      "cost_aud": "1500-5000",
+      "url": "https://training.gov.au/Training/Details/CHC30121"
+    },
+    {
+      "id": "ndis-worker-orientation",
+      "name": "NDIS Worker Orientation Module (Quality, Safety and You)",
+      "category": "certificate",
+      "aliases": [
+        "ndis worker orientation",
+        "ndis worker orientation module",
+        "quality safety and you",
+        "ndis orientation module"
+      ],
+      "issuer": "NDIS Quality and Safeguards Commission",
+      "how": "Free online module; many providers ask for the completion certificate.",
+      "duration": "~90 min",
+      "cost_aud": "0"
+    },
+    {
+      "id": "manual-handling",
+      "name": "Manual handling training",
+      "category": "certificate",
+      "aliases": [
+        "manual handling",
+        "manual handling training",
+        "manual handling certificate",
+        "safe manual handling",
+        "safe lifting",
+        "safe patient handling"
+      ],
+      "issuer": "Registered training organisation or employer",
+      "how": "Short half-day course (often online) with a practical session; most employers run it at induction.",
+      "duration": "2-4 h",
+      "cost_aud": "30-100"
+    },
+    {
+      "id": "working-at-heights",
+      "name": "Working at Heights",
+      "category": "certificate",
+      "aliases": [
+        "working at heights",
+        "working at height",
+        "work at heights",
+        "work at height",
+        "working at heights ticket",
+        "working at heights certificate",
+        "height safety",
+        "riiwhs204e",
+        "riiwhs204d",
+        "fall protection training"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Practical one-day course (RIIWHS204E) with harness work; renewal every 2 years is common.",
+      "duration": "1 day",
+      "cost_aud": "150-350",
+      "url": "https://training.gov.au/Training/Details/RIIWHS204E"
+    },
+    {
+      "id": "confined-space",
+      "name": "Confined Space Entry",
+      "category": "certificate",
+      "aliases": [
+        "confined space",
+        "confined spaces",
+        "confined space entry",
+        "confined space ticket",
+        "confined space certificate",
+        "confined space training",
+        "riiwhs202e",
+        "riiwhs202d"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "One-day course (RIIWHS202E) with gas-testing and rescue basics; often refreshed every 2 years.",
+      "duration": "1 day",
+      "cost_aud": "200-400",
+      "url": "https://training.gov.au/Training/Details/RIIWHS202E"
+    },
+    {
+      "id": "gas-test-atmospheres",
+      "name": "Gas Test Atmospheres",
+      "category": "certificate",
+      "aliases": [
+        "gas test atmospheres",
+        "gas testing",
+        "gas tester",
+        "gas testing ticket",
+        "msmwhs217",
+        "atmospheric testing",
+        "gas detector training"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Short course (MSMWHS217) on using gas detectors; usually combined with confined space entry.",
+      "duration": "~4-8 h",
+      "cost_aud": "150-350",
+      "url": "https://training.gov.au/Training/Details/MSMWHS217"
+    },
+    {
+      "id": "fire-warden",
+      "name": "Fire Warden / Emergency Control Organisation",
+      "category": "certificate",
+      "aliases": [
+        "fire warden",
+        "fire wardens",
+        "chief warden",
+        "emergency warden",
+        "floor warden",
+        "emergency control organisation",
+        "fire extinguisher training",
+        "fire safety training",
+        "puafer005"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Short half-day course (PUAFER005 or similar) on evacuation and extinguishers; usually refreshed every 1-2 years.",
+      "duration": "~4 h",
+      "cost_aud": "80-200",
+      "url": "https://training.gov.au/Training/Details/PUAFER005"
+    },
+    {
+      "id": "chain-of-responsibility",
+      "name": "Chain of Responsibility (heavy vehicles)",
+      "category": "certificate",
+      "aliases": [
+        "chain of responsibility",
+        "chain of responsibility training",
+        "chain of responsibility compliance",
+        "cor training",
+        "heavy vehicle national law",
+        "hvnl",
+        "nhvr",
+        "national heavy vehicle regulator"
+      ],
+      "issuer": "National Heavy Vehicle Regulator (training from registered providers)",
+      "how": "Short course or workshop on the duties of everyone in the heavy-vehicle supply chain; the NHVR publishes the law and guidance.",
+      "duration": "~half day",
+      "cost_aud": "100-400",
+      "url": "https://www.nhvr.gov.au/"
+    },
+    {
+      "id": "icam",
+      "name": "ICAM incident investigation",
+      "category": "certificate",
+      "aliases": [
+        "icam",
+        "icam investigation",
+        "icam training",
+        "icam facilitator",
+        "incident cause analysis method",
+        "incident cause analysis",
+        "icam lead investigator"
+      ],
+      "issuer": "Providers licensed to teach ICAM",
+      "how": "Two- to three-day course on the ICAM method with a practical case study; widely asked for in mining and energy safety roles.",
+      "duration": "2-3 days",
+      "cost_aud": "1200-2500"
+    },
+    {
+      "id": "taproot",
+      "name": "TapRooT root cause analysis",
+      "category": "certificate",
+      "aliases": [
+        "taproot",
+        "tap root",
+        "taproot training",
+        "taproot investigator",
+        "taproot root cause analysis"
+      ],
+      "issuer": "System Improvements (TapRooT) or accredited trainers",
+      "how": "Two- to five-day course; certification pairs training with a short quiz.",
+      "duration": "2-5 days",
+      "cost_aud": "1500-3000",
+      "url": "https://www.taproot.com/"
+    },
+    {
+      "id": "cpesc",
+      "name": "Certified Professional in Erosion and Sediment Control (CPESC)",
+      "category": "certificate",
+      "aliases": [
+        "cpesc",
+        "certified professional in erosion and sediment control",
+        "erosion and sediment control certification"
+      ],
+      "issuer": "CPESC Inc., with Australian chapters",
+      "how": "Professional certification needing a qualification and experience, then an exam and renewals; confirm the Australian pathway on the official page.",
+      "url": "https://www.cpesc.org/"
+    },
+    {
+      "id": "asbestos-awareness",
+      "name": "Asbestos Awareness",
+      "category": "certificate",
+      "aliases": [
+        "asbestos awareness",
+        "asbestos awareness training",
+        "asbestos awareness certificate",
+        "asbestos awareness course",
+        "asbestos safety awareness",
+        "asbestos training",
+        "silica awareness"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "Short course (a few hours, often online) on identifying and avoiding asbestos; it is not a licence to remove asbestos.",
+      "duration": "~2-4 h",
+      "cost_aud": "30-120"
+    },
+    {
+      "id": "traffic-control",
+      "name": "Traffic Control / Traffic Management ticket",
+      "category": "certificate",
+      "aliases": [
+        "traffic control",
+        "traffic controller",
+        "traffic control ticket",
+        "traffic control certificate",
+        "traffic management",
+        "traffic management plan",
+        "traffic management plans",
+        "stop slow bat",
+        "traffic guidance scheme",
+        "traffic guidance schemes",
+        "implement traffic management plans",
+        "traffic management implementation plan"
+      ],
+      "issuer": "State road authority approved registered training organisation",
+      "how": "Practical one-day traffic control course; state authorities also issue separate traffic-management implementation or design cards.",
+      "duration": "1 day",
+      "cost_aud": "150-350"
+    },
+    {
+      "id": "rail-industry-worker",
+      "name": "Rail Industry Worker (RIW) / rail safety induction",
+      "category": "certificate",
+      "aliases": [
+        "rail industry worker",
+        "riw card",
+        "rail safety awareness",
+        "rail safety induction",
+        "rail induction",
+        "risi",
+        "sentinel card",
+        "rail corridor access",
+        "rail protection officer",
+        "rail safeworking",
+        "rail medical"
+      ],
+      "issuer": "Rail Industry Worker (RISI) and network operators",
+      "how": "Online induction plus a rail medical and drug and alcohol screen; state networks and ARTC have their own induction requirements.",
+      "cost_aud": "100-400"
+    },
+    {
+      "id": "test-and-tag",
+      "name": "Test and Tag (portable appliance testing)",
+      "category": "certificate",
+      "aliases": [
+        "test and tag",
+        "test & tag",
+        "testing and tagging",
+        "test and tag course",
+        "portable appliance testing",
+        "pat testing"
+      ],
+      "issuer": "Registered training organisation",
+      "how": "One-day course on testing portable electrical equipment under AS/NZS 3760.",
+      "duration": "1 day",
+      "cost_aud": "200-400"
+    },
+    {
+      "id": "iso-9001-auditor",
+      "name": "ISO 9001 Lead / Internal Auditor",
+      "category": "certificate",
+      "aliases": [
+        "iso 9001 lead auditor",
+        "iso 9001 internal auditor",
+        "iso 9001 auditor",
+        "iso9001 lead auditor",
+        "iso9001 internal auditor",
+        "qms lead auditor",
+        "qms internal auditor"
+      ],
+      "issuer": "Training providers approved by certification bodies (e.g. IRCA-registered courses)",
+      "how": "Internal auditor courses run 1-2 days; lead auditor courses are about five days with an exam.",
+      "duration": "1-5 days",
+      "cost_aud": "600-2500"
+    },
+    {
+      "id": "iso-14001-auditor",
+      "name": "ISO 14001 Lead / Internal Auditor",
+      "category": "certificate",
+      "aliases": [
+        "iso 14001 lead auditor",
+        "iso 14001 internal auditor",
+        "iso 14001 auditor",
+        "iso14001 lead auditor",
+        "iso14001 internal auditor",
+        "ems lead auditor",
+        "ems internal auditor",
+        "environmental management system auditor",
+        "environmental auditor"
+      ],
+      "issuer": "Training providers approved by certification bodies (e.g. IRCA-registered courses)",
+      "how": "Internal auditor courses run 1-2 days; lead auditor courses are about five days with an exam.",
+      "duration": "1-5 days",
+      "cost_aud": "600-2500"
+    },
+    {
+      "id": "iso-45001-auditor",
+      "name": "ISO 45001 Lead / Internal Auditor",
+      "category": "certificate",
+      "aliases": [
+        "iso 45001 lead auditor",
+        "iso 45001 internal auditor",
+        "iso 45001 auditor",
+        "iso45001 lead auditor",
+        "iso45001 internal auditor",
+        "ohs lead auditor",
+        "whs lead auditor",
+        "ohsas 18001 auditor",
+        "whs management system auditor",
+        "safety management system auditor",
+        "safety auditor",
+        "ohs auditor"
+      ],
+      "issuer": "Training providers approved by certification bodies (e.g. IRCA-registered courses)",
+      "how": "Internal auditor courses run 1-2 days; lead auditor courses are about five days with an exam.",
+      "duration": "1-5 days",
+      "cost_aud": "600-2500"
+    },
+    {
+      "id": "management-system-auditor",
+      "name": "Lead / internal auditor (management systems, general)",
+      "category": "certificate",
+      "aliases": [
+        "lead auditor",
+        "lead auditor course",
+        "internal auditor",
+        "internal auditor course",
+        "ims lead auditor",
+        "ims internal auditor",
+        "ims auditor",
+        "integrated management system auditor",
+        "iso lead auditor",
+        "iso internal auditor",
+        "iso auditor"
+      ],
+      "issuer": "Training providers approved by certification bodies (e.g. IRCA-registered courses)",
+      "how": "Internal auditor courses run 1-2 days; lead auditor courses are about five days with an exam.",
+      "duration": "1-5 days",
+      "cost_aud": "600-2500"
+    },
+    {
+      "id": "lean-six-sigma-belt",
+      "name": "Lean Six Sigma belt (Yellow / Green / Black)",
+      "category": "certificate",
+      "aliases": [
+        "six sigma",
+        "lean six sigma",
+        "green belt",
+        "black belt",
+        "yellow belt",
+        "six sigma green belt",
+        "six sigma black belt",
+        "six sigma yellow belt",
+        "lean six sigma green belt",
+        "lean six sigma black belt",
+        "master black belt",
+        "dmaic"
+      ],
+      "issuer": "Accredited providers (e.g. ASQ, IASSC, university short courses)",
+      "how": "Yellow belt is a one- or two-day course; green belt is about five days plus a project; black belt is longer and needs project evidence.",
+      "duration": "2-20 days",
+      "cost_aud": "500-7000",
+      "url": "https://asq.org/cert/six-sigma-green-belt"
+    },
+    {
+      "id": "pmp",
+      "name": "Project Management Professional (PMP)",
+      "category": "certificate",
+      "aliases": [
+        "pmp",
+        "pmp certified",
+        "pmp certification",
+        "project management professional",
+        "pmbok"
+      ],
+      "issuer": "Project Management Institute (PMI)",
+      "how": "Needs project-management experience and 35 hours of education, then an exam; renewal every 3 years.",
+      "cost_aud": "800-3000",
+      "url": "https://www.pmi.org/certifications/project-management-pmp"
+    },
+    {
+      "id": "prince2",
+      "name": "PRINCE2 (Foundation / Practitioner)",
+      "category": "certificate",
+      "aliases": [
+        "prince2",
+        "prince 2",
+        "prince2 practitioner",
+        "prince2 foundation",
+        "prince2 agile",
+        "prince2 certified",
+        "prince2 qualified"
+      ],
+      "issuer": "PeopleCert (for AXELOS)",
+      "how": "Foundation then Practitioner exams, usually after a 3-5 day course with an accredited training organisation.",
+      "duration": "3-5 days",
+      "cost_aud": "1500-3500"
+    },
+    {
+      "id": "itil",
+      "name": "ITIL Foundation (and higher)",
+      "category": "certificate",
+      "aliases": [
+        "itil",
+        "itil 4",
+        "itil v4",
+        "itil foundation",
+        "itil certified",
+        "itil v3",
+        "itil practitioner"
+      ],
+      "issuer": "PeopleCert (for AXELOS)",
+      "how": "One- or two-day course and exam for Foundation; higher levels are separate courses.",
+      "duration": "1-2 days",
+      "cost_aud": "600-1500"
+    },
+    {
+      "id": "psm",
+      "name": "Scrum certification (PSM / CSM / PSPO)",
+      "category": "certificate",
+      "aliases": [
+        "psm",
+        "psm i",
+        "psm ii",
+        "professional scrum master",
+        "csm",
+        "certified scrum master",
+        "certified scrummaster",
+        "scrum master certification",
+        "pspo",
+        "professional scrum product owner",
+        "cspo",
+        "certified scrum product owner",
+        "scrum alliance",
+        "scrum.org"
+      ],
+      "issuer": "Scrum.org (PSM, PSPO) or Scrum Alliance (CSM, CSPO)",
+      "how": "PSM is an online exam (self-study possible); CSM requires a two-day course before the exam.",
+      "duration": "2 days (CSM) or self-study (PSM)",
+      "cost_aud": "200-1500",
+      "url": "https://www.scrum.org/"
+    },
+    {
+      "id": "cissp",
+      "name": "CISSP",
+      "category": "certificate",
+      "aliases": [
+        "cissp",
+        "cissp certified",
+        "certified information systems security professional",
+        "isc2"
+      ],
+      "issuer": "(ISC)2",
+      "how": "Needs five years of paid security experience, then an exam; an Associate of (ISC)2 status exists for those still gaining experience.",
+      "cost_aud": "1000-3500",
+      "url": "https://www.isc2.org/certifications/cissp"
+    },
+    {
+      "id": "cism-cisa",
+      "name": "CISM / CISA / CRISC (ISACA)",
+      "category": "certificate",
+      "aliases": [
+        "cism",
+        "certified information security manager",
+        "cisa",
+        "certified information systems auditor",
+        "crisc",
+        "isaca"
+      ],
+      "issuer": "ISACA",
+      "how": "Exam plus about five years of relevant work experience (some waivers); membership and annual fees apply.",
+      "cost_aud": "1000-2500",
+      "url": "https://www.isaca.org/credentialing/cism"
+    },
+    {
+      "id": "comptia",
+      "name": "CompTIA certifications (A+, Network+, Security+)",
+      "category": "certificate",
+      "aliases": [
+        "comptia",
+        "security+",
+        "comptia security+",
+        "comptia a+",
+        "a+ certification",
+        "network+",
+        "comptia network+",
+        "comptia cysa",
+        "cysa+",
+        "pentest+",
+        "comptia linux+",
+        "casp+"
+      ],
+      "issuer": "CompTIA",
+      "how": "Single exams with no experience requirement; Security+ is the most common ask for security and government roles.",
+      "cost_aud": "350-600",
+      "url": "https://www.comptia.org/certifications/security"
+    },
+    {
+      "id": "ccna",
+      "name": "Cisco CCNA / CCNP",
+      "category": "certificate",
+      "aliases": [
+        "ccna",
+        "cisco ccna",
+        "ccnp",
+        "cisco ccnp",
+        "ccie",
+        "cisco certified network associate",
+        "cisco certified network professional",
+        "cisco devnet"
+      ],
+      "issuer": "Cisco",
+      "how": "Single CCNA exam, often after a Cisco Networking Academy or self-study course; CCNP builds on it.",
+      "cost_aud": "400-800"
+    },
+    {
+      "id": "togaf",
+      "name": "TOGAF certification",
+      "category": "certificate",
+      "aliases": [
+        "togaf",
+        "togaf certified",
+        "togaf certification",
+        "togaf 9",
+        "togaf 10",
+        "togaf foundation",
+        "open group togaf"
+      ],
+      "issuer": "The Open Group",
+      "how": "Two-level exam (Foundation and Certified) after self-study or a short course.",
+      "cost_aud": "500-2500",
+      "url": "https://www.opengroup.org/togaf"
+    },
+    {
+      "id": "aws-cloud-practitioner",
+      "name": "AWS Certified Cloud Practitioner",
+      "category": "certificate",
+      "aliases": [
+        "aws cloud practitioner",
+        "aws certified cloud practitioner",
+        "aws foundational certification",
+        "aws clf c02",
+        "aws clf-c02",
+        "aws practitioner"
+      ],
+      "issuer": "Amazon Web Services",
+      "how": "Entry-level exam; AWS Skill Builder has free preparation courses.",
+      "duration": "weeks of self-study",
+      "cost_aud": "~150 exam fee",
+      "url": "https://aws.amazon.com/certification/certified-cloud-practitioner/"
+    },
+    {
+      "id": "aws-solutions-architect",
+      "name": "AWS Certified Solutions Architect (Associate)",
+      "category": "certificate",
+      "aliases": [
+        "aws solutions architect",
+        "aws certified solutions architect",
+        "aws saa",
+        "aws saa c03",
+        "aws solutions architect associate",
+        "aws solutions architect professional"
+      ],
+      "issuer": "Amazon Web Services",
+      "how": "Associate-level exam on designing AWS architectures; a common step after Cloud Practitioner.",
+      "duration": "1-3 months of study",
+      "cost_aud": "~230 exam fee",
+      "url": "https://aws.amazon.com/certification/certified-solutions-architect-associate/"
+    },
+    {
+      "id": "az-900",
+      "name": "Microsoft Azure Fundamentals (AZ-900)",
+      "category": "certificate",
+      "aliases": [
+        "az 900",
+        "az-900",
+        "azure fundamentals",
+        "microsoft azure fundamentals",
+        "microsoft certified azure fundamentals"
+      ],
+      "issuer": "Microsoft",
+      "how": "Entry-level exam; Microsoft Learn has a free learning path.",
+      "duration": "weeks of self-study",
+      "cost_aud": "~100 exam fee",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-fundamentals/"
+    },
+    {
+      "id": "az-104",
+      "name": "Microsoft Azure Administrator (AZ-104)",
+      "category": "certificate",
+      "aliases": [
+        "az 104",
+        "az-104",
+        "azure administrator",
+        "microsoft azure administrator",
+        "azure administrator associate"
+      ],
+      "issuer": "Microsoft",
+      "how": "Associate-level exam on managing Azure resources; free Microsoft Learn paths.",
+      "duration": "1-3 months of study",
+      "cost_aud": "~230 exam fee",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-administrator/"
+    },
+    {
+      "id": "ai-900",
+      "name": "Microsoft Azure AI Fundamentals (AI-900)",
+      "category": "certificate",
+      "aliases": [
+        "ai 900",
+        "ai-900",
+        "azure ai fundamentals",
+        "microsoft azure ai fundamentals",
+        "azure ai engineer",
+        "ai 102",
+        "ai-102"
+      ],
+      "issuer": "Microsoft",
+      "how": "Entry-level exam on AI and machine-learning concepts on Azure; free Microsoft Learn paths.",
+      "duration": "weeks of self-study",
+      "cost_aud": "~100 exam fee",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-ai-fundamentals/"
+    },
+    {
+      "id": "dp-900",
+      "name": "Microsoft Azure Data Fundamentals (DP-900)",
+      "category": "certificate",
+      "aliases": [
+        "dp 900",
+        "dp-900",
+        "azure data fundamentals",
+        "microsoft azure data fundamentals",
+        "dp 203",
+        "dp-203",
+        "azure data engineer associate",
+        "dp 600",
+        "dp-600",
+        "fabric analytics engineer"
+      ],
+      "issuer": "Microsoft",
+      "how": "Entry-level exam on data concepts on Azure; free Microsoft Learn paths.",
+      "duration": "weeks of self-study",
+      "cost_aud": "~100 exam fee",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/azure-data-fundamentals/"
+    },
+    {
+      "id": "pl-300",
+      "name": "Microsoft Power BI Data Analyst (PL-300)",
+      "category": "certificate",
+      "aliases": [
+        "pl 300",
+        "pl-300",
+        "power bi data analyst",
+        "microsoft certified power bi",
+        "data analyst associate",
+        "power bi certification",
+        "power bi certified"
+      ],
+      "issuer": "Microsoft",
+      "how": "Associate-level exam on modelling and reporting in Power BI; free Microsoft Learn path.",
+      "duration": "1-2 months of study",
+      "cost_aud": "~230 exam fee",
+      "url": "https://learn.microsoft.com/en-us/credentials/certifications/data-analyst-associate/"
+    },
+    {
+      "id": "gcp-cert",
+      "name": "Google Cloud certification",
+      "category": "certificate",
+      "aliases": [
+        "google cloud certified",
+        "google cloud certification",
+        "gcp certified",
+        "gcp certification",
+        "associate cloud engineer",
+        "professional cloud architect",
+        "cloud digital leader",
+        "professional data engineer",
+        "professional cloud developer",
+        "google cloud professional"
+      ],
+      "issuer": "Google Cloud",
+      "how": "Foundational, associate and professional exams; Google Cloud Skills Boost has preparation paths.",
+      "url": "https://cloud.google.com/learn/certification"
+    },
+    {
+      "id": "snowpro",
+      "name": "Snowflake SnowPro certification",
+      "category": "certificate",
+      "aliases": [
+        "snowpro",
+        "snowpro core",
+        "snowpro advanced",
+        "snowflake certified",
+        "snowflake certification",
+        "snowpro certified",
+        "snowflake snowpro"
+      ],
+      "issuer": "Snowflake",
+      "how": "SnowPro Core is the entry exam; advanced exams follow by role.",
+      "url": "https://learn.snowflake.com/en/certifications/"
+    },
+    {
+      "id": "salesforce-cert",
+      "name": "Salesforce Administrator certification",
+      "category": "certificate",
+      "aliases": [
+        "salesforce certified administrator",
+        "salesforce administrator certification",
+        "salesforce admin certification",
+        "salesforce certified",
+        "salesforce certification",
+        "salesforce certified platform",
+        "salesforce platform app builder",
+        "salesforce certified platform developer",
+        "salesforce certified platform administrator"
+      ],
+      "issuer": "Salesforce",
+      "how": "Exam after free Trailhead modules; the Administrator exam is the usual starting point.",
+      "cost_aud": "~250 exam fee",
+      "url": "https://trailhead.salesforce.com/credentials/administrator"
+    },
+    {
+      "id": "cka-ckad",
+      "name": "Kubernetes certification (CKA / CKAD / CKS)",
+      "category": "certificate",
+      "aliases": [
+        "cka",
+        "ckad",
+        "cks",
+        "certified kubernetes administrator",
+        "certified kubernetes application developer",
+        "certified kubernetes security specialist",
+        "kubernetes certified",
+        "kubernetes certification",
+        "kcna"
+      ],
+      "issuer": "CNCF and The Linux Foundation",
+      "how": "Hands-on command-line exams; the Linux Foundation sells exam and training bundles.",
+      "cost_aud": "~600 exam fee",
+      "url": "https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/"
+    },
+    {
+      "id": "terraform-associate",
+      "name": "HashiCorp Terraform Associate",
+      "category": "certificate",
+      "aliases": [
+        "terraform associate",
+        "hashicorp certified",
+        "hashicorp terraform associate",
+        "terraform certified",
+        "terraform certification",
+        "hashicorp terraform certified",
+        "terraform authoring and operations",
+        "hashicorp associate",
+        "hashicorp certified terraform associate"
+      ],
+      "issuer": "HashiCorp",
+      "how": "Short exam on core Terraform; free HashiCorp tutorials cover the content.",
+      "cost_aud": "~100 exam fee",
+      "url": "https://developer.hashicorp.com/certifications/infrastructure-automation"
+    },
+    {
+      "id": "national-police-check",
+      "name": "National Police Check",
+      "category": "check",
+      "aliases": [
+        "police check",
+        "national police check",
+        "national police certificate",
+        "police clearance",
+        "criminal history check",
+        "national criminal history check",
+        "nationally coordinated criminal history check",
+        "criminal record check",
+        "australian criminal history check",
+        "police criminal background check",
+        "national police clearance",
+        "criminal background check",
+        "police background check",
+        "national police record check",
+        "national police history check"
+      ],
+      "issuer": "Australian Federal Police, state police or an accredited agency",
+      "how": "Apply online through an accredited provider with identity documents; results usually in 1-3 days, and employers often want one dated within the last 3-12 months.",
+      "duration": "1-3 days",
+      "cost_aud": "30-60",
+      "url": "https://www.acic.gov.au/"
+    },
+    {
+      "id": "working-with-children-check",
+      "name": "Working with Children Check (state-specific)",
+      "category": "check",
+      "aliases": [
+        "working with children check",
+        "working with children card",
+        "working with children clearance",
+        "wwcc",
+        "wwc check",
+        "wwc card",
+        "blue card",
+        "ochre card",
+        "working with vulnerable people",
+        "wwvp",
+        "child related employment screening"
+      ],
+      "issuer": "State or territory screening unit",
+      "how": "Each state has its own check and name (WWCC in NSW, Blue Card in QLD, WWC Check in Vic and WA, WWVP in ACT and TAS, Ochre Card in NT, child-related employment screening in SA); apply online with identity documents, usually free for volunteers; cards are not transferable between states.",
+      "duration": "days to weeks",
+      "cost_aud": "0-125",
+      "url": "https://www.workingwithchildren.vic.gov.au/"
+    },
+    {
+      "id": "ndis-worker-screening",
+      "name": "NDIS Worker Screening Check",
+      "category": "check",
+      "aliases": [
+        "ndis worker screening",
+        "ndis worker screening check",
+        "ndis screening",
+        "ndis clearance",
+        "ndis check",
+        "ndis worker check"
+      ],
+      "issuer": "State or territory NDIS worker screening unit",
+      "how": "Apply through the state worker screening unit with identity documents; the employer verifies the outcome; a fee usually applies.",
+      "duration": "days to weeks",
+      "cost_aud": "100-150",
+      "url": "https://www.ndiscommission.gov.au/workers/worker-screening"
+    },
+    {
+      "id": "agsva-clearance",
+      "name": "Australian Government security clearance (level not stated)",
+      "category": "check",
+      "aliases": [
+        "security clearance",
+        "government security clearance",
+        "australian government security clearance",
+        "agsva",
+        "defence security clearance",
+        "defence clearance",
+        "security vetting",
+        "ability to obtain a security clearance",
+        "ability to obtain a clearance"
+      ],
+      "issuer": "Australian Government Security Vetting Agency (AGSVA), sponsored by an employer",
+      "how": "Sponsored by an employer or agency (you cannot apply alone) and usually requires Australian citizenship; takes weeks to months depending on the level.",
+      "duration": "weeks to months",
+      "cost_aud": "0 (employer pays)",
+      "url": "https://www.defence.gov.au/security/clearances"
+    },
+    {
+      "id": "agsva-baseline",
+      "name": "Baseline security clearance (AGSVA)",
+      "category": "check",
+      "aliases": [
+        "baseline clearance",
+        "baseline security clearance",
+        "baseline vetting",
+        "baseline level clearance",
+        "baseline security vetting",
+        "agsva baseline"
+      ],
+      "issuer": "AGSVA, sponsored by an employer",
+      "how": "Employer-sponsored and usually requires Australian citizenship; the lowest clearance level, often 1-3 months.",
+      "duration": "1-3 months",
+      "cost_aud": "0 (employer pays)",
+      "url": "https://www.defence.gov.au/security/clearances"
+    },
+    {
+      "id": "agsva-nv1",
+      "name": "Negative Vetting 1 (NV1) clearance",
+      "category": "check",
+      "aliases": [
+        "nv1",
+        "negative vetting 1",
+        "negative vetting level 1",
+        "nv1 clearance",
+        "secret clearance",
+        "agsva nv1"
+      ],
+      "issuer": "AGSVA, sponsored by an employer",
+      "how": "Employer-sponsored, requires Australian citizenship and a longer background check than Baseline; commonly 3-6 months.",
+      "duration": "3-6 months",
+      "cost_aud": "0 (employer pays)",
+      "url": "https://www.defence.gov.au/security/clearances"
+    },
+    {
+      "id": "agsva-nv2",
+      "name": "Negative Vetting 2 (NV2) clearance",
+      "category": "check",
+      "aliases": [
+        "nv2",
+        "negative vetting 2",
+        "negative vetting level 2",
+        "nv2 clearance",
+        "top secret clearance",
+        "agsva nv2"
+      ],
+      "issuer": "AGSVA, sponsored by an employer",
+      "how": "Employer-sponsored, requires Australian citizenship and a longer check than NV1; commonly 6-12 months.",
+      "duration": "6-12 months",
+      "cost_aud": "0 (employer pays)",
+      "url": "https://www.defence.gov.au/security/clearances"
+    },
+    {
+      "id": "agsva-pv",
+      "name": "Positive Vetting (PV) clearance",
+      "category": "check",
+      "aliases": [
+        "positive vetting",
+        "pv clearance",
+        "tspv",
+        "top secret positive vetting"
+      ],
+      "issuer": "AGSVA, sponsored by an employer",
+      "how": "Employer-sponsored, requires Australian citizenship and the most detailed vetting; usually 9-18 months.",
+      "duration": "9-18 months",
+      "cost_aud": "0 (employer pays)",
+      "url": "https://www.defence.gov.au/security/clearances"
+    },
+    {
+      "id": "msic",
+      "name": "Maritime Security Identification Card (MSIC)",
+      "category": "check",
+      "aliases": [
+        "msic",
+        "msic card",
+        "maritime security identification card",
+        "valid msic",
+        "current msic"
+      ],
+      "issuer": "Issuing body approved under the maritime security regulations (often the port operator)",
+      "how": "Apply through an issuing body with identity documents and a background check (AusCheck); usually takes a few weeks and needs the right to work in Australia and an acceptable record.",
+      "duration": "2-4 weeks",
+      "cost_aud": "200-250"
+    },
+    {
+      "id": "asic-card",
+      "name": "Aviation Security Identification Card (ASIC)",
+      "category": "check",
+      "aliases": [
+        "asic card",
+        "aviation security identification card",
+        "aviation security card",
+        "airport security card",
+        "red asic",
+        "grey asic"
+      ],
+      "issuer": "Issuing body approved under the aviation security regulations (airport operators, airlines)",
+      "how": "Apply through an issuing body with identity documents and a background check (AusCheck); red and grey cards differ by area access.",
+      "duration": "2-4 weeks",
+      "cost_aud": "150-250"
+    },
+    {
+      "id": "coal-board-medical",
+      "name": "Coal Board Medical",
+      "category": "check",
+      "aliases": [
+        "coal board medical",
+        "coal board",
+        "coal services medical",
+        "coal mine workers health scheme",
+        "cmwhs",
+        "coal mining medical"
+      ],
+      "issuer": "Coal Services (NSW) or the Queensland Coal Mine Workers' Health Scheme",
+      "how": "Medical exam with a chest x-ray and lung function test by an approved doctor; NSW and Queensland each run their own scheme.",
+      "duration": "half a day",
+      "cost_aud": "150-350",
+      "url": "https://www.coalservices.com.au/"
+    },
+    {
+      "id": "drug-alcohol-test",
+      "name": "Drug and alcohol screen",
+      "category": "check",
+      "aliases": [
+        "drug and alcohol test",
+        "drug & alcohol test",
+        "drug and alcohol screening",
+        "drug and alcohol testing",
+        "drug and alcohol screen",
+        "drug & alcohol screen",
+        "drug & alcohol testing",
+        "d&a test",
+        "d&a screening",
+        "drug screen",
+        "drug test",
+        "drug testing",
+        "alcohol testing",
+        "random drug and alcohol testing",
+        "drug and alcohol policy",
+        "drug and alcohol check",
+        "drug and alcohol checks"
+      ],
+      "issuer": "Collection provider arranged by the employer",
+      "how": "Urine or oral fluid plus breath test, arranged by the employer, often before starting; a positive result needs a lawful explanation such as a prescription.",
+      "duration": "~30 min",
+      "cost_aud": "50-150",
+      "employer_arranged": true
+    },
+    {
+      "id": "reference-check",
+      "name": "Reference check",
+      "category": "check",
+      "aliases": [
+        "reference check",
+        "reference checks",
+        "referee check",
+        "referee checks"
+      ],
+      "issuer": "The employer",
+      "how": "The employer phones your referees after an offer or shortlist. Have two or three referees who know your work and have told them to expect the call.",
+      "duration": "",
+      "cost_aud": 0,
+      "employer_arranged": true
+    },
+    {
+      "id": "right-to-work-check",
+      "name": "Right to work check",
+      "category": "check",
+      "aliases": [
+        "right to work check",
+        "right to work checks",
+        "right to work verification",
+        "working rights check",
+        "australian working rights check",
+        "work rights check",
+        "work in australia check",
+        "proof of right to work"
+      ],
+      "issuer": "The employer",
+      "how": "The employer verifies the documents you show at hiring (for example through the government's VEVO service). Nothing to prepare beyond having your documents at hand.",
+      "duration": "",
+      "cost_aud": 0,
+      "employer_arranged": true
+    },
+    {
+      "id": "qualification-check",
+      "name": "Qualification check",
+      "category": "check",
+      "aliases": [
+        "qualification check",
+        "qualifications check",
+        "qualification verification",
+        "education check",
+        "education verification",
+        "verification of qualifications"
+      ],
+      "issuer": "The employer",
+      "how": "The employer confirms your degrees and licences with the issuer. Keep certificates and transcripts at hand and make sure what the CV says is exactly what they say.",
+      "duration": "",
+      "cost_aud": 0,
+      "employer_arranged": true
+    },
+    {
+      "id": "background-screening",
+      "name": "Background screening / integrity check",
+      "category": "check",
+      "aliases": [
+        "background check",
+        "background checks",
+        "background screening",
+        "integrity check",
+        "integrity checks",
+        "screening and integrity check",
+        "pre employment check",
+        "pre employment checks",
+        "credit check",
+        "credit checks",
+        "bankruptcy check"
+      ],
+      "issuer": "The employer, through a screening provider",
+      "how": "The employer runs it with your consent after an offer. A national police check is the part you can get in advance (see National Police Check).",
+      "duration": "",
+      "cost_aud": 0,
+      "employer_arranged": true
+    },
+    {
+      "id": "pre-employment-medical",
+      "name": "Pre-employment medical / fitness for work",
+      "category": "check",
+      "aliases": [
+        "pre employment medical",
+        "pre employment medical assessment",
+        "pre employment health assessment",
+        "pre employment health check",
+        "medical clearance",
+        "fit for work medical",
+        "fitness for work assessment",
+        "pre employment screening",
+        "pre placement medical",
+        "medical fitness assessment"
+      ],
+      "issuer": "Occupational health provider arranged by the employer",
+      "how": "Health questionnaire and physical assessment arranged by the employer for physical, safety-critical or site roles; the employer usually pays.",
+      "duration": "1-2 h",
+      "cost_aud": "100-300",
+      "employer_arranged": true
+    },
+    {
+      "id": "vaccination-requirements",
+      "name": "Vaccination / immunisation evidence (health, aged care, childcare)",
+      "category": "check",
+      "aliases": [
+        "vaccination status",
+        "vaccination records",
+        "vaccination requirements",
+        "up to date with vaccinations",
+        "immunisation records",
+        "immunization records",
+        "immunisation requirements",
+        "immunisation history",
+        "flu vaccination",
+        "influenza vaccination",
+        "hepatitis b vaccination",
+        "hepatitis b immunisation",
+        "pertussis vaccination",
+        "mmr vaccination",
+        "covid 19 vaccination"
+      ],
+      "issuer": "GP or immunisation provider; Australian Immunisation Register for records",
+      "how": "Ask your GP for the vaccines the employer lists and keep a printout of your Australian Immunisation Register history.",
+      "duration": "a visit",
+      "cost_aud": "0-150",
+      "url": "https://www.servicesaustralia.gov.au/"
+    },
+    {
+      "id": "engineers-australia",
+      "name": "Engineers Australia membership (MIEAust / Chartered)",
+      "category": "membership",
+      "aliases": [
+        "engineers australia",
+        "mieaust",
+        "ieaust",
+        "chartered engineer",
+        "chartered status"
+      ],
+      "issuer": "Engineers Australia",
+      "how": "Join as a graduate or member with an accredited engineering degree; Chartered status needs a competency assessment.",
+      "cost_aud": "300-600 / year",
+      "url": "https://www.engineersaustralia.org.au/"
+    },
+    {
+      "id": "cpeng-ner",
+      "name": "Chartered Professional Engineer (CPEng) / National Engineers Register (NER)",
+      "category": "membership",
+      "aliases": [
+        "cpeng",
+        "ner",
+        "national engineers register",
+        "chartered professional engineer",
+        "registered professional engineer"
+      ],
+      "issuer": "Engineers Australia",
+      "how": "Competency assessment with Engineers Australia (career episodes, CPD); needed to sign off engineering work in some states.",
+      "cost_aud": "500-1500",
+      "url": "https://www.engineersaustralia.org.au/"
+    },
+    {
+      "id": "rpeq",
+      "name": "Registered Professional Engineer of Queensland (RPEQ)",
+      "category": "membership",
+      "aliases": [
+        "rpeq",
+        "registered professional engineer queensland",
+        "registered professional engineer of queensland",
+        "bpeq"
+      ],
+      "issuer": "Board of Professional Engineers of Queensland (BPEQ)",
+      "how": "Registration application with qualifications, experience and referees; needed to practise or supervise engineering services in Queensland.",
+      "cost_aud": "300-500 / year",
+      "url": "https://www.bpeq.qld.gov.au/"
+    },
+    {
+      "id": "rpev",
+      "name": "Registered Professional Engineer of Victoria (RPEV)",
+      "category": "membership",
+      "aliases": [
+        "rpev",
+        "registered professional engineer victoria",
+        "registered professional engineer of victoria"
+      ],
+      "issuer": "Victorian Building Authority",
+      "how": "Registration for those who provide engineering services in defined areas in Victoria; check the authority's current rules."
+    },
+    {
+      "id": "eianz-cenvp",
+      "name": "EIANZ membership / Certified Environmental Practitioner (CEnvP)",
+      "category": "membership",
+      "aliases": [
+        "eianz",
+        "cenvp",
+        "certified environmental practitioner",
+        "environment institute of australia and new zealand"
+      ],
+      "issuer": "Environment Institute of Australia and New Zealand (EIANZ)",
+      "how": "Join EIANZ, then apply for CEnvP (impact assessment, site contamination and other specialties) with a degree, experience and referees.",
+      "cost_aud": "300-800 / year",
+      "url": "https://www.eianz.org/"
+    },
+    {
+      "id": "aihs-certohsp",
+      "name": "AIHS membership / Certified OHS Professional",
+      "category": "membership",
+      "aliases": [
+        "aihs",
+        "australian institute of health and safety",
+        "certified ohs professional",
+        "certohsp",
+        "cohsp",
+        "certified whs professional"
+      ],
+      "issuer": "Australian Institute of Health and Safety (AIHS)",
+      "how": "Join the AIHS; Certified OHS Professional status needs a qualification, experience and an assessment.",
+      "cost_aud": "200-500 / year",
+      "url": "https://www.aihs.org.au/"
+    },
+    {
+      "id": "acs-member",
+      "name": "Australian Computer Society (ACS) membership",
+      "category": "membership",
+      "aliases": [
+        "acs member",
+        "acs membership",
+        "australian computer society",
+        "acs certified professional",
+        "acs certified technologist",
+        "acs skills assessment"
+      ],
+      "issuer": "Australian Computer Society",
+      "how": "Join as a graduate or professional member; Certified Professional and Certified Technologist are higher levels with assessments.",
+      "cost_aud": "200-500 / year",
+      "url": "https://www.acs.org.au/"
+    },
+    {
+      "id": "cpa-australia",
+      "name": "CPA Australia (Certified Practising Accountant)",
+      "category": "membership",
+      "aliases": [
+        "cpa",
+        "cpa australia",
+        "certified practising accountant",
+        "cpa qualified",
+        "cpa program"
+      ],
+      "issuer": "CPA Australia",
+      "how": "Accounting degree plus the CPA Program and about 3 years of relevant experience.",
+      "duration": "1-3 years",
+      "cost_aud": "3000-6000",
+      "url": "https://www.cpaaustralia.com.au/"
+    },
+    {
+      "id": "ca-anz",
+      "name": "Chartered Accountants ANZ (CA)",
+      "category": "membership",
+      "aliases": [
+        "chartered accountants australia and new zealand",
+        "chartered accountants anz",
+        "ca anz",
+        "chartered accountant",
+        "chartered accountants",
+        "ca qualified"
+      ],
+      "issuer": "Chartered Accountants Australia and New Zealand",
+      "how": "Accounting degree plus the CA Program and about 3 years of practical experience.",
+      "duration": "1-3 years",
+      "cost_aud": "3000-6000",
+      "url": "https://www.charteredaccountantsanz.com/"
+    },
+    {
+      "id": "tax-bas-agent",
+      "name": "Registered tax agent / BAS agent",
+      "category": "membership",
+      "aliases": [
+        "registered tax agent",
+        "tax agent registration",
+        "bas agent",
+        "registered bas agent",
+        "tax practitioners board",
+        "tpb registered",
+        "tax practitioner"
+      ],
+      "issuer": "Tax Practitioners Board",
+      "how": "Registration with the Tax Practitioners Board with approved qualifications, experience and a fit-and-proper check.",
+      "url": "https://www.tpb.gov.au/"
+    },
+    {
+      "id": "ahpra-registration",
+      "name": "AHPRA registration (health practitioners)",
+      "category": "membership",
+      "aliases": [
+        "ahpra",
+        "ahpra registration",
+        "ahpra registered",
+        "registered nurse",
+        "enrolled nurse",
+        "nmba",
+        "nursing and midwifery registration",
+        "psychologist registration",
+        "physiotherapist registration",
+        "occupational therapist registration",
+        "paramedic registration",
+        "pharmacist registration",
+        "general registration"
+      ],
+      "issuer": "Australian Health Practitioner Regulation Agency (AHPRA) and the national boards",
+      "how": "Apply to the relevant national board with approved qualifications plus identity and English-language evidence; overseas-trained practitioners have an extra assessment.",
+      "cost_aud": "200-1000 / year",
+      "url": "https://www.ahpra.gov.au/"
+    },
+    {
+      "id": "pmi-membership",
+      "name": "PMI membership",
+      "category": "membership",
+      "aliases": [
+        "pmi member",
+        "pmi membership",
+        "project management institute",
+        "pmi australia",
+        "pmi chapter"
+      ],
+      "issuer": "Project Management Institute (PMI)",
+      "how": "Annual membership with a local chapter; it lowers the exam fee for PMP and CAPM.",
+      "cost_aud": "~200-300 / year",
+      "url": "https://www.pmi.org/"
+    },
+    {
+      "id": "aipm",
+      "name": "Australian Institute of Project Management (AIPM)",
+      "category": "membership",
+      "aliases": [
+        "aipm",
+        "australian institute of project management",
+        "certified practising project practitioner",
+        "certified practising project manager",
+        "cppp",
+        "cppm"
+      ],
+      "issuer": "Australian Institute of Project Management",
+      "how": "Join the AIPM; the certified practising levels need an assessment against competencies.",
+      "cost_aud": "~200-400 / year",
+      "url": "https://www.aipm.com.au/"
+    },
+    {
+      "id": "pia-planning",
+      "name": "Planning Institute of Australia (PIA) / Certified Practising Planner",
+      "category": "membership",
+      "aliases": [
+        "planning institute of australia",
+        "pia member",
+        "pia membership",
+        "certified practising planner"
+      ],
+      "issuer": "Planning Institute of Australia",
+      "how": "Join PIA with an accredited planning degree; Certified Practising Planner needs experience and an assessment.",
+      "cost_aud": "~300-500 / year",
+      "url": "https://www.planning.org.au/"
+    },
+    {
+      "id": "aig-rpgeo",
+      "name": "Australian Institute of Geoscientists (AIG) / RPGeo",
+      "category": "membership",
+      "aliases": [
+        "aig",
+        "australian institute of geoscientists",
+        "maig",
+        "rpgeo",
+        "registered professional geoscientist"
+      ],
+      "issuer": "Australian Institute of Geoscientists",
+      "how": "Join with a geoscience degree; Registered Professional Geoscientist needs experience and an assessment.",
+      "cost_aud": "~200-400 / year",
+      "url": "https://www.aig.org.au/"
+    },
+    {
+      "id": "ausimm",
+      "name": "AusIMM membership (Chartered Professional)",
+      "category": "membership",
+      "aliases": [
+        "ausimm",
+        "mausimm",
+        "cpausimm",
+        "australasian institute of mining and metallurgy"
+      ],
+      "issuer": "The Australasian Institute of Mining and Metallurgy (AusIMM)",
+      "how": "Join with a relevant degree and experience; Chartered Professional status is a separate assessment.",
+      "cost_aud": "~300-600 / year",
+      "url": "https://www.ausimm.com/"
+    },
+    {
+      "id": "surveyor-registration",
+      "name": "Surveyor registration (licensed / registered / cadastral)",
+      "category": "membership",
+      "aliases": [
+        "registered surveyor",
+        "licensed surveyor",
+        "cadastral surveyor",
+        "registered land surveyor",
+        "licensed land surveyor",
+        "surveyors board",
+        "board of surveying",
+        "surveying and spatial sciences institute",
+        "sssi",
+        "certified practising surveyor"
+      ],
+      "issuer": "State surveyors board; Surveying and Spatial Sciences Institute (SSSI) for membership",
+      "how": "State registration needs an accredited surveying degree, supervised experience and an exam; SSSI membership is separate."
+    },
+    {
+      "id": "teacher-registration",
+      "name": "Teacher registration (state teaching authority)",
+      "category": "membership",
+      "aliases": [
+        "teacher registration",
+        "registered teacher",
+        "teacher accreditation",
+        "nesa accreditation",
+        "nesa",
+        "victorian institute of teaching",
+        "queensland college of teachers",
+        "teacher registration board",
+        "aitsl",
+        "full teacher registration",
+        "provisional teacher registration"
+      ],
+      "issuer": "State teacher regulator (NESA, VIT, QCT, TRB WA and others)",
+      "how": "Apply to the state regulator with an accredited teaching qualification and identity and English-language evidence; registration is state-based.",
+      "url": "https://www.aitsl.edu.au/"
+    },
+    {
+      "id": "ahri",
+      "name": "AHRI membership (CPHR)",
+      "category": "membership",
+      "aliases": [
+        "ahri",
+        "australian human resources institute",
+        "cphr",
+        "certified professional in human resources"
+      ],
+      "issuer": "Australian Human Resources Institute (AHRI)",
+      "how": "Join AHRI; the CPHR designation is a separate assessment based on a qualification and experience.",
+      "cost_aud": "~300-500 / year",
+      "url": "https://www.ahri.com.au/"
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET (C# platform)",
+      "category": "tool",
+      "aliases": [
+        ".net",
+        "dotnet",
+        ".net core",
+        ".net framework",
+        ".net 6",
+        ".net 8"
+      ]
+    },
+    {
+      "id": "aspnet",
+      "name": "ASP.NET",
+      "category": "tool",
+      "aliases": [
+        "asp.net",
+        "asp.net core",
+        "asp.net mvc",
+        "blazor"
+      ]
+    },
+    {
+      "id": "vbnet",
+      "name": "VB.NET / VBA",
+      "category": "tool",
+      "aliases": [
+        "vb.net",
+        "vb6",
+        "visual basic"
+      ]
+    },
+    {
+      "id": "csharp",
+      "name": "C#",
+      "category": "tool",
+      "aliases": [
+        "c#",
+        "c sharp",
+        "csharp"
+      ]
+    },
+    {
+      "id": "entity-framework",
+      "name": "Entity Framework",
+      "category": "tool",
+      "aliases": [
+        "entity framework",
+        "ef core",
+        "entity framework core"
+      ]
+    },
+    {
+      "id": "golang",
+      "name": "Go (Golang)",
+      "category": "tool",
+      "aliases": [
+        "golang",
+        "go lang"
+      ]
+    },
+    {
+      "id": "rust",
+      "name": "Rust",
+      "category": "tool",
+      "aliases": [
+        "rust",
+        "rust lang",
+        "rustlang"
+      ]
+    },
+    {
+      "id": "kotlin",
+      "name": "Kotlin",
+      "category": "tool",
+      "aliases": [
+        "kotlin"
+      ]
+    },
+    {
+      "id": "swift",
+      "name": "Swift (iOS)",
+      "category": "tool",
+      "aliases": [
+        "swift",
+        "swiftui"
+      ]
+    },
+    {
+      "id": "scala",
+      "name": "Scala",
+      "category": "tool",
+      "aliases": [
+        "scala"
+      ]
+    },
+    {
+      "id": "php",
+      "name": "PHP",
+      "category": "tool",
+      "aliases": [
+        "php"
+      ]
+    },
+    {
+      "id": "ruby",
+      "name": "Ruby / Ruby on Rails",
+      "category": "tool",
+      "aliases": [
+        "ruby",
+        "ruby on rails"
+      ]
+    },
+    {
+      "id": "cpp",
+      "name": "C++",
+      "category": "tool",
+      "aliases": [
+        "c++",
+        "cpp",
+        "c plus plus"
+      ]
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "category": "tool",
+      "aliases": [
+        "java",
+        "java ee",
+        "j2ee",
+        "jvm"
+      ]
+    },
+    {
+      "id": "javascript",
+      "name": "JavaScript",
+      "category": "tool",
+      "aliases": [
+        "javascript",
+        "ecmascript",
+        "es6",
+        "vanilla js"
+      ]
+    },
+    {
+      "id": "typescript",
+      "name": "TypeScript",
+      "category": "tool",
+      "aliases": [
+        "typescript"
+      ]
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "category": "tool",
+      "aliases": [
+        "python",
+        "python3",
+        "python 3",
+        "pandas",
+        "numpy",
+        "jupyter",
+        "jupyter notebook"
+      ]
+    },
+    {
+      "id": "r-language",
+      "name": "R (statistical programming)",
+      "category": "tool",
+      "aliases": [
+        "r programming",
+        "r studio",
+        "rstudio",
+        "tidyverse",
+        "ggplot2",
+        "r language",
+        "r shiny"
+      ]
+    },
+    {
+      "id": "sql",
+      "name": "SQL",
+      "category": "tool",
+      "aliases": [
+        "sql",
+        "sql queries",
+        "structured query language",
+        "t sql",
+        "tsql",
+        "pl sql",
+        "plsql"
+      ]
+    },
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "category": "tool",
+      "aliases": [
+        "powershell"
+      ]
+    },
+    {
+      "id": "matlab",
+      "name": "MATLAB / Simulink",
+      "category": "tool",
+      "aliases": [
+        "matlab",
+        "simulink"
+      ]
+    },
+    {
+      "id": "react",
+      "name": "React",
+      "category": "tool",
+      "aliases": [
+        "react.js",
+        "reactjs",
+        "react js",
+        "redux",
+        "react hooks",
+        "react developer"
+      ]
+    },
+    {
+      "id": "react-native",
+      "name": "React Native",
+      "category": "tool",
+      "aliases": [
+        "react native"
+      ]
+    },
+    {
+      "id": "vue",
+      "name": "Vue.js",
+      "category": "tool",
+      "aliases": [
+        "vue",
+        "vue.js",
+        "vuejs",
+        "nuxt"
+      ]
+    },
+    {
+      "id": "svelte",
+      "name": "Svelte / SvelteKit",
+      "category": "tool",
+      "aliases": [
+        "svelte",
+        "sveltekit"
+      ]
+    },
+    {
+      "id": "nodejs",
+      "name": "Node.js",
+      "category": "tool",
+      "aliases": [
+        "node.js",
+        "nodejs",
+        "node js",
+        "express.js",
+        "expressjs"
+      ]
+    },
+    {
+      "id": "django",
+      "name": "Django",
+      "category": "tool",
+      "aliases": [
+        "django"
+      ]
+    },
+    {
+      "id": "flask",
+      "name": "Flask",
+      "category": "tool",
+      "aliases": [
+        "flask",
+        "fastapi"
+      ]
+    },
+    {
+      "id": "laravel",
+      "name": "Laravel",
+      "category": "tool",
+      "aliases": [
+        "laravel"
+      ]
+    },
+    {
+      "id": "spring-boot",
+      "name": "Spring Boot",
+      "category": "tool",
+      "aliases": [
+        "spring boot",
+        "spring framework",
+        "spring mvc"
+      ]
+    },
+    {
+      "id": "graphql",
+      "name": "GraphQL",
+      "category": "tool",
+      "aliases": [
+        "graphql"
+      ]
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter / Dart",
+      "category": "tool",
+      "aliases": [
+        "flutter",
+        "dart language"
+      ]
+    },
+    {
+      "id": "ios",
+      "name": "iOS development",
+      "category": "tool",
+      "aliases": [
+        "ios",
+        "ios development",
+        "iphone development"
+      ]
+    },
+    {
+      "id": "android",
+      "name": "Android development",
+      "category": "tool",
+      "aliases": [
+        "android",
+        "android development",
+        "android sdk",
+        "jetpack compose"
+      ]
+    },
+    {
+      "id": "pytorch",
+      "name": "PyTorch",
+      "category": "tool",
+      "aliases": [
+        "pytorch"
+      ]
+    },
+    {
+      "id": "tensorflow",
+      "name": "TensorFlow / Keras",
+      "category": "tool",
+      "aliases": [
+        "tensorflow",
+        "keras"
+      ]
+    },
+    {
+      "id": "langchain",
+      "name": "LangChain / LLM frameworks",
+      "category": "tool",
+      "aliases": [
+        "langchain",
+        "llamaindex",
+        "llama index",
+        "hugging face",
+        "huggingface"
+      ]
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI API / ChatGPT / Copilot",
+      "category": "tool",
+      "aliases": [
+        "openai",
+        "chatgpt",
+        "gpt 4",
+        "github copilot",
+        "microsoft copilot",
+        "copilot studio"
+      ]
+    },
+    {
+      "id": "spark",
+      "name": "Apache Spark",
+      "category": "tool",
+      "aliases": [
+        "spark",
+        "apache spark",
+        "pyspark"
+      ]
+    },
+    {
+      "id": "airflow",
+      "name": "Apache Airflow",
+      "category": "tool",
+      "aliases": [
+        "airflow",
+        "apache airflow",
+        "dagster",
+        "prefect"
+      ]
+    },
+    {
+      "id": "kafka",
+      "name": "Apache Kafka",
+      "category": "tool",
+      "aliases": [
+        "kafka",
+        "apache kafka",
+        "confluent"
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "name": "RabbitMQ",
+      "category": "tool",
+      "aliases": [
+        "rabbitmq"
+      ]
+    },
+    {
+      "id": "databricks",
+      "name": "Databricks",
+      "category": "tool",
+      "aliases": [
+        "databricks",
+        "delta lake"
+      ]
+    },
+    {
+      "id": "snowflake",
+      "name": "Snowflake",
+      "category": "tool",
+      "aliases": [
+        "snowflake"
+      ]
+    },
+    {
+      "id": "ms-fabric",
+      "name": "Microsoft Fabric / Synapse / Data Factory",
+      "category": "tool",
+      "aliases": [
+        "microsoft fabric",
+        "azure synapse",
+        "synapse analytics",
+        "azure data factory",
+        "adf pipelines"
+      ]
+    },
+    {
+      "id": "sql-server",
+      "name": "Microsoft SQL Server",
+      "category": "tool",
+      "aliases": [
+        "sql server",
+        "mssql",
+        "ms sql",
+        "ssms",
+        "ssrs",
+        "ssas"
+      ]
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle (database / applications)",
+      "category": "tool",
+      "aliases": [
+        "oracle",
+        "oracle database",
+        "oracle ebs",
+        "oracle fusion",
+        "oracle cloud"
+      ]
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL / MariaDB",
+      "category": "tool",
+      "aliases": [
+        "mysql",
+        "mariadb"
+      ]
+    },
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "category": "tool",
+      "aliases": [
+        "postgresql",
+        "postgres",
+        "postgis"
+      ]
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "category": "tool",
+      "aliases": [
+        "mongodb",
+        "mongo db"
+      ]
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "category": "tool",
+      "aliases": [
+        "redis"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch / ELK",
+      "category": "tool",
+      "aliases": [
+        "elasticsearch",
+        "elastic search",
+        "elk stack",
+        "opensearch",
+        "kibana"
+      ]
+    },
+    {
+      "id": "power-bi",
+      "name": "Power BI",
+      "category": "tool",
+      "aliases": [
+        "power bi",
+        "powerbi",
+        "power bi desktop",
+        "dax",
+        "power query"
+      ],
+      "how": "Free Microsoft Learn path"
+    },
+    {
+      "id": "tableau",
+      "name": "Tableau",
+      "category": "tool",
+      "aliases": [
+        "tableau",
+        "tableau desktop",
+        "tableau prep"
+      ]
+    },
+    {
+      "id": "aws",
+      "name": "Amazon Web Services (AWS)",
+      "category": "tool",
+      "aliases": [
+        "aws",
+        "amazon web services",
+        "ec2",
+        "aws lambda",
+        "amazon s3",
+        "cloudformation"
+      ]
+    },
+    {
+      "id": "azure",
+      "name": "Microsoft Azure",
+      "category": "tool",
+      "aliases": [
+        "azure",
+        "microsoft azure",
+        "azure devops",
+        "azure functions",
+        "azure ad",
+        "entra id",
+        "bicep"
+      ],
+      "how": "Free Microsoft Learn path"
+    },
+    {
+      "id": "gcp",
+      "name": "Google Cloud Platform (GCP)",
+      "category": "tool",
+      "aliases": [
+        "gcp",
+        "google cloud",
+        "google cloud platform",
+        "gke",
+        "cloud run"
+      ]
+    },
+    {
+      "id": "kubernetes",
+      "name": "Kubernetes",
+      "category": "tool",
+      "aliases": [
+        "kubernetes",
+        "k8s",
+        "eks",
+        "aks",
+        "openshift",
+        "helm"
+      ]
+    },
+    {
+      "id": "docker",
+      "name": "Docker / containers",
+      "category": "tool",
+      "aliases": [
+        "docker",
+        "containerisation",
+        "containerization",
+        "dockerfile",
+        "docker compose"
+      ]
+    },
+    {
+      "id": "terraform",
+      "name": "Terraform / Pulumi",
+      "category": "tool",
+      "aliases": [
+        "terraform",
+        "pulumi",
+        "opentofu"
+      ]
+    },
+    {
+      "id": "ansible",
+      "name": "Ansible / Puppet",
+      "category": "tool",
+      "aliases": [
+        "ansible",
+        "puppet enterprise",
+        "saltstack"
+      ]
+    },
+    {
+      "id": "jenkins",
+      "name": "Jenkins",
+      "category": "tool",
+      "aliases": [
+        "jenkins"
+      ]
+    },
+    {
+      "id": "github-actions",
+      "name": "GitHub Actions",
+      "category": "tool",
+      "aliases": [
+        "github actions"
+      ]
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab / GitLab CI",
+      "category": "tool",
+      "aliases": [
+        "gitlab",
+        "gitlab ci"
+      ]
+    },
+    {
+      "id": "git",
+      "name": "Git / GitHub / Bitbucket",
+      "category": "tool",
+      "aliases": [
+        "git",
+        "github",
+        "bitbucket",
+        "git flow",
+        "gitflow"
+      ]
+    },
+    {
+      "id": "linux",
+      "name": "Linux",
+      "category": "tool",
+      "aliases": [
+        "linux",
+        "ubuntu",
+        "red hat",
+        "rhel",
+        "centos",
+        "debian"
+      ]
+    },
+    {
+      "id": "selenium",
+      "name": "Selenium",
+      "category": "tool",
+      "aliases": [
+        "selenium",
+        "webdriver"
+      ]
+    },
+    {
+      "id": "cypress",
+      "name": "Cypress",
+      "category": "tool",
+      "aliases": [
+        "cypress"
+      ]
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright",
+      "category": "tool",
+      "aliases": [
+        "playwright"
+      ]
+    },
+    {
+      "id": "adobe-creative",
+      "name": "Adobe Creative Suite",
+      "category": "tool",
+      "aliases": [
+        "adobe creative suite",
+        "adobe creative cloud",
+        "photoshop",
+        "illustrator",
+        "indesign",
+        "premiere pro",
+        "after effects",
+        "lightroom"
+      ]
+    },
+    {
+      "id": "servicenow",
+      "name": "ServiceNow",
+      "category": "tool",
+      "aliases": [
+        "servicenow",
+        "service now"
+      ]
+    },
+    {
+      "id": "jira",
+      "name": "Jira / Atlassian",
+      "category": "tool",
+      "aliases": [
+        "jira",
+        "jira service management",
+        "atlassian",
+        "bitbucket pipelines"
+      ]
+    },
+    {
+      "id": "confluence",
+      "name": "Confluence",
+      "category": "tool",
+      "aliases": [
+        "confluence"
+      ]
+    },
+    {
+      "id": "salesforce",
+      "name": "Salesforce",
+      "category": "tool",
+      "aliases": [
+        "salesforce",
+        "sfdc",
+        "salesforce crm",
+        "salesforce marketing cloud"
+      ]
+    },
+    {
+      "id": "dynamics-365",
+      "name": "Microsoft Dynamics 365",
+      "category": "tool",
+      "aliases": [
+        "dynamics 365",
+        "d365",
+        "dynamics crm",
+        "business central",
+        "dynamics nav",
+        "dynamics ax",
+        "dynamics gp"
+      ]
+    },
+    {
+      "id": "sharepoint",
+      "name": "SharePoint",
+      "category": "tool",
+      "aliases": [
+        "sharepoint",
+        "sharepoint online"
+      ]
+    },
+    {
+      "id": "m365",
+      "name": "Microsoft 365 / Teams",
+      "category": "tool",
+      "aliases": [
+        "microsoft 365",
+        "office 365",
+        "m365",
+        "o365",
+        "microsoft teams",
+        "ms teams",
+        "onedrive",
+        "power apps",
+        "power automate",
+        "power platform"
+      ],
+      "how": "Free Microsoft Learn path"
+    },
+    {
+      "id": "ms-office",
+      "name": "Microsoft Office (Word, PowerPoint, Outlook)",
+      "category": "tool",
+      "aliases": [
+        "microsoft office",
+        "ms office",
+        "microsoft word",
+        "powerpoint",
+        "microsoft outlook",
+        "office suite"
+      ]
+    },
+    {
+      "id": "excel",
+      "name": "Microsoft Excel (advanced)",
+      "category": "tool",
+      "aliases": [
+        "microsoft excel",
+        "ms excel",
+        "advanced excel",
+        "intermediate excel",
+        "excel spreadsheets",
+        "excel modelling",
+        "excel modeling",
+        "pivot table",
+        "pivot tables",
+        "vlookup",
+        "xlookup",
+        "excel vba",
+        "vba",
+        "excel macros"
+      ],
+      "how": "Free Microsoft Learn and Excel help tutorials; a short online course covers pivot tables and lookups"
+    },
+    {
+      "id": "google-workspace",
+      "name": "Google Workspace / Sheets",
+      "category": "tool",
+      "aliases": [
+        "google workspace",
+        "google sheets",
+        "google docs",
+        "g suite",
+        "gsuite",
+        "google apps script",
+        "looker studio"
+      ]
+    },
+    {
+      "id": "monday-com",
+      "name": "Monday.com",
+      "category": "tool",
+      "aliases": [
+        "monday.com",
+        "monday com",
+        "monday.com boards"
+      ]
+    },
+    {
+      "id": "smartsheet",
+      "name": "Smartsheet",
+      "category": "tool",
+      "aliases": [
+        "smartsheet"
+      ]
+    },
+    {
+      "id": "sap",
+      "name": "SAP",
+      "category": "tool",
+      "aliases": [
+        "sap",
+        "sap erp",
+        "sap hana",
+        "s4hana",
+        "sap s 4hana",
+        "sap business one",
+        "sap mm",
+        "sap pm",
+        "sap fico",
+        "sap hcm",
+        "sap successfactors",
+        "successfactors"
+      ]
+    },
+    {
+      "id": "myob",
+      "name": "MYOB",
+      "category": "tool",
+      "aliases": [
+        "myob",
+        "myob advanced",
+        "myob accountright",
+        "myob exo",
+        "myob acumatica"
+      ]
+    },
+    {
+      "id": "xero",
+      "name": "Xero",
+      "category": "tool",
+      "aliases": [
+        "xero",
+        "xero practice manager"
+      ]
+    },
+    {
+      "id": "payroll-hris",
+      "name": "Employment Hero / Kronos / ELMO / payroll systems",
+      "category": "tool",
+      "aliases": [
+        "employment hero",
+        "kronos",
+        "ukg",
+        "elmo",
+        "adp payroll",
+        "payroll software",
+        "chris21",
+        "micropay",
+        "keypay",
+        "tanda"
+      ]
+    },
+    {
+      "id": "arcgis",
+      "name": "ArcGIS / ArcGIS Pro",
+      "category": "tool",
+      "aliases": [
+        "arcgis",
+        "arcgis pro",
+        "arcmap",
+        "arcgis online",
+        "esri",
+        "arcgis enterprise",
+        "arcpy",
+        "arcgis experience builder"
+      ],
+      "how": "Esri offers free learning paths and trials; check the licence your employer uses"
+    },
+    {
+      "id": "qgis",
+      "name": "QGIS",
+      "category": "tool",
+      "aliases": [
+        "qgis",
+        "quantum gis"
+      ],
+      "how": "Free and open source; official tutorials at qgis.org"
+    },
+    {
+      "id": "fme",
+      "name": "FME (Safe Software)",
+      "category": "tool",
+      "aliases": [
+        "fme",
+        "fme desktop",
+        "fme workbench",
+        "fme server",
+        "fme form"
+      ]
+    },
+    {
+      "id": "mapinfo",
+      "name": "MapInfo",
+      "category": "tool",
+      "aliases": [
+        "mapinfo",
+        "mapinfo pro"
+      ]
+    },
+    {
+      "id": "autocad",
+      "name": "AutoCAD",
+      "category": "tool",
+      "aliases": [
+        "autocad",
+        "autocad lt",
+        "autodesk autocad",
+        "cad drafting",
+        "dwg"
+      ]
+    },
+    {
+      "id": "civil-3d",
+      "name": "Civil 3D / 12d / OpenRoads",
+      "category": "tool",
+      "aliases": [
+        "civil 3d",
+        "civil3d",
+        "autocad civil 3d",
+        "12d",
+        "12d model",
+        "12d solutions",
+        "infraworks",
+        "novapoint",
+        "bentley openroads",
+        "openroads",
+        "openroads designer",
+        "openbuildings"
+      ]
+    },
+    {
+      "id": "revit",
+      "name": "Revit / Navisworks",
+      "category": "tool",
+      "aliases": [
+        "revit",
+        "navisworks",
+        "autodesk revit",
+        "bim 360",
+        "autodesk construction cloud",
+        "acc docs"
+      ]
+    },
+    {
+      "id": "microstation",
+      "name": "Bentley MicroStation / ProjectWise",
+      "category": "tool",
+      "aliases": [
+        "microstation",
+        "bentley microstation",
+        "bentley systems",
+        "projectwise",
+        "openflows"
+      ]
+    },
+    {
+      "id": "hydraulic-modelling-software",
+      "name": "Hydrology / hydraulics software (HEC-RAS, TUFLOW, DRAINS, XP-SWMM)",
+      "category": "tool",
+      "aliases": [
+        "hec ras",
+        "hec hms",
+        "tuflow",
+        "drains software",
+        "drains model",
+        "xp swmm",
+        "xpswmm",
+        "ilsax",
+        "mike 21",
+        "mike urban",
+        "mike flood",
+        "mike she",
+        "rorb",
+        "urbs",
+        "wbnm",
+        "music model",
+        "flike",
+        "swmm",
+        "infoworks",
+        "epanet",
+        "watercad",
+        "sewercad"
+      ]
+    },
+    {
+      "id": "groundwater-software",
+      "name": "Groundwater / environmental software (MODFLOW, EQuIS, GeoStudio)",
+      "category": "tool",
+      "aliases": [
+        "modflow",
+        "visual modflow",
+        "feflow",
+        "aqtesolv",
+        "aquachem",
+        "equis",
+        "enviroinsite",
+        "geostudio",
+        "plaxis",
+        "rocscience",
+        "slide2",
+        "openground",
+        "gint"
+      ]
+    },
+    {
+      "id": "mine-planning-software",
+      "name": "Mine planning (Deswik, Vulcan, Surpac, Datamine)",
+      "category": "tool",
+      "aliases": [
+        "deswik",
+        "vulcan",
+        "maptek vulcan",
+        "maptek",
+        "surpac",
+        "datamine",
+        "minesight",
+        "micromine",
+        "whittle",
+        "geovia",
+        "minex",
+        "gemcom",
+        "isatis"
+      ]
+    },
+    {
+      "id": "leapfrog",
+      "name": "Leapfrog (Seequent)",
+      "category": "tool",
+      "aliases": [
+        "leapfrog",
+        "leapfrog geo",
+        "leapfrog works",
+        "seequent",
+        "oasis montaj",
+        "geosoft"
+      ]
+    },
+    {
+      "id": "primavera-p6",
+      "name": "Primavera P6 / Asta",
+      "category": "tool",
+      "aliases": [
+        "primavera",
+        "primavera p6",
+        "oracle primavera",
+        "p6 scheduling",
+        "asta powerproject",
+        "powerproject"
+      ]
+    },
+    {
+      "id": "ms-project",
+      "name": "Microsoft Project",
+      "category": "tool",
+      "aliases": [
+        "ms project",
+        "microsoft project",
+        "project online",
+        "project for the web"
+      ]
+    },
+    {
+      "id": "procore",
+      "name": "Procore",
+      "category": "tool",
+      "aliases": [
+        "procore"
+      ]
+    },
+    {
+      "id": "aconex",
+      "name": "Aconex / INX / construction document control",
+      "category": "tool",
+      "aliases": [
+        "aconex",
+        "inx software",
+        "oracle aconex",
+        "bluebeam",
+        "bluebeam revu",
+        "trimble connect",
+        "document control system",
+        "edms",
+        "objective ecm",
+        "hpe content manager",
+        "techone",
+        "tech one"
+      ]
+    },
+    {
+      "id": "maximo-cmms",
+      "name": "Maximo / CMMS / maintenance systems",
+      "category": "tool",
+      "aliases": [
+        "maximo",
+        "ibm maximo",
+        "cmms",
+        "infor eam",
+        "assetic",
+        "assetworks",
+        "simpro",
+        "servicem8",
+        "aroflo",
+        "ifs applications"
+      ]
+    },
+    {
+      "id": "scada",
+      "name": "SCADA systems (Wonderware, Citect, Ignition)",
+      "category": "tool",
+      "aliases": [
+        "scada",
+        "wonderware",
+        "citect",
+        "ignition scada",
+        "aveva",
+        "ifix",
+        "factorytalk",
+        "survalent",
+        "clearscada",
+        "geoscada",
+        "proficy",
+        "vtscada",
+        "osisoft pi",
+        "pi historian",
+        "aveva pi",
+        "pi system"
+      ]
+    },
+    {
+      "id": "plc",
+      "name": "PLC programming (Allen-Bradley, Siemens, Schneider)",
+      "category": "tool",
+      "aliases": [
+        "plc",
+        "plcs",
+        "programmable logic controller",
+        "programmable logic controllers",
+        "allen bradley",
+        "rslogix",
+        "studio 5000",
+        "siemens s7",
+        "tia portal",
+        "step 7",
+        "schneider",
+        "unity pro",
+        "codesys",
+        "ladder logic",
+        "hmi",
+        "wincc",
+        "mitsubishi plc",
+        "omron",
+        "beckhoff",
+        "twincat",
+        "controllogix",
+        "compactlogix"
+      ]
+    },
+    {
+      "id": "opc-ua",
+      "name": "OPC UA / OPC DA",
+      "category": "tool",
+      "aliases": [
+        "opc ua",
+        "opc da",
+        "opcua",
+        "opc server",
+        "kepware",
+        "matrikon"
+      ]
+    },
+    {
+      "id": "mqtt",
+      "name": "MQTT / IoT protocols",
+      "category": "tool",
+      "aliases": [
+        "mqtt",
+        "modbus",
+        "dnp3",
+        "bacnet",
+        "iec 61850",
+        "profibus",
+        "profinet",
+        "lorawan",
+        "iot platform",
+        "aws iot",
+        "azure iot",
+        "iot hub",
+        "node red"
+      ]
+    },
+    {
+      "id": "ehs-cority",
+      "name": "Cority",
+      "category": "tool",
+      "aliases": [
+        "cority"
+      ]
+    },
+    {
+      "id": "ehs-enablon",
+      "name": "Enablon",
+      "category": "tool",
+      "aliases": [
+        "enablon",
+        "wolters kluwer enablon"
+      ]
+    },
+    {
+      "id": "ehs-sphera",
+      "name": "Sphera",
+      "category": "tool",
+      "aliases": [
+        "sphera",
+        "sphera ehs"
+      ]
+    },
+    {
+      "id": "ehs-intelex",
+      "name": "Intelex",
+      "category": "tool",
+      "aliases": [
+        "intelex"
+      ]
+    },
+    {
+      "id": "ehs-donesafe",
+      "name": "Donesafe",
+      "category": "tool",
+      "aliases": [
+        "donesafe",
+        "done safe"
+      ]
+    },
+    {
+      "id": "ehs-other",
+      "name": "Other WHS / incident systems (Riskware, myosh, SafetyCulture, Chemwatch)",
+      "category": "tool",
+      "aliases": [
+        "riskware",
+        "myosh",
+        "safetyculture",
+        "iauditor",
+        "chemwatch",
+        "alcumus",
+        "isonet",
+        "ideagen",
+        "ehs software",
+        "whs software",
+        "ohs software",
+        "incident management system",
+        "incident reporting system",
+        "safety management software"
+      ]
+    },
+    {
+      "id": "machine-learning",
+      "name": "Machine learning",
+      "category": "knowledge",
+      "aliases": [
+        "machine learning",
+        "mlops",
+        "predictive modelling",
+        "predictive modeling",
+        "predictive analytics"
+      ]
+    },
+    {
+      "id": "generative-ai",
+      "name": "Generative AI / LLMs",
+      "category": "knowledge",
+      "aliases": [
+        "generative ai",
+        "genai",
+        "gen ai",
+        "large language models",
+        "llm",
+        "llms",
+        "prompt engineering",
+        "retrieval augmented generation"
+      ]
+    },
+    {
+      "id": "data-science",
+      "name": "Data science / statistical analysis",
+      "category": "knowledge",
+      "aliases": [
+        "data science",
+        "statistical analysis",
+        "statistical modelling",
+        "statistical modeling",
+        "regression analysis",
+        "hypothesis testing",
+        "time series"
+      ]
+    },
+    {
+      "id": "data-modelling",
+      "name": "Data modelling",
+      "category": "knowledge",
+      "aliases": [
+        "data modelling",
+        "data modeling",
+        "dimensional modelling",
+        "dimensional modeling",
+        "star schema",
+        "data vault"
+      ]
+    },
+    {
+      "id": "etl-pipelines",
+      "name": "ETL / data pipelines",
+      "category": "knowledge",
+      "aliases": [
+        "etl",
+        "elt",
+        "data pipeline",
+        "data pipelines",
+        "data integration",
+        "data ingestion"
+      ]
+    },
+    {
+      "id": "cicd",
+      "name": "CI/CD",
+      "category": "knowledge",
+      "aliases": [
+        "ci cd",
+        "continuous integration",
+        "continuous delivery",
+        "continuous deployment",
+        "build pipelines",
+        "release pipelines"
+      ]
+    },
+    {
+      "id": "devops",
+      "name": "DevOps / DevSecOps",
+      "category": "knowledge",
+      "aliases": [
+        "devops",
+        "devsecops",
+        "site reliability",
+        "platform engineering"
+      ]
+    },
+    {
+      "id": "software-testing",
+      "name": "Software testing / QA",
+      "category": "knowledge",
+      "aliases": [
+        "test automation",
+        "automated testing",
+        "unit testing",
+        "integration testing",
+        "test driven development",
+        "tdd",
+        "regression testing",
+        "performance testing",
+        "user acceptance testing"
+      ]
+    },
+    {
+      "id": "agile",
+      "name": "Agile delivery",
+      "category": "knowledge",
+      "aliases": [
+        "agile",
+        "agile methodologies",
+        "agile delivery",
+        "sprint planning",
+        "user stories"
+      ]
+    },
+    {
+      "id": "scrum-method",
+      "name": "Scrum (method)",
+      "category": "knowledge",
+      "aliases": [
+        "scrum",
+        "scrum ceremonies",
+        "sprint retrospectives"
+      ]
+    },
+    {
+      "id": "kanban",
+      "name": "Kanban",
+      "category": "knowledge",
+      "aliases": [
+        "kanban",
+        "kanban boards"
+      ]
+    },
+    {
+      "id": "lean-continuous-improvement",
+      "name": "Lean / continuous improvement",
+      "category": "knowledge",
+      "aliases": [
+        "lean manufacturing",
+        "lean principles",
+        "lean methodology",
+        "lean thinking",
+        "kaizen",
+        "5s",
+        "process improvement",
+        "value stream mapping"
+      ]
+    },
+    {
+      "id": "project-management",
+      "name": "Project management",
+      "category": "knowledge",
+      "aliases": [
+        "project management",
+        "project governance",
+        "project controls",
+        "work breakdown structure"
+      ]
+    },
+    {
+      "id": "change-management",
+      "name": "Change management",
+      "category": "knowledge",
+      "aliases": [
+        "change management",
+        "organisational change",
+        "organizational change",
+        "change impact assessment",
+        "change readiness"
+      ]
+    },
+    {
+      "id": "business-analysis",
+      "name": "Business analysis / requirements",
+      "category": "knowledge",
+      "aliases": [
+        "business analysis",
+        "requirements gathering",
+        "business requirements",
+        "functional requirements",
+        "requirements analysis",
+        "process mapping",
+        "bpmn",
+        "gap analysis"
+      ]
+    },
+    {
+      "id": "risk-management",
+      "name": "Risk management",
+      "category": "knowledge",
+      "aliases": [
+        "risk management",
+        "risk register",
+        "enterprise risk",
+        "risk framework",
+        "iso 31000",
+        "operational risk"
+      ]
+    },
+    {
+      "id": "risk-assessment",
+      "name": "Risk assessment (WHS)",
+      "category": "knowledge",
+      "aliases": [
+        "risk assessment",
+        "risk assessments",
+        "hazard identification",
+        "hira",
+        "hierarchy of controls",
+        "hazard register"
+      ]
+    },
+    {
+      "id": "incident-investigation",
+      "name": "Incident investigation",
+      "category": "knowledge",
+      "aliases": [
+        "incident investigation",
+        "incident investigations",
+        "root cause analysis",
+        "rca",
+        "5 whys",
+        "accident investigation",
+        "corrective and preventive action",
+        "capa"
+      ]
+    },
+    {
+      "id": "jsa-swms",
+      "name": "JSA / SWMS",
+      "category": "knowledge",
+      "aliases": [
+        "jsa",
+        "swms",
+        "safe work method statement",
+        "safe work method statements",
+        "job safety analysis",
+        "jha",
+        "safe work procedures",
+        "toolbox talk",
+        "toolbox talks"
+      ]
+    },
+    {
+      "id": "safety-management-systems",
+      "name": "Safety management systems",
+      "category": "knowledge",
+      "aliases": [
+        "safety management system",
+        "safety management systems",
+        "ohs management system",
+        "whs management system",
+        "hse management system",
+        "hsms",
+        "safetymap"
+      ]
+    },
+    {
+      "id": "whs-legislation",
+      "name": "WHS / OHS legislation",
+      "category": "knowledge",
+      "aliases": [
+        "whs act",
+        "whs regulations",
+        "whs legislation",
+        "ohs legislation",
+        "ohs act",
+        "ohs regulations",
+        "work health and safety act",
+        "work health and safety legislation",
+        "model whs",
+        "pcbu",
+        "officer due diligence"
+      ]
+    },
+    {
+      "id": "process-safety",
+      "name": "Process safety / HAZOP",
+      "category": "knowledge",
+      "aliases": [
+        "process safety",
+        "hazop",
+        "hazid",
+        "lopa",
+        "layer of protection analysis",
+        "bow tie",
+        "bowtie",
+        "fmea",
+        "functional safety",
+        "iec 61508",
+        "iec 61511",
+        "process hazard analysis",
+        "major hazard facility"
+      ]
+    },
+    {
+      "id": "isolation-lockout",
+      "name": "Isolation / lockout-tagout",
+      "category": "knowledge",
+      "aliases": [
+        "lockout tagout",
+        "lock out tag out",
+        "loto",
+        "energy isolation",
+        "isolation procedures",
+        "safe isolation"
+      ]
+    },
+    {
+      "id": "emergency-management",
+      "name": "Emergency management / business continuity",
+      "category": "knowledge",
+      "aliases": [
+        "emergency management",
+        "emergency response",
+        "emergency planning",
+        "emergency response plan",
+        "business continuity",
+        "business continuity planning",
+        "crisis management",
+        "disaster recovery"
+      ]
+    },
+    {
+      "id": "injury-management",
+      "name": "Injury management / workers compensation",
+      "category": "knowledge",
+      "aliases": [
+        "injury management",
+        "return to work",
+        "rtw",
+        "workers compensation",
+        "workers' compensation",
+        "claims management",
+        "return to work coordinator",
+        "icare",
+        "workcover",
+        "self insurer"
+      ]
+    },
+    {
+      "id": "environmental-impact-assessment",
+      "name": "Environmental impact assessment",
+      "category": "knowledge",
+      "aliases": [
+        "environmental impact assessment",
+        "eia",
+        "environmental assessment",
+        "review of environmental factors",
+        "environmental approvals",
+        "environmental impact statement",
+        "environmental risk assessment",
+        "human health risk assessment"
+      ]
+    },
+    {
+      "id": "environmental-management-plans",
+      "name": "Environmental management plans",
+      "category": "knowledge",
+      "aliases": [
+        "environmental management plan",
+        "environmental management plans",
+        "construction environmental management plan",
+        "cemp",
+        "operational environmental management plan",
+        "environmental monitoring",
+        "environmental audits",
+        "environmental reporting",
+        "pollution incident response"
+      ]
+    },
+    {
+      "id": "environmental-legislation",
+      "name": "Environmental legislation / approvals",
+      "category": "knowledge",
+      "aliases": [
+        "environmental legislation",
+        "environmental law",
+        "environmental laws",
+        "epbc",
+        "epbc act",
+        "environment protection act",
+        "environmental regulations",
+        "environmental compliance",
+        "environment protection licence",
+        "environmental authority",
+        "development consent",
+        "planning approvals"
+      ]
+    },
+    {
+      "id": "contaminated-land",
+      "name": "Contaminated land / site remediation",
+      "category": "knowledge",
+      "aliases": [
+        "contaminat",
+        "remediat",
+        "environmental site assessment",
+        "pfas",
+        "asbestos in soil",
+        "acid sulfate soils",
+        "acid sulphate soils",
+        "site auditor",
+        "nepm",
+        "conceptual site model",
+        "soil sampling",
+        "waste classification"
+      ],
+      "stem": true
+    },
+    {
+      "id": "erosion-sediment-control",
+      "name": "Erosion and sediment control (knowledge)",
+      "category": "knowledge",
+      "aliases": [
+        "erosion and sediment control",
+        "erosion control",
+        "sediment control",
+        "erosion and sediment",
+        "esc plan",
+        "esc plans",
+        "sediment basin",
+        "sediment basins",
+        "silt fence",
+        "soil and water management plan",
+        "swmp",
+        "blue book",
+        "dust suppression"
+      ]
+    },
+    {
+      "id": "water-quality",
+      "name": "Water quality monitoring",
+      "category": "knowledge",
+      "aliases": [
+        "water quality",
+        "water quality monitoring",
+        "water sampling",
+        "surface water monitoring",
+        "water quality testing",
+        "anzg",
+        "anzecc",
+        "aquatic ecology",
+        "macroinvertebrates"
+      ]
+    },
+    {
+      "id": "groundwater",
+      "name": "Groundwater / hydrogeology",
+      "category": "knowledge",
+      "aliases": [
+        "groundwater",
+        "ground water",
+        "hydrogeology",
+        "hydrogeological",
+        "groundwater monitoring",
+        "monitoring wells",
+        "monitoring bores",
+        "groundwater modelling",
+        "groundwater modeling",
+        "aquifer",
+        "pumping tests",
+        "dewatering"
+      ]
+    },
+    {
+      "id": "hydrology-hydraulics",
+      "name": "Hydrology and hydraulics / flood modelling",
+      "category": "knowledge",
+      "aliases": [
+        "hydrology",
+        "hydrological",
+        "hydraulics",
+        "hydraulic modelling",
+        "hydraulic modeling",
+        "flood modelling",
+        "flood modeling",
+        "flood study",
+        "flood studies",
+        "flood risk",
+        "catchment modelling",
+        "catchment modeling",
+        "rainfall runoff",
+        "australian rainfall and runoff",
+        "design flood",
+        "floodplain management",
+        "culvert design",
+        "open channel hydraulics",
+        "stream gauging",
+        "dam safety"
+      ]
+    },
+    {
+      "id": "stormwater",
+      "name": "Stormwater / WSUD",
+      "category": "knowledge",
+      "aliases": [
+        "stormwater",
+        "storm water",
+        "wsud",
+        "water sensitive urban design",
+        "drainage design",
+        "stormwater management",
+        "stormwater quality",
+        "bioretention",
+        "gross pollutant trap",
+        "detention basin",
+        "detention basins",
+        "onsite detention",
+        "water cycle management"
+      ]
+    },
+    {
+      "id": "wastewater-water-treatment",
+      "name": "Wastewater / water treatment",
+      "category": "knowledge",
+      "aliases": [
+        "wastewater",
+        "waste water",
+        "sewage",
+        "sewage treatment",
+        "water treatment",
+        "wastewater treatment",
+        "water treatment plant",
+        "sewerage",
+        "water reticulation",
+        "recycled water",
+        "trade waste",
+        "biosolids",
+        "desalination",
+        "drinking water",
+        "australian drinking water guidelines"
+      ]
+    },
+    {
+      "id": "waste-management",
+      "name": "Waste management / circular economy",
+      "category": "knowledge",
+      "aliases": [
+        "waste management",
+        "resource recovery",
+        "circular economy",
+        "waste and recycling",
+        "waste minimisation",
+        "waste minimization",
+        "landfill",
+        "waste audit",
+        "waste audits",
+        "waste hierarchy",
+        "extended producer responsibility",
+        "container deposit scheme"
+      ]
+    },
+    {
+      "id": "air-noise",
+      "name": "Air quality, dust and noise",
+      "category": "knowledge",
+      "aliases": [
+        "air quality",
+        "dust monitoring",
+        "dust management",
+        "odour",
+        "odor",
+        "air emissions",
+        "air quality monitoring",
+        "air quality modelling",
+        "aermod",
+        "noise assessment",
+        "noise monitoring",
+        "noise and vibration",
+        "noise modelling",
+        "acoustic assessment",
+        "vibration monitoring",
+        "noise impact assessment"
+      ]
+    },
+    {
+      "id": "biodiversity",
+      "name": "Biodiversity / ecological assessment",
+      "category": "knowledge",
+      "aliases": [
+        "biodiversity",
+        "flora and fauna",
+        "ecological assessment",
+        "ecological survey",
+        "ecological surveys",
+        "threatened species",
+        "threatened ecological communities",
+        "vegetation mapping",
+        "biodiversity offsets",
+        "biodiversity assessment method",
+        "fauna survey",
+        "fauna surveys",
+        "flora survey",
+        "habitat assessment",
+        "ecologist",
+        "bushland regeneration",
+        "bush regeneration",
+        "revegetation",
+        "weed management",
+        "native vegetation"
+      ]
+    },
+    {
+      "id": "rehabilitation-closure",
+      "name": "Mine rehabilitation / closure",
+      "category": "knowledge",
+      "aliases": [
+        "mine rehabilitation",
+        "site rehabilitation",
+        "mine closure",
+        "closure planning",
+        "progressive rehabilitation",
+        "landform design",
+        "rehabilitation monitoring",
+        "completion criteria",
+        "tailings",
+        "tailings storage",
+        "acid mine drainage",
+        "acid and metalliferous drainage"
+      ]
+    },
+    {
+      "id": "esg-reporting",
+      "name": "ESG / sustainability reporting",
+      "category": "knowledge",
+      "aliases": [
+        "esg",
+        "esg reporting",
+        "sustainability reporting",
+        "sustainability report",
+        "csrd",
+        "asrs",
+        "aasb s2",
+        "tcfd",
+        "issb",
+        "sasb",
+        "modern slavery",
+        "modern slavery statement",
+        "materiality assessment",
+        "sustainability strategy"
+      ]
+    },
+    {
+      "id": "gri",
+      "name": "GRI Standards",
+      "category": "knowledge",
+      "aliases": [
+        "gri",
+        "gri standards",
+        "global reporting initiative",
+        "gri reporting"
+      ]
+    },
+    {
+      "id": "nger",
+      "name": "NGER / greenhouse gas reporting",
+      "category": "knowledge",
+      "aliases": [
+        "nger",
+        "national greenhouse and energy reporting",
+        "greenhouse gas reporting",
+        "safeguard mechanism",
+        "ghg inventory",
+        "ghg protocol",
+        "carbon accounting",
+        "carbon footprint",
+        "scope 1 2 3",
+        "scope 3 emissions",
+        "emissions reporting",
+        "net zero",
+        "decarbonisation",
+        "decarbonization",
+        "abatement",
+        "accu",
+        "accus",
+        "australian carbon credit units",
+        "clean energy regulator",
+        "energy audit",
+        "energy audits",
+        "energy efficiency",
+        "energy management",
+        "iso 50001"
+      ]
+    },
+    {
+      "id": "climate-risk",
+      "name": "Climate risk and adaptation",
+      "category": "knowledge",
+      "aliases": [
+        "climate risk",
+        "climate change adaptation",
+        "climate scenario analysis",
+        "climate adaptation",
+        "physical climate risk",
+        "transition risk",
+        "climate resilience",
+        "climate risk assessment"
+      ]
+    },
+    {
+      "id": "lca",
+      "name": "Life cycle assessment / embodied carbon",
+      "category": "knowledge",
+      "aliases": [
+        "lca",
+        "life cycle assessment",
+        "life cycle analysis",
+        "embodied carbon",
+        "embodied energy",
+        "environmental product declaration",
+        "epd",
+        "iso 14040",
+        "iso 14044",
+        "iso 14067",
+        "climate active",
+        "cradle to grave",
+        "sustainable procurement"
+      ]
+    },
+    {
+      "id": "iso-14001",
+      "name": "ISO 14001 / environmental management systems",
+      "category": "knowledge",
+      "aliases": [
+        "iso 14001",
+        "iso14001",
+        "as nzs iso 14001",
+        "environmental management system",
+        "environmental management systems",
+        "ems implementation",
+        "environmental policy",
+        "aspects and impacts",
+        "environmental aspects"
+      ]
+    },
+    {
+      "id": "iso-45001",
+      "name": "ISO 45001 / AS/NZS 4801",
+      "category": "knowledge",
+      "aliases": [
+        "iso 45001",
+        "iso45001",
+        "as nzs 4801",
+        "ohsas 18001",
+        "ohsas"
+      ]
+    },
+    {
+      "id": "iso-9001",
+      "name": "ISO 9001 / quality management systems",
+      "category": "knowledge",
+      "aliases": [
+        "iso 9001",
+        "iso9001",
+        "quality management system",
+        "quality management systems",
+        "qms",
+        "quality control",
+        "inspection and test plans",
+        "inspection and test plan",
+        "itp",
+        "itps",
+        "non conformance",
+        "non conformances",
+        "ncr",
+        "ncrs",
+        "hold points",
+        "witness points",
+        "qa qc",
+        "qaqc"
+      ]
+    },
+    {
+      "id": "iso-27001",
+      "name": "ISO 27001 / information security management",
+      "category": "knowledge",
+      "aliases": [
+        "iso 27001",
+        "iso27001",
+        "isms",
+        "information security management",
+        "soc 2",
+        "soc2",
+        "pci dss",
+        "nist csf",
+        "essential eight",
+        "pspf",
+        "irap",
+        "cps 234"
+      ]
+    },
+    {
+      "id": "cyber-security",
+      "name": "Cyber security",
+      "category": "knowledge",
+      "aliases": [
+        "cyber security",
+        "cybersecurity",
+        "information security",
+        "infosec",
+        "network security",
+        "application security",
+        "appsec",
+        "cloud security",
+        "vulnerability management",
+        "vulnerability assessment",
+        "penetration testing",
+        "pen testing",
+        "threat modelling",
+        "threat modeling",
+        "incident response",
+        "siem",
+        "edr",
+        "zero trust",
+        "identity and access management",
+        "owasp",
+        "encryption",
+        "cryptography",
+        "firewalls",
+        "data loss prevention"
+      ]
+    },
+    {
+      "id": "procurement-tendering",
+      "name": "Procurement / tendering",
+      "category": "knowledge",
+      "aliases": [
+        "procurement",
+        "tendering",
+        "tender writing",
+        "bid writing",
+        "tender responses",
+        "bid management",
+        "rfp",
+        "rft",
+        "request for tender",
+        "request for proposal",
+        "tender evaluation",
+        "vendor management",
+        "supplier management",
+        "sourcing strategy",
+        "category management",
+        "strategic sourcing"
+      ]
+    },
+    {
+      "id": "contract-administration",
+      "name": "Contract administration",
+      "category": "knowledge",
+      "aliases": [
+        "contract administration",
+        "contract management",
+        "contract administrator",
+        "variation management",
+        "extension of time",
+        "eot",
+        "nec4",
+        "nec3",
+        "as 4000",
+        "as4000",
+        "as 2124",
+        "as2124",
+        "gc21",
+        "subcontract management",
+        "claims management construction",
+        "security of payment",
+        "sopa"
+      ]
+    },
+    {
+      "id": "estimating-cost-planning",
+      "name": "Estimating / quantity surveying",
+      "category": "knowledge",
+      "aliases": [
+        "estimating",
+        "cost estimating",
+        "cost estimation",
+        "quantity surveying",
+        "quantity surveyor",
+        "take offs",
+        "takeoffs",
+        "cost planning",
+        "bill of quantities",
+        "boq",
+        "rawlinsons",
+        "rates build up",
+        "tender estimating",
+        "budget estimating",
+        "cost control"
+      ]
+    },
+    {
+      "id": "community-engagement",
+      "name": "Community and stakeholder consultation",
+      "category": "knowledge",
+      "aliases": [
+        "community engagement",
+        "community consultation",
+        "social impact assessment",
+        "public consultation",
+        "community liaison",
+        "social licence",
+        "social license",
+        "iap2"
+      ]
+    },
+    {
+      "id": "cultural-heritage",
+      "name": "Cultural heritage / native title",
+      "category": "knowledge",
+      "aliases": [
+        "cultural heritage",
+        "native title",
+        "aboriginal cultural heritage",
+        "heritage assessment",
+        "heritage management",
+        "cultural heritage management plan",
+        "heritage impact assessment",
+        "first nations engagement",
+        "reconciliation action plan"
+      ]
+    },
+    {
+      "id": "town-planning",
+      "name": "Town planning / development assessment",
+      "category": "knowledge",
+      "aliases": [
+        "town planning",
+        "statutory planning",
+        "strategic planning",
+        "development assessment",
+        "planning scheme",
+        "planning legislation",
+        "planning permit",
+        "planning permits",
+        "development application",
+        "development applications",
+        "planning proposal",
+        "urban planning",
+        "land use planning",
+        "local environmental plan"
+      ]
+    },
+    {
+      "id": "geotechnical",
+      "name": "Geotechnical engineering",
+      "category": "knowledge",
+      "aliases": [
+        "geotechnical",
+        "geotech",
+        "geotechnical investigation",
+        "site investigation",
+        "slope stability",
+        "foundation design",
+        "pavement design",
+        "cone penetration testing",
+        "borehole logging",
+        "engineering geology",
+        "materials testing",
+        "compaction testing"
+      ]
+    },
+    {
+      "id": "asset-management",
+      "name": "Asset management / reliability",
+      "category": "knowledge",
+      "aliases": [
+        "asset management",
+        "maintenance planning",
+        "reliability engineering",
+        "reliability centred maintenance",
+        "reliability centered maintenance",
+        "rcm",
+        "iso 55000",
+        "asset management plan",
+        "asset lifecycle",
+        "condition assessment",
+        "condition monitoring",
+        "predictive maintenance",
+        "preventive maintenance",
+        "planned maintenance",
+        "asset register"
+      ]
+    },
+    {
+      "id": "surveying-setout",
+      "name": "Surveying and setout",
+      "category": "knowledge",
+      "aliases": [
+        "surveying",
+        "setout",
+        "set out",
+        "total station",
+        "gnss",
+        "rtk",
+        "as built survey",
+        "engineering survey",
+        "construction survey",
+        "detail survey",
+        "topographic survey",
+        "survey control",
+        "laser scanning",
+        "cadastral survey",
+        "boundary survey"
+      ]
+    },
+    {
+      "id": "remote-sensing-lidar",
+      "name": "Remote sensing / LiDAR / photogrammetry",
+      "category": "knowledge",
+      "aliases": [
+        "remote sensing",
+        "lidar",
+        "photogrammetry",
+        "point cloud",
+        "point clouds",
+        "drone surveys",
+        "aerial imagery",
+        "satellite imagery",
+        "earth observation",
+        "image classification",
+        "orthomosaic",
+        "digital elevation model",
+        "ndvi"
+      ]
+    },
+    {
+      "id": "gis-spatial",
+      "name": "GIS / spatial analysis",
+      "category": "knowledge",
+      "aliases": [
+        "gis",
+        "geospatial",
+        "spatial analysis",
+        "spatial data",
+        "cartography",
+        "geoprocessing",
+        "geodatabase",
+        "web mapping",
+        "gis analyst",
+        "spatial analyst",
+        "georeferencing",
+        "gda2020",
+        "gda94",
+        "shapefile",
+        "shapefiles",
+        "geojson",
+        "spatial sql",
+        "geostatistics"
+      ]
+    },
+    {
+      "id": "bim",
+      "name": "BIM / digital engineering",
+      "category": "knowledge",
+      "aliases": [
+        "bim",
+        "building information modelling",
+        "building information modeling",
+        "iso 19650",
+        "bim execution plan",
+        "digital engineering",
+        "clash detection",
+        "digital twin",
+        "digital twins",
+        "common data environment"
+      ]
+    },
+    {
+      "id": "geological-logging",
+      "name": "Geological logging / mapping / resource estimation",
+      "category": "knowledge",
+      "aliases": [
+        "core logging",
+        "geological logging",
+        "geological mapping",
+        "drill core",
+        "rc chips",
+        "rc drilling",
+        "diamond drilling",
+        "exploration drilling",
+        "grade control",
+        "resource modelling",
+        "resource estimation",
+        "jorc",
+        "jorc code",
+        "mine geology",
+        "structural geology",
+        "geological modelling",
+        "geochemical sampling",
+        "exploration geology",
+        "field mapping",
+        "geophysics"
+      ]
+    },
+    {
+      "id": "financial-modelling",
+      "name": "Financial modelling / analysis",
+      "category": "knowledge",
+      "aliases": [
+        "financial modelling",
+        "financial modeling",
+        "discounted cash flow",
+        "three way forecast",
+        "financial analysis",
+        "variance analysis",
+        "business cases",
+        "management reporting",
+        "financial statements",
+        "budgeting",
+        "forecasting",
+        "cash flow forecasting",
+        "working capital",
+        "capital budgeting",
+        "investment analysis",
+        "ifrs",
+        "aasb",
+        "australian accounting standards",
+        "month end close",
+        "general ledger",
+        "accruals",
+        "fixed assets"
+      ]
+    },
+    {
+      "id": "accounts-payable-receivable",
+      "name": "Accounts payable / receivable",
+      "category": "knowledge",
+      "aliases": [
+        "accounts payable",
+        "accounts receivable",
+        "invoice processing",
+        "bank reconciliation",
+        "bank reconciliations",
+        "credit control",
+        "debt collection",
+        "payment runs",
+        "supplier payments",
+        "purchase orders",
+        "three way match",
+        "procure to pay",
+        "order to cash"
+      ]
+    },
+    {
+      "id": "bas-gst",
+      "name": "BAS / GST / tax compliance",
+      "category": "knowledge",
+      "aliases": [
+        "bas lodgement",
+        "bas preparation",
+        "gst compliance",
+        "activity statements",
+        "fringe benefits tax",
+        "fbt",
+        "payg withholding",
+        "tax compliance",
+        "tax return preparation",
+        "single touch payroll",
+        "super guarantee",
+        "payroll tax",
+        "r&d tax incentive"
+      ]
+    },
+    {
+      "id": "payroll-awards",
+      "name": "Payroll / award interpretation",
+      "category": "knowledge",
+      "aliases": [
+        "payroll",
+        "payroll processing",
+        "payroll administration",
+        "award interpretation",
+        "modern awards",
+        "enterprise agreement",
+        "enterprise agreements",
+        "enterprise bargaining",
+        "fair work act",
+        "national employment standards",
+        "leave management",
+        "termination payments",
+        "timesheet processing",
+        "roster management",
+        "industrial relations",
+        "employee relations"
+      ]
+    },
+    {
+      "id": "recruitment-hr",
+      "name": "Recruitment / HR advisory",
+      "category": "knowledge",
+      "aliases": [
+        "talent acquisition",
+        "end to end recruitment",
+        "full cycle recruitment",
+        "candidate sourcing",
+        "executive search",
+        "employee onboarding",
+        "hr advisory",
+        "hr business partner",
+        "hrbp",
+        "hr generalist",
+        "organisational development",
+        "organizational development",
+        "talent management",
+        "succession planning",
+        "employee engagement",
+        "workplace investigations",
+        "performance management"
+      ]
+    },
+    {
+      "id": "digital-marketing-seo",
+      "name": "SEO / digital marketing",
+      "category": "knowledge",
+      "aliases": [
+        "seo",
+        "search engine optimisation",
+        "search engine optimization",
+        "digital marketing",
+        "paid search",
+        "ppc",
+        "google ads",
+        "google analytics",
+        "ga4",
+        "social media marketing",
+        "content marketing",
+        "email marketing",
+        "marketing automation",
+        "conversion rate optimisation",
+        "conversion rate optimization",
+        "lead generation",
+        "demand generation",
+        "marketing analytics",
+        "meta ads",
+        "facebook ads",
+        "linkedin ads",
+        "copywriting",
+        "content strategy",
+        "brand strategy",
+        "public relations",
+        "media relations"
+      ]
+    },
+    {
+      "id": "ndis-disability-practice",
+      "name": "NDIS / disability support practice",
+      "category": "knowledge",
+      "aliases": [
+        "ndis",
+        "ndis practice standards",
+        "ndis code of conduct",
+        "person centred practice",
+        "person centred planning",
+        "support planning",
+        "behaviour support",
+        "positive behaviour support",
+        "restrictive practices",
+        "reportable incidents",
+        "support coordination",
+        "plan management",
+        "supported independent living",
+        "specialist disability accommodation",
+        "ndis price guide",
+        "capacity building",
+        "trauma informed care",
+        "trauma informed practice",
+        "dementia care",
+        "palliative care",
+        "aged care quality standards",
+        "medication administration",
+        "progress notes",
+        "case notes",
+        "care planning",
+        "case management"
+      ]
+    },
+    {
+      "id": "marine-coxswain",
+      "name": "Marine certificate of competency (coxswain / near coastal)",
+      "category": "certificate",
+      "aliases": [
+        "coxswain",
+        "coxswain grade 1",
+        "coxswain grade 1 certificate",
+        "coxswain grade 2",
+        "coxswain grade 3",
+        "coxswain certificate",
+        "near coastal certificate",
+        "1 near coastal certificate",
+        "marine certificate"
+      ],
+      "issuer": "AMSA (national standard), after an approved course and sea service",
+      "how": "Approved course with a registered training organisation plus logged sea time; the certificate of competency is issued under the National Standard for Commercial Vessels.",
+      "duration": "weeks to months",
+      "cost_aud": "1000-3000",
+      "url": "https://www.amsa.gov.au/"
+    }
+  ],
+  "generic": [
+    "reporting",
+    "reports",
+    "contractor",
+    "contractors",
+    "subcontractor",
+    "induction",
+    "inductions",
+    "permit",
+    "permits",
+    "database",
+    "databases",
+    "survey",
+    "surveys",
+    "mapping",
+    "real time",
+    "realtime",
+    "stakeholder",
+    "stakeholders",
+    "communication",
+    "communications",
+    "teamwork",
+    "team player",
+    "collaboration",
+    "problem solving",
+    "attention to detail",
+    "customer service",
+    "time management",
+    "leadership",
+    "documentation",
+    "compliance",
+    "coordination",
+    "training",
+    "safety",
+    "administration",
+    "monitoring",
+    "inspections",
+    "maintenance",
+    "support",
+    "team",
+    "client",
+    "clients",
+    "systems",
+    "software",
+    "process",
+    "processes",
+    "procedures",
+    "policies",
+    "projects",
+    "operations",
+    "initiative",
+    "flexibility",
+    "motivated",
+    "technical certification",
+    "industry certification",
+    "tls certificate",
+    "ssl certificate",
+    "customs clearance",
+    "export licence"
+  ]
+}
