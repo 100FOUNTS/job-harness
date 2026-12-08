@@ -11,6 +11,8 @@ Blocks (exit 2, reason on stderr):
 6. Reading browser profiles (.browser/, session cookies) and ~/.ssh, ~/.aws.
 8. Gmail write tools (send, draft, label, trash, spam, archive...): the inbox sync (`job-inbox`) only reads the mailbox.
 
+Every block is also written to <data dir>/logs/blocks.jsonl (scripts/blocks.py) so the panel can show what was stopped.
+
 Asks (permissionDecision "ask": the person approves with one click, nothing is blocked):
 7. Changing the harness's own rules: hooks/, bin/, scripts/gates.py, .claude/settings*.json. A job ad aimed at an AI
    cannot silently rewrite them; the person can still approve any change they asked for.
@@ -57,7 +59,15 @@ WRITE_ALL = {"rm", "mv", "tee", "truncate", "chmod", "unlink", "rmdir"}   # any 
 WRITE_LAST = {"cp", "install", "ln"}                                      # only the destination (last argument)
 
 
+CURRENT: dict = {"tool": "", "input": {}}     # the call being checked, for the blocks log
+
+
 def block(msg: str) -> None:
+    try:                                          # <data dir>/logs/blocks.jsonl, shown in the panel; never changes the answer
+        from blocks import record
+        record(CURRENT["tool"], CURRENT["input"], msg)
+    except Exception:
+        pass
     print(f"[job-harness gate] {msg}", file=sys.stderr)
     sys.exit(2)
 
@@ -135,6 +145,7 @@ def main() -> None:
     except Exception:
         sys.exit(0)
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {}) or {}
+    CURRENT.update(tool=tool, input=inp if isinstance(inp, dict) else {})
     touched = ""
     try:                                   # installed as a plugin: other projects are left alone, but `job ...` is always gated
         from common import plugin_mode, workspace

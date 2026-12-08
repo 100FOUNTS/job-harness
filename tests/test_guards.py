@@ -12,8 +12,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+LOGS = tempfile.mkdtemp()           # the blocks log goes here, never into the person's own data folder
+
+
 def run_hook(payload, cwd=None):
-    env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)}
+    env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT), "JOB_DATA_DIR": LOGS}
     return subprocess.run([sys.executable, str(ROOT / "hooks/gate.py")], input=json.dumps(payload),
                           capture_output=True, encoding="utf-8", env=env, cwd=cwd or tempfile.gettempdir())
 
@@ -120,7 +123,7 @@ class TestLauncher(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("sh"), "sh not available")
     def test_py_sh_runs_the_hook(self):
-        env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)}
+        env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT), "JOB_DATA_DIR": LOGS}
         payload = json.dumps({"tool_name": "Read", "tool_input": {"file_path": "/x/.env"}})
         r = subprocess.run(["sh", str(ROOT / "hooks/py.sh"), str(ROOT / "hooks/gate.py")], input=payload,
                            capture_output=True, encoding="utf-8", env=env)

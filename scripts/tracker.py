@@ -16,12 +16,17 @@ Statuses: shortlisted → prepared → dry-run (filled, not sent) | submitted | 
   (red_flags: warnings about the ad, written by scripts/flags.py; followup_draft: the email draft, by scripts/followup.py)
   job track <slug> calibrate                    does the fit score predict interviews? (needs outcomes)
   job track <slug> sweep [--dry]                not yet applied and the ad has closed → closed (one request per ad)
+
+Every status change records who made it (history "by"): panel (the person's board), script (`job apply`), agent (a
+command run by an AI agent: Claude Code or Codex set their own environment variables) or terminal. It lets the panel
+show a "submitted" no script and no person marked. A hint, not a proof: a process can drop those variables.
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import json
+import os
 import sys
 from datetime import date, timedelta
 from typing import Any
@@ -63,7 +68,12 @@ def add(slug: str, rec: dict[str, Any]) -> dict[str, Any]:
     return rec
 
 
-def set_status(slug: str, key: str, status: str, **fields: Any) -> dict[str, Any]:
+def origin() -> str:
+    """Who runs this process when the caller does not say: an AI agent's shell, or a person's terminal."""
+    return "agent" if os.environ.get("CLAUDECODE") or any(k.startswith("CODEX_") for k in os.environ) else "terminal"
+
+
+def set_status(slug: str, key: str, status: str, by: str | None = None, **fields: Any) -> dict[str, Any]:
     if status not in STATUSES:
         raise SystemExit(f"status must be one of {STATUSES}")
     apps = load(slug)
@@ -75,7 +85,7 @@ def set_status(slug: str, key: str, status: str, **fields: Any) -> dict[str, Any
                     raise SystemExit(f"Limit reached, not marking as submitted: {q}")
             a["status"] = status
             a.update({k: v for k, v in fields.items() if v not in (None, "")})
-            a["history"].append({"date": now_iso(), "status": status, "note": fields.get("note") or ""})
+            a["history"].append({"date": now_iso(), "status": status, "note": fields.get("note") or "", "by": by or origin()})
             if status in SENT:
                 a["submitted"] = a.get("submitted") or today()
             save(slug, apps)
