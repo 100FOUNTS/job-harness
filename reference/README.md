@@ -22,3 +22,19 @@ Only organisations are kept from the sponsor lists. Individuals and trusts are l
 ## places/
 
 Office addresses of employers per city, shared by users with `job visits <slug> share --city <city>`. Company addresses only: no notes, contacts or visit stages.
+
+## catalogue.json
+
+A static catalogue of what Australian job ads ask for beyond plain skills: licences (White Card, driver and high risk work licences), certificates (First Aid, Cert IV WHS, ISO auditor, cloud and project certifications), checks (police, Working with Children, security clearances), memberships (Engineers Australia, AIHS, CPA...), tools and software, and knowledge areas. `job gaps` uses it to group what you lack by type and to say how to get it.
+
+Each item has an id, name, category, lowercase aliases (British and US spellings) matched as whole words or phrases in ad text, and, where it applies, the issuing body, a one-sentence route to get it, a typical duration and a typical cost range in AUD. A `generic` list holds words that appear in ads but are not something to learn, so they are never reported as gaps.
+
+An item may carry `"employer_arranged": true`: something the employer runs when it hires (pre-employment medical, drug and alcohol screen, reference, right to work, qualification and background screening checks). A candidate cannot prepare it in advance, so `job gaps` and the panel list it on one line instead of as a gap.
+
+What to keep in mind:
+- Costs and durations are typical and indicative, not quotes. Prices change by provider and state; check before paying for anything.
+- Links go only to official bodies (government, regulators, training.gov.au unit pages, professional bodies, vendor certification pages). Nothing here is endorsed by any issuer, and there are no affiliate or course-seller links.
+- Rules differ by state and territory (Working with Children checks, licences, registrations). The `how` text says so where it matters. Clearances and some cards usually need Australian citizenship or other eligibility.
+- Nothing about a candidate is stored here.
+
+To propose an addition or a correction (a missing licence, a wrong cost, a dead link, an alias that matches unrelated text), open an issue or a pull request that edits `reference/catalogue.json`. Keep aliases specific, give an official URL when you have one, and do not repeat an alias another item already uses.

@@ -17,6 +17,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         os.environ["JOB_CANDIDATES_DIR"] = str(self.tmp)
+        os.environ["JOB_CATALOGUE_FILE"] = str(ROOT / "tests/fixtures/catalogue.json")      # never the real catalogue
         d = self.tmp / "ana"
         shutil.copytree(ROOT / "templates/candidate", d)
         (d / "approvals").mkdir()
@@ -30,6 +31,7 @@ class Base(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
         os.environ.pop("JOB_CANDIDATES_DIR", None)
+        os.environ.pop("JOB_CATALOGUE_FILE", None)
 
 
 class TestFacts(Base):
@@ -381,6 +383,21 @@ class TestCoverage(Base):
         self.assertEqual({x["term"]: x["status"] for x in r["terms"]},
                          {"python": "covered", "full stack": "covered", "kubernetes": "gap", "plc": "have it", ".net": "gap"})
         self.assertEqual((r["match_pct"], r["have_it"], r["gaps"]), (40, ["plc"], ["kubernetes", ".net"]))   # .NET: no track lists it
+
+    def test_whole_words_stems_and_catalogue_aliases(self):
+        import coverage, prepare
+        kw = {"core": ["hydrolog", "scala"], "support": []}
+        with unittest.mock.patch.object(prepare, "track_keywords", return_value=kw):
+            r = coverage.coverage("ana", "Scalable hydrological models. Hold a white card.", "CPCWHS1001, scala")
+            terms = {x["term"]: (x["status"], x["category"]) for x in r["terms"]}
+            self.assertNotIn("scala", terms)                                                           # scalable is not scala
+            self.assertEqual(terms["hydrolog"], ("gap", "knowledge"))                                  # a stem still matches
+            self.assertEqual(terms["White Card (General Construction Induction)"], ("covered", "licence"))   # alias in the CV
+            self.assertEqual(coverage.vocab_terms("ana")[0].term, "hydrolog")
+        self.assertFalse(coverage._has("scala", "scalable systems"))
+        self.assertTrue(coverage._has("scala", "scala, spark"))
+        self.assertTrue(coverage._has("audit", "internal audits"))
+        self.assertTrue(coverage._has("c++", "c++ and rust"))
 
 
 class TestPanel(Base):

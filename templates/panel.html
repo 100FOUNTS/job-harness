@@ -240,6 +240,13 @@ textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong)
 .kv > span:nth-child(odd) { color: var(--muted); }
 .tags { flex-wrap: wrap; }
 
+/* Improve profile */
+.imp-sub { display: flex; flex-direction: column; gap: 8px; }
+.imp-sub h3 { margin: 0; font-size: 15px; }
+.imp-sub > p, .imp-more > summary { margin: 0; color: var(--muted); font-size: 13px; }
+.imp-more > summary { cursor: pointer; margin: 8px 0; }
+.imp-ex { color: var(--muted); }
+
 /* Funnel and dropped */
 .page { max-width: 1240px; margin: 0 auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 20px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; }
@@ -519,6 +526,7 @@ td.r, th.r { text-align: right; }
     <button class="tab" role="tab" id="tab-visits" data-view="visits" data-i18n="tab.visits"></button>
     <button class="tab" role="tab" id="tab-dropped" data-view="dropped"><span data-i18n="tab.dropped"></span> <span class="count num" id="dropcount"></span></button>
     <button class="tab" role="tab" id="tab-profile" data-view="profile" data-i18n="tab.profile"></button>
+    <button class="tab" role="tab" id="tab-improve" data-view="improve" data-i18n="tab.improve"></button>
   </div>
   <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <span class="sr" data-i18n="hdr.search"></span><input id="q" type="search" data-i18n-attr="placeholder:hdr.search.ph" autocomplete="off"><kbd>/</kbd></label>
@@ -583,7 +591,7 @@ const TR = {
   "hdr.logout": ["Log out", "Cerrar sesión"],
   "hdr.shortcuts": ["Keyboard shortcuts", "Atajos de teclado"],
   "tab.board": ["Board", "Tablero"], "tab.funnel": ["Funnel", "Embudo"], "tab.companies": ["Companies", "Empresas"], "tab.visits": ["Visits", "Visitas"],
-  "tab.dropped": ["Dropped", "Descartadas"], "tab.profile": ["Profile", "Perfil"],
+  "tab.dropped": ["Dropped", "Descartadas"], "tab.profile": ["Profile", "Perfil"], "tab.improve": ["Improve profile", "Mejorar perfil"],
   "col.todo": ["To apply", "Por postular"], "col.sent": ["Applied", "Postuladas"], "col.interview": ["Interview", "Entrevista"], "col.offer": ["Offer", "Oferta"], "col.closed": ["Closed", "Cerradas"],
   "status.shortlisted": ["Shortlisted", "Preseleccionada"], "status.prepared": ["Package prepared", "Paquete listo"], "status.dry-run": ["Filled, not sent", "Llenada, sin enviar"],
   "status.manual-review": ["Needs manual review", "Necesita a una persona"], "status.submitted": ["Sent by the harness", "Enviada por el asistente"], "status.applied": ["Applied", "Postulada"],
@@ -896,7 +904,28 @@ const TR = {
   "help.title": ["Keyboard shortcuts", "Atajos de teclado"], "help.search": ["Search", "Buscar"], "help.jk": ["Next and previous card", "Tarjeta siguiente y anterior"], "help.enter": ["Open details", "Abrir detalles"],
   "help.a": ["Mark as applied", "Marcar como postulada"], "help.x": ["Drop the card. Choose Undo in the notification to bring it back.", "Descartar la tarjeta (no me interesa); Deshacer en el aviso"],
   "help.num": ["Move to To apply, Applied, Interview, Offer, Closed", "Mover a Por postular, Postuladas, Entrevista, Oferta, Cerradas"], "help.o": ["Open the package folder", "Abrir la carpeta del paquete en el explorador"],
-  "help.views": ["Board, Funnel, Companies, Dropped, Profile, Visits", "Tablero, Embudo, Empresas, Descartadas, Perfil, Visitas"], "help.esc": ["Close", "Cerrar"], "help.help": ["This help", "Esta ayuda"],
+  "help.views": ["Board, Funnel, Companies, Dropped, Profile, Visits, Improve profile", "Tablero, Embudo, Empresas, Descartadas, Perfil, Visitas, Mejorar perfil"], "help.esc": ["Close", "Cerrar"], "help.help": ["This help", "Esta ayuda"],
+  "imp.title": ["What the ads ask for that your CV does not say", "Lo que piden los avisos y tu CV no dice"],
+  "imp.sub.one": ["{n} relevant ad, last {days} days", "{n} aviso relevante, últimos {days} días"], "imp.sub.other": ["{n} relevant ads, last {days} days", "{n} avisos relevantes, últimos {days} días"],
+  "imp.near": ["{n} of them are near misses: dropped only because the title matched no track, but the text fits.", "{n} son casi aciertos: se descartaron solo porque el cargo no coincidía con ninguna línea, pero el texto calza."],
+  "imp.truth": ["Do not add anything to your CV until it is true. “You have it” means your own profile says so: add it where it truthfully fits. “Missing” is a course, licence or project to get, never a keyword to stuff in.", "No agregues nada a tu CV hasta que sea verdad. «Ya lo tienes» significa que tu propio perfil lo dice: agrégalo donde corresponda. «Te falta» es un curso, licencia o proyecto por conseguir, nunca una palabra para rellenar."],
+  "imp.loading": ["Working out what the ads ask for… this takes about 10 seconds.", "Calculando qué piden los avisos… tarda unos 10 segundos."],
+  "imp.err": ["Could not work out the gaps: {x}. Run <code>job gaps {slug}</code> to see the same data in the terminal.", "No se pudo calcular: {x}. Ejecuta <code>job gaps {slug}</code> para ver los mismos datos en la terminal."],
+  "imp.none": ["No relevant ads with a readable master CV in the last {days} days. Run the daily search first.", "No hay avisos relevantes con un CV base legible en los últimos {days} días. Primero corre la búsqueda diaria."],
+  "imp.nothing": ["Nothing is missing from your CV in 2 or more ads.", "No falta nada en tu CV que aparezca en 2 o más avisos."],
+  "imp.have": ["You have it, the CV does not say it", "Ya lo tienes, falta en el CV"], "imp.have.note": ["Quick wins: the ads ask for it and your profile says you have it.", "Ganancias rápidas: los avisos lo piden y tu perfil dice que lo tienes."],
+  "imp.gap": ["Missing", "Te falta"], "imp.gap.note": ["Learning candidates: a course, licence or project is the way in.", "Para aprender: un curso, licencia o proyecto es el camino."],
+  "imp.cat.licence": ["Licences", "Licencias"], "imp.cat.certificate": ["Certificates", "Certificados"], "imp.cat.check": ["Checks and clearances", "Chequeos y habilitaciones"],
+  "imp.cat.membership": ["Memberships", "Membresías"], "imp.cat.tool": ["Tools and software", "Herramientas y software"], "imp.cat.knowledge": ["Knowledge", "Conocimientos"],
+  "imp.th.name": ["What", "Qué"], "imp.th.ads": ["Ads", "Avisos"], "imp.th.req": ["Require it", "Lo exigen"], "imp.th.how": ["How to get it", "Cómo conseguirlo"], "imp.th.ex": ["Example ads", "Avisos de ejemplo"],
+  "imp.link": ["Official page", "Página oficial"], "imp.more.one": ["Show {n} more", "Ver {n} más"], "imp.more.other": ["Show {n} more", "Ver {n} más"],
+  "imp.ads.one": ["{n} ad", "{n} aviso"], "imp.ads.other": ["{n} ads", "{n} avisos"],
+  "imp.employer": ["Arranged by the employer when hiring (nothing to do now): {x}", "Lo organiza el empleador al contratar (nada que hacer ahora): {x}"],
+  "imp.unclassified": ["Phrases the catalogue does not know yet ({n})", "Frases que el catálogo aún no conoce ({n})"],
+  "imp.unclassified.note": ["Credential-looking phrases in 3 or more ads. Check what each one is before acting on it: <code>/job-improve {slug}</code> classifies them.", "Frases que parecen una credencial en 3 o más avisos. Revisa qué es cada una antes de actuar: <code>/job-improve {slug}</code> las clasifica."],
+  "imp.th.phrase": ["Phrase", "Frase"],
+  "imp.next": ["Next: <code>/job-improve {slug}</code> turns this into a ranked action plan (improve.md).", "Siguiente: <code>/job-improve {slug}</code> lo convierte en un plan de acción ordenado (improve.md)."],
+
   "coffee.aria": ["Buy me a coffee: support 100 FOUNTS, who build this harness", "Invítame un café: apoya a 100 FOUNTS, quienes construyen este asistente"],
   "coffee.tip": ["job-harness is free. A coffee keeps it going.", "job-harness es gratis. Un café ayuda a que siga así."], "coffee.text": ["Buy me a coffee", "Invítame un café"], "coffee.small": ["Keep job-harness free", "Ayuda a mantener job-harness gratis"]
 };
@@ -1074,7 +1103,7 @@ const indName = i => I18N.en["ind." + i] ? t("ind." + i) : String(i);
 
 const S = {view: "board", q: "", focus: null, open: null, expanded: {}, tab: "resumen", fs: {}, fmore: false, climit: 60};
 try { Object.assign(S, JSON.parse(localStorage.getItem("panel-v2") || "{}"), {open: null, focus: null, q: "", fmore: false, climit: 60}); } catch (e) {}
-const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile"};
+const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile", "#mejorar": "improve"};
 if (HASH[location.hash]) S.view = HASH[location.hash];
 const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, fs: S.fs, csort: S.csort, todoDay: S.todoDay, colDay: S.colDay, vis: S.vis})); } catch (e) {} };
 try { const th = localStorage.getItem("panel-theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
@@ -2015,6 +2044,60 @@ async function profileView() {
   $("#main").innerHTML = `<div class="page">${head}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
 }
 
+/* ---------- improve profile ---------- */
+const IMP_ORDER = ["licence", "certificate", "check", "membership", "tool", "knowledge"];
+const IMP_SHOWN = 10;                                                  /* rows per list before "show more" */
+let impSeq = 0;                                                        /* a slow answer must not paint over a newer view */
+function impHow(r) {
+  if (!r.how) return `<span style="color:var(--muted)">—</span>`;
+  const meta = [r.duration, r.cost_aud ? "$" + r.cost_aud : ""].filter(Boolean).map(esc).join(" · ");
+  const link = /^https:\/\//.test(r.url || "") ? ` <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(t("imp.link"))}</a>` : "";
+  return `${esc(r.how)}${meta ? `<br><span style="color:var(--muted)">${meta}</span>` : ""}${link}`;
+}
+function impTable(rows, how = true) {                                /* "you have it" rows need no route to get it */
+  return `<div class="scroll"><table><thead><tr><th>${esc(t("imp.th.name"))}</th><th class="r">${esc(t("imp.th.ads"))}</th><th class="r">${esc(t("imp.th.req"))}</th>${how ? `<th>${esc(t("imp.th.how"))}</th>` : ""}<th>${esc(t("imp.th.ex"))}</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td><b>${esc(r.term)}</b></td><td class="r num">${esc(r.ads)} (${esc(r.pct)}%)</td><td class="r num">${esc(r.required)}</td>${how ? `<td>${impHow(r)}</td>` : ""}
+      <td class="imp-ex">${(r.examples || []).slice(0, 2).map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function impList(title, note, rows, how = true) {
+  if (!rows.length) return "";
+  const rest = rows.slice(IMP_SHOWN);
+  return `<div class="imp-sub"><h3>${esc(title)}</h3><p>${esc(note)}</p>${impTable(rows.slice(0, IMP_SHOWN), how)}
+    ${rest.length ? `<details class="imp-more"><summary>${esc(tn("imp.more", rest.length))}</summary>${impTable(rest, how)}</details>` : ""}</div>`;
+}
+async function improveView() {
+  const my = ++impSeq;
+  $("#main").innerHTML = `<div class="page"><section class="panel"><p style="margin:0" role="status">${esc(t("imp.loading"))}</p><div class="skeleton" style="width:40%"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></section></div>`;
+  $("#keys").innerHTML = "";
+  let G;
+  try {
+    const r = await fetch(`/api/gaps?slug=${encodeURIComponent(D.slug)}&days=30&lang=${LANG}`);
+    if (!r.ok) throw new Error(t("err.http", {n: r.status}));
+    G = await r.json();
+  } catch (err) { if (my === impSeq && S.view === "improve") $("#main").innerHTML = `<div class="page"><section class="panel"><p class="note">${te("imp.err", {x: err.message, slug: D.slug})}</p></section></div>`; return; }
+  if (my !== impSeq || S.view !== "improve") return;
+  const head = `<section class="panel"><h2>${esc(t("imp.title"))}</h2>
+    <p style="margin:0;color:var(--muted)">${esc(tn("imp.sub", G.ads, {days: G.days}))}${G.near_misses ? ". " + esc(t("imp.near", {n: G.near_misses})) : ""}</p>
+    <p class="banner">${esc(t("imp.truth"))}</p></section>`;
+  if (!G.ads) { $("#main").innerHTML = `<div class="page">${head}<section class="panel"><p class="empty" style="margin:0">${esc(t("imp.none", {days: G.days}))}</p></section></div>`; return; }
+  const cats = [...IMP_ORDER, ...Object.keys(G.by_category || {}).filter(c => !IMP_ORDER.includes(c))];
+  const arranged = (G.employer_arranged || []).map(x => `${x.term} (${tn("imp.ads", x.ads)})`).join(", ");
+  const sections = cats.map(c => {
+    const sec = (G.by_category || {})[c] || {have_it: [], gaps: []};
+    const line = c === "check" && arranged ? `<p style="margin:0;color:var(--muted);font-size:13px">${esc(t("imp.employer", {x: arranged}))}</p>` : "";
+    if (!sec.have_it.length && !sec.gaps.length && !line) return "";
+    return `<section class="panel"><h2>${esc(I18N.en["imp.cat." + c] ? t("imp.cat." + c) : c)}</h2>
+      ${impList(t("imp.have"), t("imp.have.note"), sec.have_it, false)}${impList(t("imp.gap"), t("imp.gap.note"), sec.gaps)}${line}</section>`;
+  }).join("");
+  const un = G.unclassified || [];
+  const unc = un.length ? `<section class="panel"><details class="imp-more"><summary>${esc(t("imp.unclassified", {n: un.length}))}</summary>
+      <p style="margin:0 0 8px;color:var(--muted);font-size:13px">${te("imp.unclassified.note", {slug: D.slug})}</p>
+      <div class="scroll"><table><thead><tr><th>${esc(t("imp.th.phrase"))}</th><th class="r">${esc(t("imp.th.ads"))}</th><th>${esc(t("imp.th.ex"))}</th></tr></thead>
+      <tbody>${un.map(u => `<tr><td><b>${esc(u.phrase)}</b></td><td class="r num">${esc(u.ads)}</td><td class="imp-ex">${(u.examples || []).slice(0, 2).map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table></div></details></section>` : "";
+  $("#main").innerHTML = `<div class="page">${head}${sections || `<section class="panel"><p class="empty" style="margin:0">${esc(t("imp.nothing"))}</p></section>`}${unc}
+    <p style="margin:0;color:var(--muted);font-size:13px">${te("imp.next", {slug: D.slug})}</p></div>`;
+}
+
 /* ---------- dropped ---------- */
 function droppedView() {
   const q = S.q.toLowerCase();
@@ -2143,8 +2226,8 @@ function render() {
   document.body.dataset.view = S.view;
   if (S.view !== "visits") vDestroyMap();
   header(); filters(); todayTiles(); coffee();
-  if (S.view === "visits") visitsView(); else if (S.view === "board") board(); else if (S.view === "funnel") funnel(); else if (S.view === "companies") companiesView(); else if (S.view === "profile") profileView(); else droppedView();
-  $("#today").hidden = S.view === "dropped" || S.view === "companies" || S.view === "profile" || S.view === "visits";
+  if (S.view === "visits") visitsView(); else if (S.view === "board") board(); else if (S.view === "funnel") funnel(); else if (S.view === "companies") companiesView(); else if (S.view === "profile") profileView(); else if (S.view === "improve") improveView(); else droppedView();
+  $("#today").hidden = S.view === "dropped" || S.view === "companies" || S.view === "profile" || S.view === "improve" || S.view === "visits";
   $("#addbar").hidden = S.view !== "board";
   $("#filters").hidden = S.view !== "board";
 }
@@ -2259,7 +2342,7 @@ document.addEventListener("drop", async e => {
 /* keyboard */
 function help() {
   const rows = [["/", t("help.search")], ["J  K", t("help.jk")], ["Enter", t("help.enter")], ["A", t("help.a")], ["X", t("help.x")], ["1 – 5", t("help.num")],
-    ...(D.local ? [["O", t("help.o")]] : []), ["T  E  C  D  P  V", t("help.views")], ["Esc", t("help.esc")], ["?", t("help.help")]];
+    ...(D.local ? [["O", t("help.o")]] : []), ["T  E  C  D  P  V  M", t("help.views")], ["Esc", t("help.esc")], ["?", t("help.help")]];
   $("#help-root").innerHTML = `<div class="help" data-close-help><div role="dialog" aria-modal="true" aria-labelledby="ht"><h2 id="ht">${esc(t("help.title"))}</h2>${rows.map(([k, v]) => `<kbd>${k}</kbd><span>${esc(v)}</span>`).join("")}<button class="btn" data-close-help style="grid-column:1/-1;justify-self:end">${esc(t("btn.close"))}</button></div></div>`;
   $("#help-root button").focus();
 }
@@ -2273,7 +2356,7 @@ document.addEventListener("keydown", async e => {
   if (e.key === "?") { help(); return; }
   if (S.open) return;
   const k = e.key.toLowerCase();
-  if ("tecdpv".includes(k) && k.length === 1) { S.view = {t: "board", e: "funnel", c: "companies", d: "dropped", p: "profile", v: "visits"}[k]; save(); render(); return; }
+  if ("tecdpvm".includes(k) && k.length === 1) { S.view = {t: "board", e: "funnel", c: "companies", d: "dropped", p: "profile", v: "visits", m: "improve"}[k]; save(); render(); return; }
   if (S.view !== "board") return;
   const order = cardsInOrder(); if (!order.length) return;
   const i = order.indexOf(S.focus);

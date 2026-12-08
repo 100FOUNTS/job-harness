@@ -40,7 +40,7 @@
   job fav <slug> add "Company" [--note "why"] | remove "Company" | list     your favourite companies (the panel's star)
   job targets check <slug> [--days 30] [--json]   targets.json linter: dead or shadowed phrases, penalised titles, missing files
   job nearmiss <slug> [--days 14] [--json]     ads the pre-filter rejected by a little: phrases to add, exclusions doing the most work
-  job gaps <slug> [--days 30] [--track <id>] [--json]   skills the ads ask for that the CV lacks: have it (quick win) / gap (learn)
+  job gaps <slug> [--days 30] [--track <id>] [--category <cat>] [--json]   what the ads ask for that your CV lacks, by kind (licence, certificate, check, membership, tool, knowledge): have it / gap, required first
   job guard <file>                             hidden or AI-aimed text in a saved ad
   job sponsors import --from <dir> | check "<company>"   visa sponsor lists (package only, never in documents)
   job employers build | check "<company>" | stats | seen "<company>" --linkedin "51-200"   public employer directory and hiring data
