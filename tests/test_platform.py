@@ -177,7 +177,9 @@ class TestRunPrepare(Base):
             return ok((results or {}).get(Path(cmd[1]).stem, 0))
         with mock.patch.object(self.rp.subprocess, "run", side_effect=fake):
             self.rp.guarded("ana", "prepare", self.rp.prepare)
-        return calls, self.log.read_text(encoding="utf-8")
+        if calls:                                               # a stopped or locked run calls nothing
+            self.assertEqual(calls[0], ["backup", "run"])      # always first, before anything writes
+        return calls[1:], self.log.read_text(encoding="utf-8")
 
     def test_steps_run_in_order_and_failures_do_not_stop_the_run(self):
         calls, log = self.run_it({"discover": 1, "prepare": 2})

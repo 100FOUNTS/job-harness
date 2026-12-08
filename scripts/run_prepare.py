@@ -108,6 +108,7 @@ def mode_of(slug: str) -> str:
 
 
 def prepare(slug: str, out: TextIO) -> None:
+    step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
     step(out, "discover", py("discover", slug))
     step(out, "triage", py("triage", slug, "--max", "40"))
     step(out, "prepare", py("prepare", slug, "--max", setting("JOB_PREPARE_MAX", "15") or "15"))

@@ -81,6 +81,8 @@ Claude runs `job schedule install <name> --hour 9`. After that your computer pre
 Alternative: a scheduled task in the desktop app (**Scheduled** in the Code tab sidebar, then **New task**). That one only runs while the app is open and the computer is awake, and each run uses Claude. The first option is simpler.
 
 ## 10. See your results
+- To make a local copy of your candidate files, run `job backup`. Use `job backup list` to find an archive name and `job backup restore NAME --to DIR` to recover it into a new folder. The agent-driven daily runner creates snapshots automatically and keeps the most recent five. Your scripted SEEK login is kept separately in `~/.config/job-harness/browser/<slug>`.
+
 - **The panel.** Say "open my job panel". Claude runs `job panel`, which serves a page on your own computer, normally at `http://127.0.0.1:8765`. Open that address in your browser. You see every job, why it fits or was dropped, and buttons to mark "applied", "interview" and so on. It is reachable only from your computer. **(not confirmed)** that Claude can keep the panel running in the background in the desktop app; if the address stops working, ask Claude to start it again.
 - **The package folder.** Each day: `job-packages/<name>/<date>/` in your home folder. Open `index.html` for the list of jobs with links, or `SUMMARY.md`. Each job has its own folder with the CV and cover letter as PDFs.
 

@@ -586,6 +586,16 @@ class TestPrivacy(unittest.TestCase):
 class TestSeekSavedResumes(unittest.TestCase):
     """seek_cvs.json: the area's resumé already on SEEK is selected (no upload); a track without one is left for the person."""
 
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = unittest.mock.patch.dict(os.environ, {
+            "JOB_PRIVATE_DIR": str(Path(tmp.name) / "private"),
+            "JOB_DATA_DIR": str(Path(tmp.name) / "data"),
+        })
+        env.start()
+        self.addCleanup(env.stop)
+
     def run_apply(self, saved, track):
         import apply
         calls, statuses = [], []

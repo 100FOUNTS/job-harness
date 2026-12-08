@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -75,9 +76,23 @@ def candidates_dir() -> Path:
     return Path(os.environ.get("JOB_CANDIDATES_DIR", data_dir() / "candidates"))
 
 
+def migrate_browser_profile(old: Path, new: Path) -> Path:
+    """Move the saved session once Chrome has released the old profile."""
+    if os.path.lexists(new) or not old.is_dir():
+        return new
+    for lock in ("SingletonLock", "SingletonSocket", "lockfile"):
+        if os.path.lexists(old / lock):
+            print(f"Keeping browser profile at {old}: {lock} is present.", file=sys.stderr)
+            return old
+    new.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(old), str(new))
+    print(f"Moved browser profile from {old} to {new}.", file=sys.stderr)
+    return new
+
+
 def browser_dir(slug: str) -> Path:
-    """Scripted-apply browser profile (session cookies): per person, never in the plugin code."""
-    return data_dir() / ".browser" / slug
+    """Keep the scripted browser's saved session outside the data workspace."""
+    return migrate_browser_profile(data_dir() / ".browser" / slug, private_dir() / "browser" / slug)
 
 
 def stop_file() -> Path:

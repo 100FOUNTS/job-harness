@@ -32,6 +32,7 @@ def claude_cmd(slug: str) -> list[str]:
 
 
 def daily(slug: str, out: TextIO) -> None:
+    step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
     if os.environ.get("JOB_NO_DELAY") != "1":
         time.sleep(random.randrange(1200))
     step(out, "discover", py("discover", slug))

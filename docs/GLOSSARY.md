@@ -40,6 +40,10 @@ Words used in this project, in plain language.
 
 **Sign.** To make an approval official. Claude signs the ordinary approvals with `job sign ... --by-agent` after your OK in the chat, and writes your words in the note. You sign `go-live` yourself with `job sign <slug> <id>`, or inside Claude Code with `! job sign <slug> <id> --confirm <slug>`.
 
+**Candidate backup.** A compressed snapshot of the candidates folder, including `jobs.db`. `job backup list` shows up to five snapshots and `job backup restore NAME --to DIR` extracts one into a new folder outside the candidates folder.
+
+**Browser profile.** The saved Playwright session for one candidate, stored in `~/.config/job-harness/browser/<slug>` by default. The harness moves a legacy profile once it finds no Chrome lock.
+
 **Slug.** The short name of a candidate used in commands and folder names: lowercase letters, no spaces or accents (for example `ana`).
 
 **Track.** A family of roles you apply to, with its own CV, title keywords and searches. Someone might have a main track (their profession) and an entry-level track in a nearby field. Defined in `targets.json`.
