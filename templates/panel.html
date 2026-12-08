@@ -86,6 +86,7 @@ kbd { font: 11px/1 var(--font); border: 1px solid var(--line-strong); border-bot
 
 /* Today */
 .today { padding: 18px 28px 6px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.today.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; text-align: left; cursor: pointer; }
 .tile:hover { border-color: var(--line-strong); }
 .tile .k { font-size: 13px; color: var(--muted); }
@@ -206,6 +207,7 @@ kbd { font: 11px/1 var(--font); border: 1px solid var(--line-strong); border-bot
 .timeline li { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; padding-bottom: 14px; position: relative; }
 .timeline li::before { content: ""; position: absolute; left: 5px; top: 18px; bottom: 0; width: 2px; background: var(--line); }
 .timeline li:last-child::before { display: none; }
+.timeline .byagent { color: var(--urgent-ink); font-weight: 600; }
 .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent); margin-top: 4px; background: var(--surface); position: relative; z-index: 1; }
 .timeline li:first-child .dot { background: var(--accent); }
 .timeline small { color: var(--muted); }
@@ -416,7 +418,7 @@ td.r, th.r { text-align: right; }
   .addrow .input { flex-basis: 100%; order: 3; }
   .addrow .btn { order: 2; margin-left: auto; }
   .addtext .two { grid-template-columns: 1fr; }
-  .today { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today, .today.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board { grid-template-columns: minmax(0, 1fr); min-width: 0; }
   .range { margin-left: 0; flex-wrap: wrap; }
   .range input { width: 140px; }
@@ -631,6 +633,7 @@ const TR = {
   "tile.closing": ["Closing in 3 days", "Cierran en 3 días"], "tile.none": ["None", "Ninguna"],
   "tile.followups": ["Follow-ups", "Seguimientos"], "tile.sent": ["{co}, sent {d}", "{co}, enviada el {d}"], "tile.nothing": ["Nothing due", "Nada pendiente"],
   "tile.answers": ["Answers to confirm", "Respuestas por confirmar"], "tile.confirmed": ["All confirmed", "Todas confirmadas"],
+  "tile.blocks": ["Stopped by the rules", "Frenado por las reglas"], "tile.blocks.tip": ["What an AI agent tried in the last 7 days and the harness stopped", "Lo que un agente de IA intentó en los últimos 7 días y el harness frenó"],
 
   "flt.aria": ["Board filters", "Filtros del tablero"], "flt.label": ["Filter", "Filtrar"],
   "f.aria": ["Filters", "Filtros"], "f.all": ["All", "Todas"], "f.city": ["City", "Ciudad"], "f.tracks": ["Tracks", "Líneas"],
@@ -838,6 +841,7 @@ const TR = {
   "dw.how": ["How to apply", "Cómo postular"], "dw.where": ["Where to apply", "Dónde se postula"],
   "dw.sponsor": ["Sponsor lists (for you only)", "Listas de sponsor (solo para ti)"], "dw.nodata": ["No data", "Sin datos"], "dw.employer": ["Employer (for you only)", "Empleador (solo para ti)"],
   "dw.salary": ["Salary", "Sueldo"], "dw.track": ["Track", "Línea"], "dw.history": ["History", "Historial"],
+  "dw.byagent": ["Marked by an AI agent, not by you or a script: check it was really sent", "La marcó un agente de IA, no tú ni un script: revisa que de verdad se envió"],
   "note.dropped": ["dropped from the panel", "descartada desde el panel"], "note.restored": ["restored from the panel", "restaurada desde el panel"], "note.panel": ["from the panel", "desde el panel"],
   "dw.nodescription": ["No saved description. Open the ad on the site.", "No hay una descripción guardada. Abre el aviso en el sitio."],
   "dw.docs.tailored": ["Documents tailored to this ad", "Documentos adaptados a este aviso"], "dw.docs.package": ["Documents in this package", "Documentos de este paquete"],
@@ -1318,7 +1322,14 @@ function todayTiles() {
     <button class="tile" data-go="todo"><span class="k">${esc(colName("todo"))}</span><span class="v num">${todo.length}</span><span class="d">${esc((fresh ? tn("tile.new", fresh) : t("tile.nonew")) + best)}</span></button>
     <button class="tile ${soon.length ? "urgent" : ""}" data-go="soon"><span class="k">${esc(t("tile.closing"))}</span><span class="v num">${soon.length}</span><span class="d">${soon[0] ? esc(soon[0].company + " · " + soon[0].title) : esc(t("tile.none"))}</span></button>
     <button class="tile ${T.followups.length ? "urgent" : ""}" data-go="quiet"><span class="k">${esc(t("tile.followups"))}</span><span class="v num">${T.followups.length}</span><span class="d">${f ? esc(t("tile.sent", {co: f.company, d: fmt(f.sent)})) : esc(t("tile.nothing"))}</span></button>
-    <div class="tile" style="cursor:default"><span class="k">${esc(t("tile.answers"))}</span><span class="v num">${T.pending_answers}</span><span class="d">${T.pending_answers ? "job answer " + esc(D.slug) + " pending" : esc(t("tile.confirmed"))}</span></div>`;
+    <div class="tile" style="cursor:default"><span class="k">${esc(t("tile.answers"))}</span><span class="v num">${T.pending_answers}</span><span class="d">${T.pending_answers ? "job answer " + esc(D.slug) + " pending" : esc(t("tile.confirmed"))}</span></div>${blocksTile(T.blocks || [])}`;
+  $("#today").classList.toggle("five", !!(T.blocks || []).length);
+}
+// What the hook stopped in the last 7 days: shown only when there is something, newest first in the tooltip
+function blocksTile(B) {
+  if (!B.length) return "";
+  const tip = t("tile.blocks.tip") + "\n\n" + B.map(b => `${fmt(b.date.slice(0, 10))} · ${b.reason}${b.what ? "\n   " + b.what : ""}`).join("\n");
+  return `<div class="tile urgent" style="cursor:default" title="${esc(tip)}"><span class="k">${esc(t("tile.blocks"))}</span><span class="v num">${B.length}</span><span class="d">${esc(B[0].reason.split(/[.:](?:\s|$)/)[0])}</span></div>`;
 }
 
 /* ---------- board ---------- */
@@ -2069,7 +2080,7 @@ function drawer() {
       <div><span>${esc(t("dw.sponsor"))}</span><b>${esc(j.sponsor || t("dw.nodata"))}</b></div>
       ${j.employer ? `<div><span>${esc(t("dw.employer"))}</span><b>${esc(j.employer)}</b></div>` : ""}
       ${j.salary ? `<div><span>${esc(t("dw.salary"))}</span><b>${esc(j.salary)}</b></div>` : ""}<div><span>${esc(t("dw.track"))}</span><b>${esc(j.track || "—")}</b></div></section>`;
-    body += `<section><h2>${esc(t("dw.history"))}</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(statusName(h.status))}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(noteText(h.note))}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;
+    body += `<section><h2>${esc(t("dw.history"))}</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(statusName(h.status))}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(noteText(h.note))}</small>` : ""}${h.by === "agent" && (h.status === "submitted" || h.status === "applied") ? `<br><small class="byagent">${esc(t("dw.byagent"))}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;
   } else if (S.tab === "aviso") {
     body = j.description ? `<section><div class="desc">${esc(j.description)}</div></section>` : `<p style="color:var(--muted)">${esc(t("dw.nodescription"))}</p>`;
   } else if (S.tab === "docs") {

@@ -17,6 +17,17 @@ const out = { key, outcome: "failed", note: "", answered: [], unanswered: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const human = () => sleep(600 + Math.random() * 900);
 
+// A real submission asks the harness itself (mode easy/full, signed and intact go-live, quota left), so running this
+// script by hand with "submit" cannot skip the checks `job apply` makes. Refused → nothing is opened.
+function submitAllowed() {
+  try {
+    const r = execFileSync("python3", [path.join(ROOT, "scripts/apply.py"), slug, "check"], { cwd: ROOT, encoding: "utf8" });
+    return JSON.parse(r.trim().split("\n").pop());
+  } catch (e) {
+    return { ok: false, why: "the harness check could not run: " + String(e.message || e).slice(0, 200) };
+  }
+}
+
 function answer(question, type, options) {
   const r = execFileSync("python3", [path.join(ROOT, "scripts/answer.py"), slug, "--question", question, "--type", type,
     "--options", options.join("|"), "--job", key], { cwd: ROOT, encoding: "utf8" });
@@ -102,6 +113,13 @@ async function answerQuestions(page) {
 }
 
 (async () => {
+  if (mode === "submit") {
+    const gate = submitAllowed();
+    if (!gate.ok) {
+      out.outcome = "refused"; out.note = "Submit refused by the harness: " + gate.why;
+      console.log(JSON.stringify(out)); process.exitCode = 3; return;
+    }
+  }
   const ctx = await chromium.launchPersistentContext(profileDir, { channel: "chrome", headless: false,
     viewport: { width: 1280, height: 900 } });
   const page = ctx.pages()[0] || (await ctx.newPage());
@@ -145,6 +163,8 @@ async function answerQuestions(page) {
     await snap(page, "last_step");
     if (!/review/.test(page.url())) { out.outcome = "manual-review"; out.note = "Did not reach the review step: " + page.url(); return; }
     if (mode !== "submit") { out.outcome = "dry-run"; out.note = "Filled up to review, not submitted"; return; }
+    const gate = submitAllowed();          // again at the click: a seal can break or the quota run out during the run
+    if (!gate.ok) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
     const submit = page.getByRole("button", { name: /submit application/i }).first();
     await human(); await submit.click();
     await page.waitForLoadState("domcontentloaded"); await sleep(5000);

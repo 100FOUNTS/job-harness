@@ -476,6 +476,7 @@ def since_of(a: dict[str, Any], sent: str) -> str:
 
 
 def data(slug: str) -> dict[str, Any]:
+    from blocks import recent as blocks_recent
     from visits import city_of
     items = package_items(slug)
     all_apps = load(slug)
@@ -508,7 +509,7 @@ def data(slug: str) -> dict[str, Any]:
                       "closing_soon": [a["key"] for a in apps if a["col"] == "todo" and a["closes"]
                                        and today <= a["closes"] <= soon],
                       "followups": [f for f in followups(slug) if f["action"] != "waiting (already chased)"],
-                      "pending_answers": pending_answers},
+                      "pending_answers": pending_answers, "blocks": blocks_recent(7, 10)},
             "funnel": funnel(slug, all_apps), "dropped": dropped(slug),
             "dropped_by_you": dropped_by_you(all_apps), "maybes": maybes(slug),
             "suggestions": [{"phrase": x["phrase"], "track": x["track"]} for x in suggest.pending(slug)], "companies": comps,
@@ -551,7 +552,7 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
             "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
             "coverage": c, "description": desc, "summary": app.get("summary") or "",
-            "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or ""}
+            "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or "", "by": h.get("by") or ""}
                         for h in reversed(app.get("history", []))],
             "notes": app.get("notes") or "", "docs": docs, "has_folder": d is not None,
             "tailored": bool(d and (d / "tailored").is_dir()),
@@ -582,7 +583,7 @@ def rescue(slug: str, key: str, pick: str | None = None) -> dict[str, Any]:
     if key not in {a["key"] for a in load(slug)}:
         add(slug, {"key": key, "title": row["title"], "company": row["company"], "url": row["url"], "platform": row["platform"],
                    "track": track, "location": row["location"] or "", "summary": "rescued from the panel"})
-        set_status(slug, key, "skipped", reason="rescued: waiting for its package")
+        set_status(slug, key, "skipped", reason="rescued: waiting for its package", by="panel")
     r = subprocess.run([*osutil.python(), str(Path(__file__).parent / "prepare.py"), slug, "--max", "99", "--requeue", key, "--only"],
                        capture_output=True, encoding="utf-8", timeout=300)
     return {"ok": r.returncode == 0, "error": r.stderr[-300:] if r.returncode else "", "suggested": suggested}
@@ -1323,7 +1324,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/status":
                 status = DROP_STATUS.get(body.get("column"), body.get("status"))
                 with WRITE:
-                    set_status(slug, key, status, note=body.get("note") or "from the panel")
+                    set_status(slug, key, status, note=body.get("note") or "from the panel", by="panel")
                 return self.json({"ok": True, "status": status})
             if self.path == "/note":
                 with WRITE:

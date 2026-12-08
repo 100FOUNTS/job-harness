@@ -170,7 +170,7 @@ class TestGatesAndMode(Base):
 
 class TestHook(Base):
     def run_hook(self, payload):
-        env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)}
+        env = os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT), "JOB_DATA_DIR": str(self.tmp / "_data")}
         return subprocess.run([sys.executable, str(ROOT / "hooks/gate.py")], input=json.dumps(payload),
                               capture_output=True, encoding="utf-8", env=env).returncode
 

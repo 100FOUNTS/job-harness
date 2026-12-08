@@ -2,6 +2,9 @@
 
   job apply <slug> [--dry]           apply to today's `prepared` SEEK jobs within quota
   job login <slug> seek              open the dedicated Chrome profile on SEEK's login page (once, by the person)
+  python3 scripts/apply.py <slug> check   {"ok": true|false, "why": ...}: may a real SEEK submission happen now?
+                                     apply_seek.js asks this itself before a "submit" run, so calling the Node script
+                                     directly (without `job apply`) cannot skip the go-live check.
 
 Effective submission requires: state.mode in (easy, full) AND a valid go-live AND not --dry.
 Otherwise the form is filled up to the review step (dry-run). LinkedIn Easy Apply: not automated (account risk).
@@ -56,9 +59,22 @@ def apply_routes(slug: str, keys: list[str]) -> dict[str, str]:
         return {r["key"]: r["apply_route"] or "" for r in rows}
 
 
+def can_submit(slug: str) -> tuple[bool, str]:
+    """May a real SEEK submission happen now? Mode easy/full, a signed and intact go-live, SEEK quota left."""
+    mode = load_state(slug)["mode"]
+    if mode not in ("easy", "full"):
+        return False, f"mode is {mode}, not easy/full"
+    ok, why = valid_approval(slug, "go-live")
+    if not ok:
+        return False, why
+    q = quota(slug, "seek")
+    if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
+        return False, f"limit reached: {q}"
+    return True, why
+
+
 def apply(slug: str, force_dry: bool) -> list[dict]:
-    st = load_state(slug)
-    live = st["mode"] in ("easy", "full") and valid_approval(slug, "go-live")[0] and not force_dry
+    live = load_state(slug)["mode"] in ("easy", "full") and valid_approval(slug, "go-live")[0] and not force_dry
     results = []
     jobs = [a for a in load(slug) if a["status"] == "prepared" and a["platform"] == "seek"
             and Path(a.get("cv", "")).is_file() and Path(a.get("letter", "")).is_file()]
@@ -86,7 +102,7 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
             res = {"outcome": "failed", "note": (r.stderr or r.stdout)[-300:]}
         status = {"submitted": "submitted", "dry-run": "dry-run", "needs-login": "prepared"}.get(res["outcome"], "manual-review")
         if res["outcome"] != "needs-login":
-            set_status(slug, a["key"], status, note=res.get("note", ""),
+            set_status(slug, a["key"], status, note=res.get("note", ""), by="script",
                        reason="" if status in ("submitted", "dry-run") else res.get("note", ""))
         results.append({"key": a["key"], "company": a.get("company"), "title": a["title"], **res})
         if res["outcome"] == "needs-login":
@@ -98,11 +114,14 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("slug"); ap.add_argument("action", nargs="?", default="run", choices=["run", "login"])
+    ap.add_argument("slug"); ap.add_argument("action", nargs="?", default="run", choices=["run", "login", "check"])
     ap.add_argument("site", nargs="?", default="seek"); ap.add_argument("--dry", action="store_true")
     a = ap.parse_args()
     if a.action == "login":
         login(a.slug, a.site); return
+    if a.action == "check":
+        ok, why = can_submit(a.slug)
+        print(json.dumps({"ok": ok, "why": why})); return
     res = apply(a.slug, a.dry)
     save_json(run_dir(a.slug) / "apply.json", {"results": res})        # the report reads it (e.g. a lost SEEK session)
     print(json.dumps([{k: r.get(k) for k in ("company", "title", "outcome", "note")} for r in res], ensure_ascii=False, indent=2))

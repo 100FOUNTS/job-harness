@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Security
+- **The SEEK script checks the go-live itself.** `apply/apply_seek.js` asks `scripts/apply.py <slug> check` (mode easy/full, a signed and intact go-live, SEEK quota left) before opening the browser and again just before clicking *Submit application*. Running the script by hand with `submit` can no longer skip the checks `job apply` makes; a refusal is reported as `refused` and nothing is opened.
+- **Every status change says who made it.** The tracker history records `by`: `panel`, `script` (`job apply`), `agent` (a command run inside Claude Code or Codex) or `terminal`. The panel's history warns when an AI agent marked an application as sent, so a "sent" nobody sent stands out. A hint, not a proof.
+- **What the hook stops is visible.** Every block is written to `<data dir>/logs/blocks.jsonl` (git-ignored; only a short excerpt of the command, path or browser action, never a file's content), and the panel shows a *Stopped by the rules* tile when something was blocked in the last 7 days, with the details on hover.
+
 ## [0.9.0] - 2026-12-07
 
 ### Added
