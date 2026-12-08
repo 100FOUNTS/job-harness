@@ -27,6 +27,12 @@
     "./.claude/agents/tailor-reviewer.md",
     "./.claude/agents/tailor-writer.md"
   ],
+  "mcpServers": {
+    "job": {
+      "command": "sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/py.sh", "${CLAUDE_PLUGIN_ROOT}/scripts/mcp_server.py"]
+    }
+  },
   "hooks": {
     "SessionStart": [
       {

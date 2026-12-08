@@ -1,0 +1,77 @@
+# Job harness over MCP
+
+The `job mcp` server connects an AI app to the local job harness using newline-delimited JSON-RPC over stdio. It supports MCP versions `2025-06-18`, `2025-03-26` and `2024-11-05`. The app launches the server when needed. Start `job panel` to review questions, proposals and approvals at `http://127.0.0.1:8765/`.
+
+## Registration
+
+Claude Code and compatible Claude plugin hosts get the server through the job-harness plugin. For a clone, preview and register the server from a terminal.
+
+```sh
+job mcp register --dry
+job mcp register
+job mcp status
+job mcp unregister
+```
+
+Use `--app claude-code|codex|opencode|gemini|cursor` to select a client. Registration checks for the app's configuration directory or command on your PATH.
+
+| Client | Registration |
+| --- | --- |
+| Claude Code | Uses `claude mcp add --scope user` when the CLI is on PATH. The dry run prints the command. |
+| Claude Desktop | Use the plugin where supported. For a manual stdio connection, point the desktop client's MCP configuration at the same absolute Python executable and `scripts/mcp_server.py`. |
+| Codex app and CLI | Adds a marked block to `$CODEX_HOME/config.toml` or `~/.codex/config.toml`. An existing user-managed `job` entry is preserved. |
+| OpenCode | Adds `mcp.job` in `$XDG_CONFIG_HOME/opencode/opencode.json` or `~/.config/opencode/opencode.json`. |
+| Gemini CLI | Adds `mcpServers.job` in `~/.gemini/settings.json`. |
+| Cursor | Adds `mcpServers.job` in `~/.cursor/mcp.json`. |
+
+Before a file change, registration backs up the existing config and retains five backups per file. Unregistration uses the managed marker in Codex and the registration record in the harness's private folder for JSON configs. Edited or foreign JSON entries are preserved. Status checks Claude and Codex sign-in through their official CLIs. The client you choose receives the candidate information you share through its MCP session.
+
+## Guided and developer modes
+
+The panel owns the mode selection. The server reads `agent_mode` from the harness data directory's `settings.json`, with `guided` as the default. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
+
+## Tools
+
+Call `status` first. It lists candidate slugs when called without arguments. Every other tool uses the selected candidate's `slug`. Results are compact JSON inside MCP text content.
+
+| Tool | Result or action |
+| --- | --- |
+| `status` | Candidate context, next action, modes, pending counts and panel address. |
+| `list_jobs` | Tracker records with an optional status and limit. |
+| `get_job` | Saved ad, tracker record and package file paths. |
+| `read_file` | UTF-8 text within the candidate folder, up to 200 KB. |
+| `db_query` | One read-only SELECT or WITH query against jobs.db, up to 200 rows with a one-second query budget. |
+| `gaps` | Profile gaps from relevant ads, optionally filtered by category. |
+| `coverage` | Compare a saved ad with the prepared CV or target track CV. |
+| `pending_questions` | Questions waiting for the person. |
+| `approvals` | Approval records with current seal results. |
+| `read_comments` | Panel comments, optionally filtered by exact target. |
+| `save_answer` | Save a person-approved answer with a dated source and clear its matching pending question. Optional `covers` entries add matching phrases. |
+| `ask_person` | Add a panel question with its reason and optional choices. |
+| `add_document` | Copy a person-provided document of up to 20 MB into the candidate inbox. Duplicate names receive a suffix. |
+| `propose_intake` | Store a JSON merge patch, note and diff for intake review. |
+| `propose_targets` | Store a JSON merge patch, note and diff for targets review. |
+| `propose_cv` | Check CV JSON, figures and lint, then save a proposal when those checks pass. |
+| `request_approval` | Create a pending approval for candidate-relative files and direct the person to the panel. |
+| `track_set` | Record an agent-attributed status change. Recording a submission stays with the harness. |
+
+An unrestricted AI client can run tools outside the MCP connection. The MCP interface itself offers no signing, submission, mode-change or quota-change operation.
+
+## Panel comments
+
+The server reads `candidates/<slug>/comments.json` as a JSON array. Each entry has an `id` string, a `target` string identifying the document or view, an `anchor` identifying the passage, a `text` string, an ISO 8601 `date` string and a boolean `resolved`.
+
+```json
+[
+  {
+    "id": "comment-1",
+    "target": "docs/master/cv.json",
+    "anchor": "summary",
+    "text": "Use my current title here.",
+    "date": "2026-12-09T10:00:00+08:00",
+    "resolved": false
+  }
+]
+```
+
+A missing file returns an empty list.

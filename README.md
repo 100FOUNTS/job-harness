@@ -276,3 +276,7 @@ job-harness is free, open source and uses no paid services. If it helped your jo
 
 ## License
 MIT
+
+### Connect an AI app through MCP
+
+The Claude plugin includes the job MCP server. From a clone, run `job mcp register --dry` to preview setup for installed AI apps, then `job mcp register` to register them. Use `job mcp status` to see which apps are connected. Open `job panel` to review questions and sign approvals. [MCP tools and app setup](docs/MCP.md)

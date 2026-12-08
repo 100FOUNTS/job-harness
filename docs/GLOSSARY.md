@@ -47,3 +47,5 @@ Words used in this project, in plain language.
 **Slug.** The short name of a candidate used in commands and folder names: lowercase letters, no spaces or accents (for example `ana`).
 
 **Track.** A family of roles you apply to, with its own CV, title keywords and searches. Someone might have a main track (their profession) and an entry-level track in a nearby field. Defined in `targets.json`.
+
+**MCP (Model Context Protocol)** — The connection between an AI app and the harness. `job mcp` serves candidate tools over stdio. `job mcp register` connects supported clients, and the person signs approvals in `job panel`. [MCP tools and app setup](MCP.md)

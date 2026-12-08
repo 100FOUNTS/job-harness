@@ -46,6 +46,8 @@
   job sponsors import --from <dir> | check "<company>"   visa sponsor lists (package only, never in documents)
   job employers build | check "<company>" | stats | seen "<company>" --linkedin "51-200"   public employer directory and hiring data
   job agents-md [--check]                      write CLAUDE.md and AGENTS.md from templates/agent-rules.md (--check: fail if out of date)
+  job mcp                                      serve job-harness tools over stdio
+  job mcp register|unregister|status [--app APP] [--dry]
   job test                                     test suite
 
 Install on your PATH:  ln -s "$PWD/bin/job" ~/.local/bin/job
@@ -78,6 +80,8 @@ def main():
         run("gates.py", [rest[1], rest[0], *rest[2:]])
     elif cmd in ("review", "sign") and len(rest) >= 2:
         run("gates.py", [rest[0], cmd, *rest[1:]])
+    elif cmd == "mcp":
+        run("mcp_register.py" if rest else "mcp_server.py", rest)
     elif cmd == "test":
         os.chdir(ROOT)
         os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", "tests", *rest])
