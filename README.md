@@ -191,6 +191,7 @@ bin/job, bin/job.cmd         single entry point (`job help`); .cmd is for Window
 hooks/                       gate.py (PreToolUse safety rules) and py.sh (finds Python)
 scripts/                     discover, triage, prepare, apply, answer, docs, lint, facts, tracker, report, state,
                              gates, cleanup, schedule, panel, setup, doctor, run_prepare, run_daily, ...
+templates/agent-rules.md     the one source of the agent rules: `job agents-md` writes CLAUDE.md and AGENTS.md from it
 templates/candidate/         blank candidate files
 templates/docs/              docx (Arial) and PDF (pdfkit, Helvetica) generators, PDF reader
 apply/                       SEEK Quick Apply (Playwright)
@@ -209,6 +210,8 @@ lite/                        standalone skills for Cowork and claude.ai (no inst
 | `job-inbox` | Reads employer replies in your Gmail (read-only connector) and proposes status changes; applied only after you approve |
 | `job-learn` | Reviews recorded lessons and proposes improvements |
 | `job-improve` | Turns `job gaps` into a ranked plan to improve your profile (licences, certificates, checks, tools, knowledge): quick wins, what to ask you, catalogue additions |
+
+`CLAUDE.md` (Claude Code) and `AGENTS.md` (Codex, OpenCode, Gemini CLI, Cursor and other agents) are generated from `templates/agent-rules.md`. Edit the source, run `job agents-md`, and commit all three; `job agents-md --check` and the test suite fail when a generated file is out of date.
 
 | Agent | Purpose |
 |---|---|

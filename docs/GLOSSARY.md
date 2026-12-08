@@ -2,6 +2,8 @@
 
 Words used in this project, in plain language.
 
+**AGENTS.md.** The rules file other AI agents (Codex, OpenCode, Gemini CLI, Cursor) read, the counterpart of `CLAUDE.md`. Both are generated from one source, `templates/agent-rules.md`, by `job agents-md`, so they never disagree. Developers edit the source, not the two files.
+
 **Approval** (also *gate*). A record that you checked something and agree. There are five kinds: `targets`, `master-docs`, `profile-changes`, `report` and `go-live`. Claude signs the first four after you say OK in the chat; only you sign `go-live`. See *Seal* and *Sign*.
 
 **Candidate.** One job seeker and everything about them, kept in one folder, `candidates/<slug>/`. One install can hold several candidates (yourself, a partner, a friend). The only candidate shipped with the code is the fictional `example`.

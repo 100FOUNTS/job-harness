@@ -13,6 +13,8 @@ bin/job test           # runs: python3 -m unittest discover tests
 ```
 You need Python 3.9 or newer and, for the CV/letter builders, Node.js 20 or newer (`npm ci` in `templates/docs` is done by `job setup`). The example candidate in `candidates/example/` is fictional and is what the tests and the panel screenshot use. `bin/job doctor` tells you what is missing on your machine.
 
+The agent rules in `CLAUDE.md` and `AGENTS.md` are generated: edit `templates/agent-rules.md` and run `bin/job agents-md` (a test fails if they are out of date).
+
 Run the whole suite before you open a pull request. CI runs it on macOS, Windows and Linux (Python 3.12, and 3.9 on Linux); a change that only works on your system will fail there.
 
 ## What a good change looks like

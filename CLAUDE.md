@@ -1,3 +1,4 @@
+<!-- generated from templates/agent-rules.md by `job agents-md`, do not edit by hand -->
 # job-harness
 
 A Claude Code harness that takes a candidate from "here is my folder" to daily, rule-abiding job applications in Australia: intake → profile and gaps → target tracks → master documents → SEEK/LinkedIn profiles → alerts → daily schedule (scripts prepare the package; optional submitting modes) with a daily report.
