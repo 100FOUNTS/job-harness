@@ -62,6 +62,15 @@ def workspace(project_dir: Any) -> bool:
     return (p / ".job-harness").exists() or d.exists() and (p == d or d in p.parents)
 
 
+def private_dir() -> Path:
+    """The person's private harness folder, outside the data folder an agent works in: the panel password, the
+    passphrase, the signing key, send permits and (roadmap #14) browser profiles. JOB_PRIVATE_DIR overrides it (tests).
+    The hook blocks reading it; an agent sandboxed to the data folder cannot write it."""
+    if os.environ.get("JOB_PRIVATE_DIR"):
+        return Path(os.environ["JOB_PRIVATE_DIR"]).expanduser()
+    return Path.home() / ".config" / "job-harness"
+
+
 def candidates_dir() -> Path:
     return Path(os.environ.get("JOB_CANDIDATES_DIR", data_dir() / "candidates"))
 

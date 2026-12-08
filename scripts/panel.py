@@ -645,7 +645,8 @@ CLOUDFLARED_HELP = ("cloudflared is not installed. macOS: brew install cloudflar
 
 
 def auth_file() -> Path:
-    return Path.home() / ".config" / "job-harness" / "panel_auth.json"
+    from common import private_dir
+    return private_dir() / "panel_auth.json"
 
 
 PBKDF2_ITERATIONS = 600_000                # OWASP's figure for PBKDF2-HMAC-SHA256
