@@ -26,7 +26,8 @@
   job ask <slug> add|list|close ...            open questions for the candidate
   job gate request|list|verify|reject <slug> ...
   job review <slug> <id>                       what you are about to sign
-  job sign <slug> <id>                         human signature (your terminal, typed confirmation)
+  job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
+  job passphrase set|status                   set your signing passphrase in your terminal or check its status
   job schedule install|uninstall|status <slug> [--hour 9 --minute 0]
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
@@ -58,7 +59,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
-DIRECT = {"backup": "backup.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
+DIRECT = {"backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
           "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py",
           "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py"}
 

@@ -4,11 +4,11 @@
 Blocks (exit 2, reason on stderr):
 1. Reading secrets (.env, credentials).
 2. Hand-editing bookkeeping: state.json, facts.json, tracker.json, jobs.db, approvals/ (only the scripts write them).
-3. Human signatures from the agent: `job sign` without --by-agent, any --confirm, or a file that wraps them.
+3. Human signatures from the agent: `job sign` without --by-agent, any --confirm, a file that wraps them, or setting the signing passphrase.
 4. Deleting candidate data from the shell, and "delete/remove" clicks in the browser
    (the harness never deletes anything in the person's accounts).
 5. Submitting an application in the browser unless a candidate is in mode live with a valid, intact go-live.
-6. Reading browser profiles (.browser/, session cookies) and ~/.ssh, ~/.aws.
+6. Reading browser profiles (.browser/, session cookies) ~/.ssh, ~/.aws and the private harness directory.
 8. Gmail write tools (send, draft, label, trash, spam, archive...): the inbox sync (`job-inbox`) only reads the mailbox.
 
 Every block is also written to <data dir>/logs/blocks.jsonl (scripts/blocks.py) so the panel can show what was stopped.
@@ -139,6 +139,20 @@ def browser_texts(tool: str, inp: dict) -> list[str]:
     return [t for t in out if t]
 
 
+def reads_private_dir(value: str) -> bool:
+    """Recognize literal, home-relative and configured private paths in tool arguments."""
+    from common import private_dir
+
+    value = value.replace("\\", "/")
+    roots = {Path.home() / ".config/job-harness", private_dir()}
+    for root in roots:
+        for path in {str(root), str(root.resolve())}:
+            if re.search(r"(?<![\w./-])" + re.escape(path) + r"(?=$|[/\s'\";|&<>*])", value):
+                return True
+    return bool(re.search(r"(?<![\w./-])(?:~|\$HOME|\$\{HOME\})?/?\.config/job-harness(?=$|[/\s'\";|&<>*])"
+                          r"|\$(?:\{JOB_PRIVATE_DIR\}|JOB_PRIVATE_DIR\b)", value))
+
+
 def main() -> None:
     try:
         data = json.load(sys.stdin)
@@ -147,6 +161,16 @@ def main() -> None:
     tool, inp = data.get("tool_name", ""), data.get("tool_input", {}) or {}
     CURRENT.update(tool=tool, input=inp if isinstance(inp, dict) else {})
     touched = ""
+    path_fields = ("file_path", "path", "glob") + (("pattern",) if tool == "Glob" else ())
+    if tool in ("Read", "Grep", "Glob", "Write", "Edit", "MultiEdit", "NotebookEdit") and any(
+            reads_private_dir(str(inp.get(k) or "")) for k in path_fields + ("notebook_path",)):
+        block("The private harness directory holds signing material and is for the person only.")
+    if tool == "Bash":
+        cmd = str(inp.get("command", "")).replace("\\\n", " ")
+        if reads_private_dir(cmd):              # reading OR writing: a forged permit or key is as bad as a leaked one
+            block("The private harness directory holds signing material and is for the person only.")
+        if re.search(r"\b(?:job(?:\.cmd)?['\"]?\s+['\"]?passphrase['\"]?|passphrase\.py['\"]?)\s+['\"]?set\b", cmd):
+            block("Only the person may run `job passphrase set` in their own terminal.")
     try:                                   # installed as a plugin: other projects are left alone, but `job ...` is always gated
         from common import plugin_mode, workspace
         if plugin_mode() and not workspace(ROOT) and not (tool == "Bash" and JOB_CMD.search(str(inp.get("command", "")))):
@@ -176,9 +200,7 @@ def main() -> None:
         if SECRET_DIR.search(slashed) and SECRET_DIR_READ.search(cmd):
             block("Do not read browser profiles or SSH/AWS keys: they hold session cookies and credentials.")
         if SIGN.search(cmd.replace("\\\n", " ")) and ("--by-agent" not in cmd or "--confirm" in cmd):
-            block("Human signatures are given by the person: they run `job sign <slug> <id>` in their terminal, "
-                  f"or `! {'job' if 'plugins' in HARNESS.parts else 'bin/job'} sign <slug> <id> --confirm <slug>` in Claude Code. "
-                  "Show them the command and wait.")
+            block("The person signs in the local panel (Profile → Approvals) or runs `job sign <slug> <id>` in their own terminal.")
         if DELETE_SHELL.search(cmd):
             block("The harness never deletes candidate data.")
         touched = shell_writes(cmd)

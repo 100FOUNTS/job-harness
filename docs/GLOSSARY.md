@@ -38,7 +38,7 @@ Words used in this project, in plain language.
 
 **Seal.** The fingerprint (sha256) of the files an approval covers. If one of those files changes after you approved it, the seal breaks: the approval stops counting, and submissions stop until you sign again.
 
-**Sign.** To make an approval official. Claude signs the ordinary approvals with `job sign ... --by-agent` after your OK in the chat, and writes your words in the note. You sign `go-live` yourself with `job sign <slug> <id>`, or inside Claude Code with `! job sign <slug> <id> --confirm <slug>`.
+**Sign.** To make an approval official. Claude signs the ordinary approvals with `job sign ... --by-agent` after your OK in the chat, and writes your words in the note. Set your passphrase once with `job passphrase set` in your terminal. Use it to sign `go-live` in the local panel under **Profile → Approvals** or with `job sign <slug> <id>` in your terminal. A new go-live approval seals the submission code and candidate files.
 
 **Candidate backup.** A compressed snapshot of the candidates folder, including `jobs.db`. `job backup list` shows up to five snapshots and `job backup restore NAME --to DIR` extracts one into a new folder outside the candidates folder.
 

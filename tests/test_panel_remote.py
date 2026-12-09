@@ -86,6 +86,7 @@ class RemoteBase(PanelBase):
         import panel
         self.panel = panel
         self.auth = self.home / ".config" / "job-harness" / "panel_auth.json"
+        os.environ["JOB_PRIVATE_DIR"] = str(self.auth.parent)          # the private folder inside this fake home
         panel_rec = panel.hash_password(PASSWORD)
         self.auth.parent.mkdir(parents=True)
         self.auth.write_text(json.dumps(panel_rec))

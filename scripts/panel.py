@@ -84,6 +84,8 @@ from typing import Any
 
 import osutil
 import suggest
+import passphrase as credentials
+from passphrase import PBKDF2_ITERATIONS, hash_password, verify_password
 from common import cand_dir, list_candidates, read_json, setting
 from status import summary
 from tracker import OUTCOMES, PENDING, SENT, calibrate, followups, load, sent_date, set_note, set_status
@@ -637,7 +639,6 @@ SLOW_DELAY = 2.0                          # while the global failure count is ex
 PW_CHECKS = 4                             # most scrypt checks running at once (each takes ~16 MiB and some tens of ms)
 PW_WAIT = 20.0                            # seconds a login may queue for a password-check slot before it is told to retry
 MIN_PASSWORD = 10
-SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1, "dklen": 32}
 PROXY_HEADERS = ("Cf-Connecting-Ip", "Cf-Ray", "X-Forwarded-For")      # what a request through the tunnel carries
 TUNNEL_TIMEOUT = 40.0
 CLOUDFLARED_HELP = ("cloudflared is not installed. macOS: brew install cloudflared. Other systems: "
@@ -648,39 +649,6 @@ def auth_file() -> Path:
     from common import private_dir
     return private_dir() / "panel_auth.json"
 
-
-PBKDF2_ITERATIONS = 600_000                # OWASP's figure for PBKDF2-HMAC-SHA256
-
-
-def hash_password(password: str, salt: bytes | None = None, algo: str | None = None) -> dict[str, Any]:
-    """scrypt when this Python has it; PBKDF2-HMAC-SHA256 otherwise (macOS's own Python 3.9 is built on LibreSSL, which
-    has no scrypt). The record says which, so a password set with one still verifies after a Python upgrade."""
-    salt = salt or os.urandom(16)
-    algo = algo or ("scrypt" if hasattr(hashlib, "scrypt") else "pbkdf2_sha256")
-    if algo == "scrypt":
-        return {"version": 1, "algo": "scrypt", **SCRYPT, "salt": salt.hex(),
-                "hash": hashlib.scrypt(password.encode("utf-8"), salt=salt, **SCRYPT).hex()}
-    return {"version": 1, "algo": "pbkdf2_sha256", "iterations": PBKDF2_ITERATIONS, "salt": salt.hex(),
-            "hash": hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS).hex()}
-
-
-def verify_password(password: str, rec: dict[str, Any] | None) -> bool:
-    """Constant-time check against a stored record; anything malformed (or scrypt on a Python without it) is simply 'no'."""
-    try:
-        want, salt = bytes.fromhex(rec["hash"]), bytes.fromhex(rec["salt"])     # type: ignore[index]
-        if rec.get("algo", "scrypt") == "pbkdf2_sha256":                         # type: ignore[union-attr]
-            it = int(rec["iterations"])                                          # type: ignore[index]
-            if not 100_000 <= it <= 10_000_000:
-                return False
-            got = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, it)
-        else:
-            params = {k: int(rec[k]) for k in ("n", "r", "p", "dklen")}        # type: ignore[index]
-            if not (2 <= params["n"] <= 2 ** 16 and 1 <= params["r"] <= 16 and 1 <= params["p"] <= 4 and 16 <= params["dklen"] <= 64):
-                return False
-            got = hashlib.scrypt(password.encode("utf-8"), salt=salt, **params)
-    except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
-        return False
-    return hmac.compare_digest(got, want)
 
 
 def load_auth() -> dict[str, Any] | None:
@@ -1137,6 +1105,29 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
+def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[str, Any]:
+    import gates
+
+    records = list(reversed(gates.load_all(slug)))
+    pending = [g for g in records if g["status"] == "pending"]
+    if summary:
+        return {"pending": len(pending)}
+    recent = sorted((g for g in records if g["status"] in ("signed", "rejected")),
+                    key=lambda g: ((g.get("rejected") or g.get("signed_by") or {}).get("date") or
+                                   g.get("requested", "")), reverse=True)[:10]
+    approvals = []
+    for g in pending + recent:
+        ok, broken = gates.seals_ok(slug, g)
+        signed = g.get("signed_by") or {}
+        approvals.append({k: g[k] for k in ("id", "type", "status", "description", "files")} |
+                         {"code": g.get("code", {}), "checklist": gates.checklist(slug, g).splitlines(),
+                          "seal_ok": ok, "broken": broken, "rejected": g.get("rejected"),
+                          "signed_by": {k: signed[k] for k in ("by", "method", "via", "date", "harness_version")
+                                        if k in signed}})
+    return {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
+            "passphrase_set": credentials.configured()}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a: Any) -> None:  # quiet: also keeps the token (in the first request's URL) out of any log
         pass
@@ -1270,6 +1261,31 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def can_decide_approvals(self) -> bool:
+        return (not LAN and not REMOTE and self.client_address[0] == "127.0.0.1"
+                and not any(self.headers.get(h) is not None for h in PROXY_HEADERS))
+
+    def post_approval(self, slug: str, body: dict[str, Any]) -> None:
+        import gates
+
+        gid = body.get("id")
+        signing = self.path == "/sign"
+        value = body.get("passphrase") if signing else body.get("note", "")
+        if not isinstance(gid, str) or not gid or not isinstance(value, str):
+            return self.json({"ok": False, "reason": "input", "error": "Invalid approval input."}, 400)
+        try:
+            with WRITE:
+                if signing:
+                    gates.sign_with_passphrase(slug, gid, value, "panel")
+                else:
+                    gates.reject(slug, gid, value, pending_only=True)
+        except credentials.Refused as e:
+            return self.json({"ok": False, "reason": e.reason, "error": str(e)},
+                             {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
+        except SystemExit as e:
+            return self.json({"ok": False, "reason": "changed", "error": str(e)}, 409)
+        return self.json({"ok": True})
+
     def do_GET(self) -> None:
         u = urllib.parse.urlparse(self.path)
         if self.is_remote():
@@ -1300,6 +1316,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(self.page_data(slug))
         if u.path == "/api/job":
             return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
+        if u.path == "/api/approvals":
+            return self.json(approvals_data(slug, self.can_decide_approvals(), q.get("summary") == ["1"]))
         if u.path == "/api/profile":
             from candidate_profile import profile
             return self.json(profile(slug, ui_lang(slug, q.get("lang", [""])[0])))
@@ -1329,6 +1347,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.post_login()
         length = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(length) if 0 < length <= MAX_BODY else b""      # read it before any answer: a refusal must not reset the connection
+        if urllib.parse.urlparse(self.path).path in ("/sign", "/reject") and not self.can_decide_approvals():
+            return self.json({"ok": False, "reason": "local",
+                              "error": "Open the panel on 127.0.0.1 without --lan or --remote to decide approvals."}, 403)
         if remote:
             if not self.session_ok():
                 return self.json({"ok": False, "error": "Login required."}, 401)
@@ -1354,6 +1375,8 @@ class Handler(BaseHTTPRequestHandler):
         slug, key = body.get("slug"), body.get("key")
         if slug not in list_candidates():
             return self.send(404, b"unknown candidate")
+        if self.path in ("/sign", "/reject"):
+            return self.post_approval(slug, body)
         try:
             if self.path == "/status":
                 status = DROP_STATUS.get(body.get("column"), body.get("status"))

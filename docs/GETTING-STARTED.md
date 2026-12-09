@@ -67,7 +67,7 @@ At some points Claude shows you what it wants to settle (your target tracks, you
 
 - **Say OK in the chat** (for example "OK, the master documents look right"). Claude then signs the approval itself and records your words. You do not type any command.
 - Claude never signs on its own initiative.
-- One approval is different: **go-live**, which would allow the harness to *submit* applications. Only you sign it. You do not need it for the normal flow, where you click Apply yourself. If you ever want it, Claude shows you what you are signing and tells you what to type. **(not confirmed)** The command is typed inside the Code tab with a leading `!` (`! job sign <name> <id> --confirm <name>`); the documentation I checked describes `!` for the terminal version of Claude Code and does not say it works in the desktop Code tab. If it does not, run `job sign <name> <id>` in a normal terminal and type your name when asked.
+- One approval is different: **go-live**, which would allow the harness to *submit* applications. Only you sign it. You do not need it for the normal flow, where you click Apply yourself. Set your passphrase once with `job passphrase set` in your terminal. Review and sign in **Profile → Approvals** in the local panel, or run `job sign <name> <id>` in your terminal and enter the passphrase.
 
 If Claude asks permission to run a command or edit a file (a permission prompt), that is Claude Code's normal safety check, not the harness. Reading files and running `job ...` commands are expected. See [TROUBLESHOOTING](TROUBLESHOOTING.md) for which to approve.
 

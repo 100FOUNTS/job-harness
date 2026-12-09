@@ -519,6 +519,7 @@ td.r, th.r { text-align: right; }
   <div class="brand"><div class="mark" aria-hidden="true">jh</div><div><b data-i18n="app.title"></b><small id="sub"></small></div></div>
   <label class="field"><span data-i18n="hdr.candidate"></span> <select id="cand"></select></label>
   <span class="pill" id="state" role="status" tabindex="0"></span>
+  <button class="btn" id="approvals-badge" type="button" hidden></button>
   <div class="tabs" role="tablist" data-i18n-attr="aria-label:hdr.views">
     <button class="tab" role="tab" id="tab-board" data-view="board" data-i18n="tab.board"></button>
     <button class="tab" role="tab" id="tab-funnel" data-view="funnel" data-i18n="tab.funnel"></button>
@@ -890,6 +891,24 @@ const TR = {
   "prof.sensitive.tip": ["Sensitive: only used in a field that asks, and only you can word it.", "Sensible: solo se usa en un campo que la pida, y solo tú puedes redactarla."], "prof.unanswered.tip": ["Not answered yet", "Aún sin respuesta"],
   "prof.answers.hint": ["Highlighted = sensitive. List them in the terminal with <code>job answer {slug} gaps</code>.", "Resaltadas = sensibles. Lístalas en la terminal con <code>job answer {slug} gaps</code>."],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
+  "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
+  "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
+  "appr.intact": ["Seal intact", "Sello intacto"],
+  "appr.empty": ["No approvals yet.", "Aún no hay aprobaciones."],
+  "appr.passphrase": ["Passphrase", "Frase secreta"],
+  "appr.sign": ["Sign", "Firmar"], "appr.reject": ["Reject", "Rechazar"],
+  "appr.note": ["Rejection note (optional)", "Motivo del rechazo (opcional)"],
+  "appr.setup": ["Run `job passphrase set` in your terminal to sign.", "Ejecuta `job passphrase set` en tu terminal para firmar."],
+  "appr.local": ["Open the panel on 127.0.0.1 without LAN or remote mode to decide approvals.", "Abre el panel en 127.0.0.1 sin modo LAN ni remoto para decidir las aprobaciones."],
+  "appr.incorrect": ["Incorrect passphrase.", "Frase secreta incorrecta."],
+  "appr.locked": ["Too many attempts. Try again in 15 minutes.", "Demasiados intentos. Vuelve a intentarlo en 15 minutos."],
+  "appr.input": ["Invalid approval input.", "Los datos de aprobación no son válidos."],
+  "appr.changed": ["This approval changed. Refresh and review it again.", "Esta aprobación cambió. Actualiza la página y vuelve a revisarla."],
+  "appr.error": ["Could not load or update approvals.", "No se pudieron cargar o actualizar las aprobaciones."],
+  "appr.pending": ["Pending", "Pendiente"], "appr.signed": ["Signed", "Firmada"], "appr.rejected": ["Rejected", "Rechazada"],
+  "appr.human": ["Person", "Persona"], "appr.agent": ["Agent", "Agente"],
+  "appr.panel": ["Panel", "Panel"], "appr.terminal": ["Terminal", "Terminal"],
+  "appr.legacy": ["Earlier signature", "Firma anterior"],
   "appr.master-docs": ["Master documents", "Documentos base"], "appr.profile-changes": ["Profile changes (SEEK, LinkedIn)", "Cambios de perfil (SEEK, LinkedIn)"], "appr.targets": ["Targets (tracks and searches)", "Objetivos (líneas y búsquedas)"],
   "appr.report": ["Daily report", "Reporte diario"], "appr.go-live": ["Go-live: allow submissions", "Go-live: permitir envíos"],
   "appr.st.valid": ["Signed", "Firmada"], "appr.st.pending": ["Waiting for a signature", "Esperando una firma"], "appr.st.broken": ["Seal broken", "Sello roto"], "appr.st.none": ["Not asked yet", "Aún no se pide"],
@@ -1988,16 +2007,86 @@ function vBind() {
 /* ---------- profile ---------- */
 const MARK = {ok: "✓", todo: "!", info: "i"};
 const APPROVAL_TAG = {valid: ["appr.st.valid", "on"], pending: ["appr.st.pending", ""], broken: ["appr.st.broken", ""], none: ["appr.st.none", ""]};
+let approvalFocus = false;
+async function fetchApprovals(slug, summary = false) {
+  const r = await fetch(`/api/approvals?slug=${encodeURIComponent(slug)}${summary ? "&summary=1" : ""}`);
+  if (!r.ok) throw new Error(t("appr.error"));
+  return r.json();
+}
+function approvalBadge(A) {
+  const badge = $("#approvals-badge");
+  badge.hidden = !A?.pending;
+  badge.textContent = A?.pending ? t("appr.waiting", {n: A.pending}) : "";
+}
+async function refreshApprovalBadge() {
+  const slug = D.slug;
+  const A = await fetchApprovals(slug, true).catch(() => null);
+  if (D.slug === slug) approvalBadge(A);
+}
+function approvalSection(A) {
+  const items = A?.approvals.map(a => {
+    const signer = a.signed_by;
+    const who = signer.by ? [t("appr." + signer.by), signer.method ? t("appr.passphrase") : signer.by === "human" ? t("appr.legacy") : "",
+      signer.via ? t("appr." + signer.via) : "", signer.date].filter(Boolean).join(" · ") : "";
+    const actions = a.status === "pending" && A.can_decide ? `<form data-approval="${esc(a.id)}">
+      ${A.passphrase_set && a.seal_ok ? `<label class="field">${esc(t("appr.passphrase"))}
+        <input type="password" autocomplete="current-password"></label>
+        <button type="submit" class="btn" value="sign">${esc(t("appr.sign"))}</button>` : ""}
+      <label class="field">${esc(t("appr.note"))} <input type="text"></label>
+      <button type="submit" class="btn" value="reject">${esc(t("appr.reject"))}</button>
+      <p role="status" class="note"></p></form>` : "";
+    return `<article><h3>${esc(a.id)} <span class="tag">${esc(t("appr." + a.status))}</span></h3>
+      <p>${esc(a.description)}</p>
+      <span class="tag ${a.seal_ok ? "on" : ""}">${esc(t(a.seal_ok ? "appr.intact" : "appr.st.broken"))}</span>
+      <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.checklist.join("\n"))}</pre>
+      ${who ? `<p>${esc(who)}</p>` : ""}
+      ${a.rejected ? `<p>${esc([a.rejected.date, a.rejected.note].filter(Boolean).join(" · "))}</p>` : ""}
+      ${actions}</article>`;
+  }).join("");
+  return `<section class="panel" id="approvals" tabindex="-1"><h2>${esc(t("prof.approvals"))}</h2>
+    ${A && A.pending && (!A.can_decide || !A.passphrase_set) ? `<p>${esc(t(A.can_decide ? "appr.setup" : "appr.local"))}</p>` : ""}
+    ${items || `<p>${esc(t(A ? "appr.empty" : "appr.error"))}</p>`}</section>`;
+}
+$("#approvals-badge").addEventListener("click", () => {
+  approvalFocus = true;
+  S.view = "profile"; save(); render();
+});
+document.addEventListener("submit", async e => {
+  const form = e.target;
+  if (!form.matches("[data-approval]")) return;
+  e.preventDefault();
+  const slug = D.slug, sign = e.submitter?.value !== "reject";
+  const password = form.querySelector('input[type="password"]');
+  if (sign && !password) return;
+  const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value};
+  if (password) password.value = "";
+  const buttons = Array.from(form.querySelectorAll("button"));
+  buttons.forEach(b => { b.disabled = true; });
+  try {
+    await post(sign ? "/sign" : "/reject", {id: form.dataset.approval, ...body});
+    if (slug === D.slug && S.view === "profile") { approvalFocus = true; render(); }
+  } catch (err) {
+    form.querySelector("[role=status]").textContent = t("appr." + (err.data?.reason || "error"));
+    if (sign) password.focus();
+  } finally {
+    buttons.forEach(b => { b.disabled = false; });
+  }
+});
+
 async function profileView() {
   $("#main").innerHTML = `<div class="page"><section class="panel"><div class="skeleton" style="width:40%"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></section></div>`;
   $("#keys").innerHTML = "";
+  const slug = D.slug;
+  const approvals = fetchApprovals(slug).catch(() => null);
   let P;
   try {
-    const r = await fetch(`/api/profile?slug=${encodeURIComponent(D.slug)}&lang=${LANG}`);
+    const r = await fetch(`/api/profile?slug=${encodeURIComponent(slug)}&lang=${LANG}`);
     if (!r.ok) throw new Error(t("err.http", {n: r.status}));
     P = await r.json();
   } catch (err) { $("#main").innerHTML = `<div class="page"><section class="panel"><p class="note">${te("prof.err", {x: err.message, slug: D.slug})}</p></section></div>`; return; }
-  if (S.view !== "profile") return;
+  const A_ = await approvals;
+  if (S.view !== "profile" || D.slug !== slug) return;
+  approvalBadge(A_);
   const profileText = (prefix, code, fallback) => I18N.en[prefix + code] ? t(prefix + code) : fallback;
   const tipAttr = code => I18N.en["prof.tip." + code] ? ` title="${esc(t("prof.tip." + code))}"` : "";
   const I = P.identity, pr = P.progress, tags = (a, empty) => a && a.length ? `<div class="tags actions" style="gap:6px">${a.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>` : `<span style="color:var(--muted)">${esc(empty || t("prof.none"))}</span>`;
@@ -2031,7 +2120,7 @@ async function profileView() {
     <p style="margin:0"><b class="num">${esc(t("prof.answers.n", {a: A.answered, b: A.total}))}</b> ${esc(t("prof.answers.have"))}${A.unanswered.length ? " " + esc(t("prof.answers.stop")) : ""}</p>
     ${A.unanswered.length ? `<div class="tags actions" style="gap:6px">${A.unanswered.map(g => `<span class="tag ${g.sensitive ? "flag" : ""}" title="${esc(g.sensitive ? t("prof.sensitive.tip") : t("prof.unanswered.tip"))}">${esc(g.question)}</span>`).join("")}</div>
       <p style="margin:0;color:var(--muted);font-size:12px">${te("prof.answers.hint", {slug: D.slug})}</p>` : ""}</section>`;
-  const appr = `<section class="panel"><h2>${esc(t("prof.approvals"))}</h2><div class="scroll"><table><thead><tr><th>${esc(t("prof.th.what"))}</th><th>${esc(t("prof.th.state"))}</th><th>${esc(t("prof.th.ref"))}</th></tr></thead><tbody>${P.approvals.map(a => `<tr><td${tipAttr(a.code ?? a.type)}>${esc(profileText("appr.", a.code ?? a.type, a.title || a.type))}</td>
+  const appr = `<section class="panel"><h2>${esc(t("appr.requirements"))}</h2><div class="scroll"><table><thead><tr><th>${esc(t("prof.th.what"))}</th><th>${esc(t("prof.th.state"))}</th><th>${esc(t("prof.th.ref"))}</th></tr></thead><tbody>${P.approvals.map(a => `<tr><td${tipAttr(a.code ?? a.type)}>${esc(profileText("appr.", a.code ?? a.type, a.title || a.type))}</td>
       <td><span class="tag ${APPROVAL_TAG[a.status][1]}">${esc(t(APPROVAL_TAG[a.status][0]))}</span></td><td class="num">${esc([a.id, a.date].filter(Boolean).join(" · ") || "—")}</td></tr>`).join("")}</tbody></table></div></section>`;
   const L = P.state.limits;
   const stages = `<section class="panel"><h2>${esc(t("prof.steps"))}</h2><div class="scroll"><table><thead><tr><th>${esc(t("prof.th.step"))}</th><th>${esc(t("prof.th.state"))}</th><th>${esc(t("prof.th.note"))}</th></tr></thead><tbody>${Object.entries(P.state.stages).map(([k, v]) => `<tr><td${tipAttr(k === "6" ? "dry-run" : k === "7" ? "go-live" : "")}>${esc(k + ". " + profileText("stage.name.", v.code ?? k, v.name))}</td><td><span class="tag ${v.status === "done" ? "on" : ""}">${esc(I18N.en["stage." + v.status] ? t("stage." + v.status) : v.status)}</span></td><td style="color:var(--muted)">${esc(v.summary)}</td></tr>`).join("") || `<tr><td colspan="3" style="color:var(--muted)">${te("prof.nosteps", {slug: D.slug})}</td></tr>`}</tbody></table></div>
@@ -2041,7 +2130,8 @@ async function profileView() {
       <span>${esc(t("prof.packages"))}</span><span><span class="path">${esc(F.packages)}</span></span><span>${esc(t("prof.masters"))}</span><span>${D_.master_pdfs.length ? tags(D_.master_pdfs) : esc(t("prof.nonebuilt"))}</span>
       ${D_.missing.length ? `<span>${esc(t("prof.missing"))}</span><span>${tags(D_.missing)}</span>` : ""}</div>
     <p style="margin:0;color:var(--muted);font-size:12px">${esc(t("prof.private"))}</p></section>`;
-  $("#main").innerHTML = `<div class="page">${head}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
+  $("#main").innerHTML = `<div class="page">${head}${approvalSection(A_)}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
+  if (approvalFocus) { approvalFocus = false; $("#approvals").focus(); }
 }
 
 /* ---------- improve profile ---------- */
@@ -2226,6 +2316,7 @@ function render() {
   document.body.dataset.view = S.view;
   if (S.view !== "visits") vDestroyMap();
   header(); filters(); todayTiles(); coffee();
+  if (S.view !== "profile") refreshApprovalBadge();
   if (S.view === "visits") visitsView(); else if (S.view === "board") board(); else if (S.view === "funnel") funnel(); else if (S.view === "companies") companiesView(); else if (S.view === "profile") profileView(); else if (S.view === "improve") improveView(); else droppedView();
   $("#today").hidden = S.view === "dropped" || S.view === "companies" || S.view === "profile" || S.view === "improve" || S.view === "visits";
   $("#addbar").hidden = S.view !== "board";
