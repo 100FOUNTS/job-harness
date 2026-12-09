@@ -201,7 +201,8 @@ class PhaseOneTests(PanelBase):
         home = self.tmp / "home"
         (home / "Desktop").mkdir(parents=True)
         with patch.object(Path, "home", return_value=home):
-            for system in ("Darwin", "Windows", "Linux"):
+            # A Windows host cannot check POSIX modes or paths of the other systems
+            for system in (("Windows",) if os.name == "nt" else ("Darwin", "Windows", "Linux")):
                 with self.subTest(system=system), patch.object(launcher.platform, "system", return_value=system):
                     entries = launcher.shortcuts()
                     first = next(iter(entries))
@@ -227,6 +228,6 @@ class PhaseOneTests(PanelBase):
     def test_panel_script_parses(self):
         html = panel.PAGE.read_text(encoding="utf-8")
         js = re.search(r"<script>(.*?)</script>", html, re.S)[1]
-        result = subprocess.run(["node", "--check"], input=js, capture_output=True, text=True)
+        result = subprocess.run(["node", "--check"], input=js, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('data-seal-warning ${track_seal ? "" : "hidden"}', js)

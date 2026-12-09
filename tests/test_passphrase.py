@@ -47,7 +47,8 @@ class TestPassphrase(Base):
             self.assertFalse(passphrase.configured())
         self.set_phrase()
         self.assertNotIn(PHRASE, passphrase.password_file().read_text())
-        self.assertEqual(stat.S_IMODE(passphrase.password_file().stat().st_mode), 0o600)
+        if os.name != "nt":                     # Windows has no POSIX file modes
+            self.assertEqual(stat.S_IMODE(passphrase.password_file().stat().st_mode), 0o600)
         self.assertTrue(passphrase.verify(PHRASE))
 
     def test_persistent_rate_limit(self):
@@ -75,7 +76,8 @@ class TestPassphrase(Base):
         self.assertEqual((sig["by"], sig["method"], sig["via"]), ("human", "passphrase", "terminal"))
         self.assertEqual(len(sig["mac"]), 64)
         self.assertEqual(len(passphrase.sign_key()), 32)
-        self.assertEqual(stat.S_IMODE((passphrase.private_dir() / "sign_key").stat().st_mode), 0o600)
+        if os.name != "nt":                     # Windows has no POSIX file modes
+            self.assertEqual(stat.S_IMODE((passphrase.private_dir() / "sign_key").stat().st_mode), 0o600)
         self.assertTrue(gates.valid_approval("ana", "go-live")[0])
         sig["mac"] = "0" * 64
         gates.write(rec.copy())

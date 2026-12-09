@@ -118,7 +118,7 @@ class TestCommands(Base):
 
     def test_prompt_is_the_brief_without_frontmatter_plus_the_paths(self):
         self.go("--engine", "codex")
-        prompt = self.session_calls()[0][0][-1]
+        prompt = self.session_calls()[0][0][-1].replace("\\", "/")      # Windows paths use backslashes
         self.assertIn("hiring manager", prompt)
         self.assertNotIn("name: tailor-reviewer", prompt)
         self.assertNotIn("tools: Read, Bash", prompt)

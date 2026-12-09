@@ -109,7 +109,7 @@ def inputs(slug: str, key: str, folder: Path, write: bool) -> dict[str, Path]:
     ad = tailored / "ad.txt"
     text = ad_text(slug, key)
     if text and write:
-        ad.write_text(text + "\n", encoding="utf-8", newline="\n")
+        ad.write_bytes((text + "\n").encode("utf-8"))
     if not text and not ad.is_file():
         raise ReviewError(f"No ad text saved for {key} (jobs.db has no description). Save it to {ad} and run again.")
     found["ad"] = ad
@@ -215,7 +215,7 @@ def run_review(slug: str, key: str, engine: str | None = None, dry: bool = False
     if r.returncode != 0 or not answer:
         raise ReviewError(f"The {chosen} session failed (exit {r.returncode}). " + ((r.stderr or "").strip()[-400:] or "No output."))
     out = folder / "tailored" / f"review-{chosen}.md"
-    out.write_text(answer + "\n", encoding="utf-8", newline="\n")
+    out.write_bytes((answer + "\n").encode("utf-8"))
     print(answer)
     print(f"\nSaved to {out}", file=sys.stderr)
     return out
@@ -228,7 +228,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engine", choices=ENGINES); ap.add_argument("--dry", action="store_true", help="print the command, write nothing")
     a = ap.parse_args(argv)
     if not a.engine and not a.dry and a.key in approval_ids(a.slug):       # the older `job review <slug> <approval id>`
-        os.execv(sys.executable, [sys.executable, str(ROOT / "scripts" / "gates.py"), a.slug, "review", a.key])
+        argv = [sys.executable, str(ROOT / "scripts" / "gates.py"), a.slug, "review", a.key]
+        if os.name == "nt":                     # os.execv on Windows would return 0 at once
+            sys.exit(subprocess.call(argv))
+        os.execv(argv[0], argv)
         return 0
     try:
         run_review(a.slug, a.key, a.engine, a.dry)

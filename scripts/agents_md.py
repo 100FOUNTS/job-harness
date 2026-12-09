@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         print("CLAUDE.md and AGENTS.md are up to date.")
         return 0
     for path, text in outputs().items():
-        path.write_text(text, encoding="utf-8", newline="\n")
+        path.write_bytes(text.encode("utf-8"))      # LF on every OS (write_text has no newline= before Python 3.10)
         print(f"wrote {path.name}")
     return 0
 

@@ -145,9 +145,11 @@ def reads_private_dir(value: str) -> bool:
 
     value = value.replace("\\", "/")
     roots = {Path.home() / ".config/job-harness", private_dir()}
+    flags = re.I if os.name == "nt" else 0         # Windows paths: either slash, any case (C:\Users == c:/users)
     for root in roots:
         for path in {str(root), str(root.resolve())}:
-            if re.search(r"(?<![\w./-])" + re.escape(path) + r"(?=$|[/\s'\";|&<>*])", value):
+            path = path.replace("\\", "/")
+            if re.search(r"(?<![\w./-])" + re.escape(path) + r"(?=$|[/\s'\";|&<>*])", value, flags):
                 return True
     return bool(re.search(r"(?<![\w./-])(?:~|\$HOME|\$\{HOME\})?/?\.config/job-harness(?=$|[/\s'\";|&<>*])"
                           r"|\$(?:\{JOB_PRIVATE_DIR\}|JOB_PRIVATE_DIR\b)", value))

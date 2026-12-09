@@ -70,8 +70,17 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py"}
 
 
+def replace_with(argv):
+    """Run argv in this terminal and end with its exit code. POSIX: exec (same process). Windows: os.execv starts a new
+    process and this one exits at once with 0, which loses the exit code and ends a stdio MCP server for its client."""
+    if os.name == "nt":
+        import subprocess
+        sys.exit(subprocess.call(argv))
+    os.execv(argv[0], argv)
+
+
 def run(script, args):
-    os.execv(sys.executable, [sys.executable, str(S / script), *args])  # same terminal: human signatures need it
+    replace_with([sys.executable, str(S / script), *args])  # same terminal: human signatures need it
 
 
 def main():
@@ -94,7 +103,7 @@ def main():
             run("mcp_register.py" if rest else "mcp_server.py", rest)
     elif cmd == "test":
         os.chdir(ROOT)
-        os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", "tests", *rest])
+        replace_with([sys.executable, "-m", "unittest", "discover", "tests", *rest])
     else:
         sys.exit(f"Unknown command: {' '.join(argv)}\nRun `job help`.")
 

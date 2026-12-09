@@ -446,7 +446,7 @@ class PageTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is unavailable")
     def test_panel_script_parses(self):
-        result = subprocess.run(["node", "--check"], input=self.script(), capture_output=True, text=True)
+        result = subprocess.run(["node", "--check"], input=self.script(), capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_review_view_is_wired_in_and_every_string_has_both_languages(self):
@@ -464,7 +464,7 @@ class PageTests(unittest.TestCase):
         code = esc + fn + """
           const out = mdLite("# Title\\n\\n- one **bold** `code`\\n- [ok](https://example.org/x) [bad](javascript:alert(1))\\n\\n<script>alert(1)</script>");
           console.log(JSON.stringify(out));"""
-        out = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout)
+        out = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
         self.assertIn("<h4>Title</h4>", out)
         self.assertIn("<b>bold</b>", out)
         self.assertIn('<a href="https://example.org/x"', out)

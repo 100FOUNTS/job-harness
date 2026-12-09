@@ -51,6 +51,7 @@ class Base(unittest.TestCase):
 
 
 class TestInstall(Base):
+    @unittest.skipIf(os.name == "nt", "Windows copies the skills (tested with os_name patched); these check POSIX links")
     def test_codex_is_namespaced_and_linked(self):
         si.install_agent("codex", False, self.src)
         link = self.home / ".agents/skills/job-harness-job-a"
@@ -59,6 +60,7 @@ class TestInstall(Base):
         self.assertTrue((self.home / ".agents/skills/job-harness-job-b/references/r.md").is_file())     # the whole folder is linked
         self.assertEqual(set(self.record()["codex"]["items"]), {"job-harness-job-a", "job-harness-job-b"})
 
+    @unittest.skipIf(os.name == "nt", "Windows copies the skills (tested with os_name patched); these check POSIX links")
     def test_opencode_and_gemini_keep_plain_folder_names(self):
         si.install_agent("opencode", False, self.src)
         si.install_agent("gemini", False, self.src)
@@ -87,6 +89,7 @@ class TestInstall(Base):
         self.assertFalse((self.private / "skills_installed.json").exists())
         self.assertTrue((self.src / "job-a" / "SKILL.md").is_file())       # the source is never touched through the link
 
+    @unittest.skipIf(os.name == "nt", "Windows copies the skills (tested with os_name patched); these check POSIX links")
     def test_remove_keeps_a_link_that_the_person_replaced_with_a_folder(self):
         si.install_agent("gemini", False, self.src)
         link = self.home / ".gemini/skills/job-a"
@@ -97,6 +100,7 @@ class TestInstall(Base):
         self.assertTrue((link / "mine.txt").is_file())
         self.assertTrue(any("kept    job-a" in line for line in lines))
 
+    @unittest.skipIf(os.name == "nt", "Windows copies the skills (tested with os_name patched); these check POSIX links")
     def test_dry_run_writes_nothing(self):
         lines = si.install_agent("codex", True, self.src)
         self.assertTrue(all(line.startswith("  would install") for line in lines))
@@ -146,6 +150,7 @@ class TestStatus(Base):
         self.assertIn("could not be confirmed", out)
         self.assertIn("AGENTS.md", out)
 
+    @unittest.skipIf(os.name == "nt", "Windows copies the skills (tested with os_name patched); these check POSIX links")
     def test_status_json_and_stale_link(self):
         with patch.object(si, "SKILLS", self.src):
             si.install_agent("codex", False, self.src)

@@ -156,7 +156,7 @@ def atomic_write(path, content):
     with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".job-mcp-", delete=False) as handle:
         temp = Path(handle.name)
     try:
-        temp.write_text(content, encoding="utf-8")
+        temp.write_bytes(content.encode("utf-8"))        # the line endings are already the file's own; text mode would double \r on Windows
         if path.exists():
             shutil.copymode(path, temp)
         os.replace(temp, path)
