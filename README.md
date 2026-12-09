@@ -159,7 +159,7 @@ Run `job setup`, then:
 One guide per app, with its support level, install steps, sign-in and a safety note:
 [Claude Desktop](docs/apps/claude-desktop.md) · [Claude Code](docs/apps/claude-code.md) · [Codex app](docs/apps/codex-app.md) · [Codex CLI](docs/apps/codex-cli.md) · [OpenCode](docs/apps/opencode.md) · [Gemini CLI](docs/apps/gemini-cli.md) · [Cursor](docs/apps/cursor.md).
 
-The MCP tools and the browser tools are documented in [docs/MCP.md](docs/MCP.md).
+To connect from another computer, create a token with `job mcp token` and start `job mcp http --remote` (read-only by default). The MCP tools and the browser tools are documented in [docs/MCP.md](docs/MCP.md).
 </details>
 
 ## Quick start
@@ -311,6 +311,8 @@ Owner settings stay out of git. Put them in `.claude/settings.local.json` (a clo
 | `JOB_ENGINE` | `claude` (default) or `codex` for the agent-driven cycle |
 | `JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY` | Adds Adzuna as a source (free key) |
 | `JOB_BACKUP_DIR`, `JOB_UPDATE_CHECK=0`, `JOB_SUPPORT_URL` | Backup location, turn off update checks, change or hide (`""`) the panel's coffee button |
+
+**To stop everything:** create an empty file named `STOP` in `candidates/<slug>/`.
 
 ## Contributing
 Bug reports, broken-site reports, new sources and new countries are welcome:

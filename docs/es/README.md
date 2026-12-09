@@ -1,123 +1,305 @@
-# job-harness: guía rápida en español
+<div align="center">
 
-Esta es una guía corta. La documentación completa está en inglés: [README](../../README.md), [paso a paso sin terminal](../GETTING-STARTED.md), [glosario](../GLOSSARY.md) y [solución de problemas](../TROUBLESHOOTING.md).
+# job-harness
 
-## Qué es
-job-harness es una herramienta para **Claude Code** que te ayuda a buscar trabajo en **Australia**. Le das una carpeta con tu CV y tus certificados. Te ayuda a armar un perfil honesto y, todos los días, busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena y prepara un CV y una carta de presentación para las mejores. Tú abres el aviso, haces clic en Aplicar y subes los archivos.
+**Un asistente diario y honesto para buscar trabajo en Australia, hecho para Claude Code.**
 
-<p align="center"><img src="../assets/demo.gif" alt="Recorrido de 20 segundos por el panel con datos de ejemplo: detalle del aviso, descartar con Deshacer, qué lleva a entrevistas y lo descartado." width="900"><br><sub>20 segundos en el panel, con datos de ejemplo (la interfaz está en inglés).</sub></p>
+Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
 
-Además:
-- La ejecución diaria con agente guarda una copia de la carpeta de candidatos antes de escribir el registro. Usa `job backup` para crear una copia, `job backup list` para ver las copias y `job backup restore NAME --to DIR` para restaurar en una carpeta nueva fuera de la carpeta de candidatos. Se conservan las cinco copias más recientes en `~/.config/job-harness/backups` por defecto. Puedes definir `JOB_BACKUP_DIR` fuera del repositorio y de la carpeta de datos. Las copias incluyen `jobs.db` y excluyen los perfiles del navegador y las cachés de Python. Los perfiles de Playwright se guardan en `~/.config/job-harness/browser/<slug>`. Si el perfil anterior está bloqueado, cierra Chrome para permitir el traslado.
+[![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](../../LICENSE)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)
+![Hecho para Claude Code](https://img.shields.io/badge/built%20for-Claude%20Code-d97757.svg)
 
-- **Más fuentes, sin scraping.** Puedes seguir a empresas puntuales por sus feeds públicos de empleo en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, y sumar Adzuna con una clave gratuita. `job doctor` muestra las fuentes disponibles. Para agregar un portal o un país: [docs/ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
-- **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link (o el texto, si la página no se puede leer) en el panel. Lo puntúa, le prepara CV y carta y lo deja en *To apply*.
-- **Mejorar tu perfil.** `job gaps <nombre>` suma, en los avisos relevantes de los últimos 30 días (preseleccionados, en seguimiento y casi calzados), qué piden que tu CV no muestra, agrupado por tipo: licencias, certificados, chequeos y habilitaciones, membresías, herramientas y conocimientos. En cada grupo, *have it* (lo tienes pero el CV no lo dice: agrégalo donde sea verdad) y *gap* (un curso, licencia o proyecto por considerar) muestran en cuántos avisos aparece, en cuántos es *obligatorio* y cómo conseguirlo (cómo, duración, costo aproximado, enlace oficial) según el catálogo `reference/catalogue.json`. El examen médico previo, el control de drogas y alcohol y las referencias los organiza el empleador al contratar: salen en una sola línea, no como tarea. Las frases que parecen una credencial pero el catálogo no conoce aparecen al final. Nunca para rellenar palabras clave: nada entra al CV hasta que sea verdad. La pestaña *Mejorar perfil* del panel muestra lo mismo, y `/job-improve <nombre>` hace que Claude lo convierta en un plan ordenado (`improve.md`), te pregunte por lo que tienes y nunca anotaste y proponga agregar cosas al catálogo. Los lunes el reporte diario muestra las tres principales de cada tipo.
-- **Revisar tus filtros.** `job targets check <nombre>` revisa `targets.json`: frases que una exclusión deja inútiles, frases que un track anterior siempre se lleva, títulos aceptados pero siempre castigados, CVs que faltan y frases que ningún aviso reciente usó. `job nearmiss <nombre>` lista los avisos que el filtro descartó por poco (un año sobre el límite, parte de una frase, las exclusiones que más descartan); lo principal sale en el reporte de los lunes.
-- **Prioridad como lista.** En `targets.json`, `"priority": ["ai", "data", "software"]` (de mayor a menor) da el peso de cada track en el ranking (+5 por puesto por defecto, `priority_step`) en vez de un `rank_adjust` por track; el orden de `tracks` sigue decidiendo qué track se queda con un aviso. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) cambia los puntos por nivel para una persona; 0 lo apaga.
-- **Alertas rojas.** Marca sueldo bajo tu mínimo o bajo el mínimo legal, pruebas sin pago, trabajo solo a comisión, cobros por adelantado y otras señales de estafa, empleador oculto y avisos que se republican sin parar. Solo avisan: no descartan nada.
-- **Seguimientos.** A las postulaciones sin noticias en 10 días les prepara un borrador de email de seguimiento en su carpeta. Nunca lo envía por ti. A los 30 días sin noticias, `job track <nombre> stale` marca la postulación como sin respuesta (la corrida diaria lo hace; `--dry` solo las lista).
-- **Qué lleva a entrevistas.** Con 10 postulaciones con respuesta, la vista *Funnel* muestra la tasa de entrevistas por rango de puntaje, línea y fuente. `job eval <nombre>` comprueba si el puntaje predice entrevistas (AUC, por línea; necesita 5 entrevistas y 20 rechazos o silencios).
-- **Empresas para visitar en persona.** La pestaña *Visits* del panel ordena las empresas cuyos avisos calificaron en una ciudad (Perth, Adelaide o cualquiera que nombren tus avisos) por cantidad de avisos y mejor puntaje, las pone en un mapa (OpenStreetMap, gratis) y te deja marcar cada una: *fui*, *me recibieron* o *no me recibieron*, *entrevista*, *oferta*, con una nota y un contacto. Un embudo cuenta hasta dónde llegaron tus visitas. Las direcciones salen de `job visits <slug> locate` (aproximadas) o las escribes tú o Claude (`/job-visits <slug> <ciudad>` busca las direcciones oficiales y propone una ruta). En el celular, *Near me* las ordena por distancia.
-- **Estado y configuración local.** La cabecera indica si el sistema está trabajando, comprobando, listo o esperando una decisión. Desde ahí puedes abrir las aprobaciones y preguntas pendientes. En **Perfil → Configuración de postulaciones** puedes iniciar sesión en SEEK, ordenar las líneas y cambiar entre **Solo preparar** y **Postular automáticamente**. Para guardar el orden necesitas tu frase secreta. Si el cambio rompe el sello de go-live, puedes renovarlo y firmarlo al guardar. Para activar los envíos automáticos necesitas una aprobación go-live válida y tu frase secreta.
-- **Revisar.** La pestaña *Review* del panel (tecla `R`) es donde decides sobre lo que propone tu IA. *Preguntas*: lo que la corrida diaria no supo responder y lo que tu IA preguntó con `ask_person`, como formularios (una opción o texto libre); tu respuesta queda como `person via panel` con su fecha y la pregunta sale de la lista. *Propuestas*: los cambios a tus datos de perfil o a tus líneas objetivo se abren como una comparación campo por campo, y las de CV como una comparación por secciones contra tu CV base. **Approve** en una propuesta de perfil o de líneas escribe el cambio por código y pide la aprobación que corresponde: el panel nunca firma por ti, la firmas tú con tu frase en Perfil → Aprobaciones (si un go-live vigente sella ese archivo, se te avisa que los envíos se pausan hasta que lo firmes de nuevo). Aprobar una propuesta de CV solo la marca como aceptada y se lo avisa a tu IA; los documentos los genera el harness. **Ask for changes** exige un comentario. *Documentos*: los CV y cartas (base y a medida) se abren como PDF junto a su texto, con selector de versión cuando hay copias anteriores y los cambios respecto de la versión previa. Haz clic en un párrafo (o selecciona palabras) para comentarlo: los comentarios quedan en `comments.json` y tu IA los lee con `read_comments`. Comentar, pedir cambios y responder preguntas también funciona desde el celular (`--lan`, `--remote`); aprobar una propuesta y cambiar el modo solo se puede en el propio computador.
-- **Tu IA y su modo.** *Perfil → Tu IA* te deja elegir la app que usas (Claude Desktop, Claude Code, Codex app o CLI, OpenCode, Gemini CLI, Cursor, otra) y muestra su nivel de soporte (Completo, Compatible, Sin protección), qué significa para la seguridad en palabras simples, si `job mcp` está registrado y con sesión iniciada ahí, el comando para registrarlo (`job mcp register --app <app>`; el panel lo muestra, no lo ejecuta) y la guía de esa app. Debajo, **Guiado o desarrollador**: en guiado la IA usa solo las herramientas de job-harness; en desarrollador también puede usar una terminal y editar archivos, como antes (la firma, los límites y las revisiones de veracidad siguen igual). Desarrollador pide tu frase y, como guiado, solo se cambia en el propio computador. El modo guiado es el predeterminado; para pasar a desarrollador desde tu terminal: `job settings set agent_mode developer`.
-- **Acceso directo y actualizaciones.** Ejecuta `job launcher` para crear un acceso directo al panel local y `job launcher --remove` para retirarlo. El panel consulta la última versión pública en GitHub como máximo cada seis horas. Puedes desactivar la consulta con `JOB_UPDATE_CHECK=0`.
+[Paso a paso](../GETTING-STARTED.md) · [Funciones](FUNCIONES.md) · [Solución de problemas](../TROUBLESHOOTING.md) · [English](../../README.md) · [Página de presentación](https://100founts.github.io/job-harness/)
 
-- **En el celular.** En casa, `job panel --lan` abre el tablero en tu wifi con un link con token. Quien tenga el link en esa red puede verlo, así que úsalo en casa y no lo compartas.
-- **Fuera de casa.** `job panel --set-password` (una vez, en tu propia terminal) y luego `job panel --remote` abre el panel por un túnel gratis de Cloudflare (`brew install cloudflared`, sin cuenta) en una dirección `https://….trycloudflare.com` que pide esa contraseña. Los intentos están limitados (5 fallos cada 15 minutos) y la sesión dura 14 días. Tu computador debe quedar prendido, sin dormir y con internet; la dirección cambia cada vez que lo inicias; quien tenga la dirección y la contraseña ve todo tu tablero. Nada se aloja en otro lado: los datos solo salen de tu computador hacia tu propio navegador.
+<img src="../assets/panel.png" alt="El panel local: las ofertas del día para postular con su puntaje y los botones Open ad e I applied; columnas Applied, Interview, Offer y Closed. Datos de ejemplo de un candidato ficticio." width="900">
+<br><sub>El panel local (<code>job panel</code>), con datos de ejemplo de un candidato ficticio. La interfaz se abre en inglés y se cambia con ES/EN.</sub>
 
-Lo que **nunca** hace:
-- Claude no resuelve captchas, no crea cuentas ni escribe contraseñas. Es un límite de Claude, no un ajuste de este harness: si un empleo necesita uno de esos pasos, queda como `manual-review` para que lo termines tú.
-- No envía postulaciones sin tu propia firma en la aprobación **go-live**. Por defecto, tú postulas.
-- No inventa experiencia, fechas ni cifras: cada número de un CV o carta sale de tus propios datos.
-- No usa servicios ni APIs de pago.
-- Tus archivos quedan en una carpeta de tu computador. Lo que Claude lee durante una sesión (tu CV, los avisos) lo procesa Claude bajo tu propio plan.
+</div>
 
-La herramienta funciona hoy solo para Australia. El soporte de Windows y Linux es nuevo: pasa las pruebas automáticas, pero casi no se ha usado todavía en computadores reales.
+> [!NOTE]
+> Esta guía resume lo esencial en español. Los demás documentos, como el paso a paso, el glosario y las guías por aplicación, están en inglés.
+
+## Contenido
+- [Por qué job-harness](#por-qué-job-harness)
+- [Funciones](#funciones)
+- [Cómo funciona](#cómo-funciona)
+- [Qué necesitas](#qué-necesitas)
+- [Instalación](#instalación)
+- [Primeros pasos](#primeros-pasos)
+- [Comandos de todos los días](#comandos-de-todos-los-días)
+- [Seguridad y aprobaciones](#seguridad-y-aprobaciones)
+- [Privacidad y costos](#privacidad-y-costos)
+- [Límites](#límites)
+- [Configuración](#configuración)
+- [Contribuir](#contribuir) · [Apoya el proyecto](#apoya-el-proyecto) · [Licencia](#licencia)
+
+## Por qué job-harness
+- **Honesto por diseño.** Cada cifra de un CV o carta tiene que salir de tu propio `facts.json`, y las revisiones rechazan cualquier otra. Los avisos se tratan como datos: se les quita el texto oculto y se marcan los que intentan dar instrucciones a una IA.
+- **Tú decides.** Por defecto nunca se envía nada por ti. Los modos opcionales que envían necesitan tu firma con tu frase secreta.
+- **Gratis de usar.** La corrida diaria son scripts: sin IA, sin APIs de pago, sin servicios de scraping. Los pasos con IA (configuración inicial, adaptación de documentos, preparación de entrevistas) usan tu propio plan de Claude.
+- **Tus datos quedan en tu computador.** No hay servidor. Un candidato es una carpeta.
+
+¿Sin terminal? Sigue el **[paso a paso](../GETTING-STARTED.md)** (en inglés). ¿No quieres instalar nada? La **[versión lite](../../lite/README.md)** funciona en un chat normal de claude.ai o Cowork.
+
+## Funciones
+| | |
+|---|---|
+| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
+| **Filtro y ranking** | Tus títulos, nivel, años pedidos, reglas de ciudadanía o habilitación y lugares. Puntaje por calce más probabilidad, con prioridades por línea y ofertas que casi calzaron para rescatar. |
+| **Documentos revisados** | Hasta 15 CV y cartas adaptados al día (docx y PDF), verificados contra `facts.json` y tus propias reglas (`job lint`). |
+| **Adaptación y entrevistas** | `/job-tailor` usa un redactor y un revisor independiente para las mejores ofertas del día. `/job-interview` arma la preparación y hace entrevistas de práctica. |
+| **Un panel local** | Un tablero con lo que tienes por postular, lo que postulaste y qué pasó después, con estadísticas y una pestaña para revisar preguntas, propuestas y comentarios en documentos. También funciona en el celular, en casa o por un túnel con contraseña. |
+| **Después de postular** | Borradores de seguimiento a los 10 días sin noticias, "sin respuesta" automático a los 30, respuestas de Gmail a estados con `/job-inbox`, y `job eval` para ver si el puntaje predice entrevistas. |
+| **Vacíos del perfil** | `job gaps` / `/job-improve`: las licencias, certificados, herramientas y conocimientos que pide el mercado y tu CV no muestra, y cómo conseguirlos. |
+| **Empresas y visitas** | Empresas favoritas, tamaño y datos de contratación, y un mapa para planear visitas en persona. |
+| **Alertas rojas** | Sueldo bajo el mínimo, pruebas sin pago, trabajo solo a comisión, cobros por adelantado, empleador oculto y avisos que se republican sin parar. |
+| **Cualquier app de IA** | `job mcp` da a Claude, Codex, OpenCode, Gemini CLI y Cursor las mismas herramientas seguras. |
+
+Cada función se explica en **[FUNCIONES.md](FUNCIONES.md)**.
+
+<details>
+<summary>Recorrido de 20 segundos por el panel</summary>
+<p align="center"><img src="../assets/demo.gif" alt="Recorrido de 20 segundos por el panel con datos de ejemplo: detalle del aviso, descartar con Deshacer, qué lleva a entrevistas y lo descartado." width="900"></p>
+</details>
+
+## Cómo funciona
+```mermaid
+flowchart LR
+    SCHED["Programador 09:00<br/>launchd / Programador de tareas / systemd-cron<br/>un archivo STOP lo apaga"]
+    subgraph SRC["Fuentes de ofertas (públicas, sin login)"]
+        direction TB
+        B1["SEEK, LinkedIn, WA Government Jobs"]
+        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
+    end
+    PASTE["Pegas un link<br/>en el panel"]
+    DISC["Buscar<br/>registro de fuentes, solo avisos nuevos"]
+    TRI["Filtrar<br/>tus reglas, texto completo"]
+    RANK["Ordenar + preparar<br/>calce y probabilidad, hasta 15 al día"]
+    CHECK["Revisión de documentos<br/>facts verify, lint"]
+    PKG[("Carpeta del día<br/>resumen, CV, carta")]
+    FLAGS["Alertas rojas<br/>en cada tarjeta"]
+    FOLLOW["Borradores de seguimiento<br/>para postulaciones sin noticias"]
+    YOU["Tú postulas<br/>abres el link, subes los PDF"]
+    GOLIVE{{"Sello go-live<br/>firmado e intacto"}}
+    QA["SEEK Quick Apply<br/>solo en modo easy"]
+
+    SCHED --> DISC
+    SRC --> DISC --> TRI --> RANK --> CHECK --> PKG --> YOU
+    PASTE -.-> TRI
+    RANK -.-> FLAGS
+    PKG -.-> FOLLOW
+    PKG -. "modo easy" .-> GOLIVE -.-> QA
+```
+<sub>Las líneas punteadas son opcionales. Solo el último paso puede enviar, y necesita tu go-live firmado.</sub>
+
+La búsqueda y el filtro son código. Claude solo evalúa la preselección, escribe los documentos adaptados y, en los modos opcionales, rellena formularios. Un ejemplo de carpeta del día: [sample-package.md](../sample-package.md) (en inglés).
 
 ## Qué necesitas
-**Obligatorio**
-- Un computador con macOS, Windows o Linux.
-- Una suscripción de pago a Claude (Pro, Max, Ultra, Team o Enterprise) con Claude Code: la aplicación de escritorio de Claude (pestaña **Code**) o la línea de comandos.
-- Python 3.9 o superior y Node.js 20 o superior. Si faltan, Claude te lo dice y te muestra el comando para instalarlos.
-- Una carpeta con tus CV, certificados y otros documentos.
+| | Qué | Para qué |
+|---|---|---|
+| **Obligatorio** | macOS, Windows o Linux | todo |
+| **Obligatorio** | Un plan de pago de Claude (Pro, Max, Ultra, Team o Enterprise) con Claude Code (pestaña Code de la app de escritorio, o la línea de comandos) | configuración inicial, adaptación, pasos de criterio |
+| **Obligatorio** | Python 3.9+ y Node.js 20+ | los scripts; crear y leer CV y cartas |
+| **Obligatorio** | Una carpeta con tus CV, certificados y otros documentos | etapa 0 (lectura de documentos) |
+| Opcional | La extensión **Claude in Chrome** (`/chrome` en Claude Code) | revisar tus perfiles de SEEK y LinkedIn, crear las alertas |
+| Opcional | Playwright (`job setup --apply-tools`) | SEEK Quick Apply automático y las herramientas de navegador por MCP |
 
-**Opcional**
-- La extensión **Claude in Chrome**: solo para revisar tus perfiles de SEEK y LinkedIn y crear las alertas.
-- Playwright (`job setup --apply-tools`): para postulaciones automáticas en SEEK Quick Apply o para usar las herramientas de navegador por MCP.
+`job doctor` revisa todo esto y muestra el comando exacto para arreglar lo que falte.
+
+> [!NOTE]
+> El soporte de Windows y Linux es nuevo. Las pruebas automáticas corren en macOS, Windows y Linux, pero hasta ahora el uso diario ha sido en macOS. Si algo falla, mira [solución de problemas](../TROUBLESHOOTING.md) y abre un issue.
 
 ## Instalación
-**A. Aplicación de escritorio (sin terminal).** Instala la aplicación ([descargas](https://code.claude.com/docs/en/desktop-quickstart)), inicia sesión y abre la pestaña **Code**. Crea en tu carpeta personal una carpeta vacía llamada `job-harness-data` y ábrela con **Open folder...**. Escribe:
-```
-/plugin marketplace add 100FOUNTS/job-harness
-/plugin install job-harness@100founts
-```
-*(La documentación oficial describe el botón **+**, luego **Add plugins**, para instalar plugins en la aplicación de escritorio; no confirma que los comandos `/plugin` funcionen en la pestaña Code. Si no funcionan, ejecuta esos dos comandos una vez en una terminal con `claude plugin marketplace add ...` y `claude plugin install ...`: la terminal y la aplicación comparten la misma configuración de plugins.)*
+<details open>
+<summary><b>A. Aplicación de escritorio de Claude (sin terminal)</b></summary>
 
-**B. Terminal, como plugin.**
+1. Instala la aplicación ([descargas](https://code.claude.com/docs/en/desktop-quickstart)), inicia sesión y abre la pestaña **Code**.
+2. Crea en tu carpeta personal una carpeta vacía llamada `job-harness-data` y ábrela con **Open folder...**.
+3. Escribe `/plugin marketplace add 100FOUNTS/job-harness` y luego `/plugin install job-harness@100founts` (o usa **+ → Add plugins**). Si la aplicación no acepta esos comandos, ejecútalos una vez en una terminal como en B; las dos comparten los mismos plugins.
+4. Escribe `/job-harness:job-start`. Paso a paso: [GETTING-STARTED.md](../GETTING-STARTED.md) (en inglés).
+</details>
+
+<details>
+<summary><b>B. Claude Code en una terminal, como plugin</b></summary>
+
 ```bash
 claude plugin marketplace add 100FOUNTS/job-harness
 claude plugin install job-harness@100founts
+claude                      # luego escribe: /job-harness:job-start
 ```
-Abre Claude Code dentro de la carpeta `~/job-harness-data` (tus datos viven ahí, fuera del plugin, así que las actualizaciones no los tocan).
+- **Nombres de las habilidades:** con el plugin llevan prefijo (`/job-harness:job-start`, `/job-harness:job-daily`, ...).
+- **El comando `job`:** `job ...` funciona en la terminal de Claude.
+- **Tus datos:** viven en `~/job-harness-data` (o `JOB_DATA_DIR`), fuera del plugin, así que las actualizaciones no los tocan.
+- **Dónde abrir Claude Code:** en esa carpeta, siempre, porque las protecciones de seguridad solo corren ahí.
+</details>
 
-**C. Clonar el repositorio (para desarrolladores).**
+<details>
+<summary><b>C. Clonar el repositorio (desarrolladores)</b></summary>
+
 ```bash
 git clone https://github.com/100FOUNTS/job-harness.git
 cd job-harness
-bin/job setup          # en Windows: bin\job.cmd setup
-claude
+bin/job setup               # en Windows: bin\job.cmd setup
+claude                      # abre Claude Code en esta carpeta (las protecciones solo cargan aquí)
 ```
+`job setup` revisa Python y Node.js, instala las herramientas de documentos, deja `job` en tu PATH y crea la carpeta de paquetes. Se puede volver a ejecutar sin problema. En un clon las habilidades tienen nombres cortos: `/job-start`, `/job-onboard`, ...
+</details>
+
+<details>
+<summary><b>D. Otras aplicaciones de IA (Codex, OpenCode, Gemini CLI, Cursor)</b></summary>
+
+Ejecuta `job setup` y luego:
+- `job mcp register --app <app>` le da a la app las herramientas seguras de `job mcp`;
+- `job skills install --app <app>` enlaza las habilidades donde esa app las busca.
+
+`job mcp status` muestra qué aplicaciones están conectadas. El inicio de sesión siempre es el de la propia app: el harness nunca lee ni guarda tokens.
+
+Hay una guía por aplicación (en inglés), con su nivel de soporte, instalación, inicio de sesión y una nota de seguridad:
+[Claude Desktop](../apps/claude-desktop.md) · [Claude Code](../apps/claude-code.md) · [Codex app](../apps/codex-app.md) · [Codex CLI](../apps/codex-cli.md) · [OpenCode](../apps/opencode.md) · [Gemini CLI](../apps/gemini-cli.md) · [Cursor](../apps/cursor.md).
+
+Para conectar desde otro equipo: crea el token con `job mcp token` e inicia `job mcp http --remote`, que por defecto solo permite leer. Las herramientas MCP y las de navegador están en [MCP.md](../MCP.md) (en inglés).
+</details>
 
 ## Primeros pasos
-1. Escribe **`/job-harness:job-start`** (si clonaste el repositorio: `/job-start`). Claude revisa tu computador, te explica qué hace la herramienta y te pregunta tu nombre y dónde están tus documentos.
-2. Sigue las etapas de la configuración inicial, una por una: 0 lectura de tus documentos, 1 perfil y vacíos, 2 trayectorias objetivo, 3 CV y carta maestros, 4 perfiles de SEEK/LinkedIn, 5 alertas. `job status <nombre>` siempre muestra el siguiente paso.
-3. Cuando Claude te pida aprobar algo (tus trayectorias, tus documentos maestros, cambios de perfil), responde "OK" en el chat. Claude firma esa aprobación y deja tus palabras registradas; no tienes que escribir ningún comando. La única aprobación que firmas tú mismo es **go-live**, y solo hace falta si quieres que la herramienta envíe postulaciones por ti. Configura tu frase secreta una vez con `job passphrase set` en tu propia terminal. Úsala en **Perfil → Aprobaciones** en el panel local, o ejecuta `job sign <nombre> <id>` en tu terminal. Los cambios en los archivos sellados o en el código de envío requieren otra aprobación. Para enviar con `job apply`, usa tu terminal o la ejecución programada. De forma predeterminada, la terminal de un agente solo puede hacer una simulación.
-4. Pide a Claude: "instala la ejecución diaria a las 9" (corre `job schedule install <nombre> --hour 9`). A esa hora tu computador prepara tus ofertas solo, sin usar Claude y sin costo. Funciona en macOS (LaunchAgent), Windows (Programador de tareas) y Linux (temporizador de systemd, o una línea de crontab si no hay systemd). Solo corre si el computador está encendido. `job schedule run-now <nombre>` hace una prueba ahora.
+1. **Empieza:** `/job-start` (con el plugin: `/job-harness:job-start`). Claude revisa tu computador, te explica qué pasa y te pregunta tu nombre y dónde están tus documentos.
+2. **Configuración inicial**, una etapa a la vez. `job status <nombre>` siempre muestra el siguiente paso.
 
-## Dónde ver los resultados
-- **El panel:** `job panel` abre un tablero en tu navegador (normalmente `http://127.0.0.1:8765`; solo tu computador puede verlo). Ahí ves cada oferta, por qué calza o por qué se descartó, y botones para marcar "postulé", "entrevista", etc.
-- **Empresas que no quieres:** `job block <nombre> add "Acme" --note "motivo"` descarta sus ofertas en el filtro (aparecen como descartadas con el motivo `company excluded`); `remove` y `list` la administran. Coincide el nombre completo, sin importar mayúsculas ni "Pty Ltd"/"Inc"/"The". No es una aprobación sellada: no hay que volver a firmar.
-- **La carpeta del día:** `~/job-packages/<nombre>/<fecha>/`, con `SUMMARY.md`, `index.html` y una subcarpeta por oferta con el CV y la carta en PDF. Pasados 15 días, la corrida diaria borra los documentos de las ofertas a las que no postulaste; los resúmenes, las carpetas de postulaciones enviadas y cualquier `interview.md` se conservan.
-- Para parar todo: crea un archivo vacío llamado `STOP` en `candidates/<nombre>/`.
+   | Etapa | Qué pasa |
+   |---|---|
+   | 0 Lectura | Claude lee tus documentos y extrae los datos, cada uno con su fuente |
+   | 1 Perfil y vacíos | Tus reglas, preferencias y las cifras que puedes explicar en una entrevista |
+   | 2 Líneas objetivo | Los tipos de puesto a los que postulas, con títulos, palabras clave y búsquedas |
+   | 3 Documentos maestros | Un CV por línea y una plantilla de carta, creados y revisados |
+   | 4 Perfiles | Revisión de tus perfiles de SEEK y LinkedIn y los arreglos que apruebes (necesita Claude in Chrome) |
+   | 5 Alertas | Búsquedas guardadas en cada plataforma (necesita Claude in Chrome) |
+3. **Programa la corrida diaria:** `job schedule install <nombre> --hour 9`, o pídele a Claude "instala la corrida diaria a las 9".
+   - **Dónde corre:** en macOS como LaunchAgent, en Windows con el Programador de tareas y en Linux con un temporizador de systemd. Sin systemd, muestra una línea de crontab.
+   - **Probarla:** `job schedule run-now <nombre>` la ejecuta una vez ahora.
+   - **Sin terminal:** una tarea programada en la app de escritorio de Claude también sirve, pero solo corre mientras la app está abierta.
+4. **Mira los resultados:** `job panel` abre el tablero en `http://127.0.0.1:8765`. Los mismos archivos están en `~/job-packages/<nombre>/<fecha>/` (o `JOB_PACKAGE_DIR`).
 
-### Empresas y Visitas
+Los documentos de postulación se escriben en inglés australiano (`docs_language`). El idioma de lo que lees tú, como el resumen diario, se elige con `ui_language` (`es` para español). Claude te responde en tu idioma.
 
-En **Empresas** puedes ver el tamaño, las contrataciones externas y las coincidencias con listas históricas de patrocinadores de visas. *Probablemente pequeña* indica que no se encontró una coincidencia en WGEA y que el tamaño es una estimación. Consulta las [fuentes y atribuciones](../../reference/README.md).
+## Comandos de todos los días
+| Comando | Qué hace |
+|---|---|
+| `job status [nombre]` | En qué etapa está cada candidato y el siguiente paso exacto |
+| `job panel` | El tablero local (`--lan` para el celular en casa, `--remote` por un túnel con contraseña) |
+| `job addlink <nombre> <url>` | Puntúa una oferta que encontraste tú y prepara sus documentos |
+| `job track <nombre> set <clave> <estado>` | Anota qué pasó: `applied`, `interview`, `offer`, `rejected`, ... |
+| `job gaps <nombre>` | Qué pide el mercado que tu CV no muestra |
+| `job eval <nombre>` | Si el puntaje predice entrevistas |
+| `job doctor` | Revisa el computador y las fuentes |
+| `job help` | Todos los comandos |
 
-Combina filtros como ciudad y tamaño. Abre **Más filtros** para ver opciones como sector o favoritas. **Empresas** y **Visitas** comparten la misma barra, y los filtros también se aplican al mapa.
+| Habilidad | Para qué sirve |
+|---|---|
+| `job-start` | Primer uso: revisa el computador, explica el harness y crea el candidato |
+| `job-onboard` | Etapas 0 a 5 de la configuración inicial |
+| `job-daily` | El ciclo diario con agente (modos `dry-run`/`live`) |
+| `job-tailor` | Un redactor y un revisor independiente adaptan las mejores ofertas del día |
+| `job-interview` | Preparación para la entrevista de una postulación, y entrevista de práctica |
+| `job-inbox` | Respuestas de empresas en tu Gmail (solo lectura) → cambios de estado propuestos, aplicados cuando apruebas |
+| `job-improve` | Un plan ordenado para mejorar tu perfil a partir de `job gaps` |
+| `job-visits` | Planea visitas en persona a empresas de una ciudad y anota qué pasó |
+| `job-learn` | Revisa las lecciones registradas y propone mejoras |
 
-**Visitas** puede usar direcciones de oficinas compartidas. Usa `job visits <slug> share --city <city>` para añadir direcciones verificadas al archivo compartido. El archivo solo guarda direcciones de empresas.
+## Seguridad y aprobaciones
+<details>
+<summary><b>Lo que nunca hace</b></summary>
 
-El panel se abre en inglés por defecto. Usa **ES/EN** en la cabecera para cambiar el idioma. El panel recuerda tu elección.
+- Nunca envía una postulación sin tu propia firma en la aprobación **go-live**.
+- Nunca inventa experiencia, fechas ni cifras.
+- Nunca usa servicios ni APIs de pago.
+- Nunca borra nada en tus cuentas.
+- No resuelve captchas, no crea cuentas ni escribe contraseñas. Es un límite de Claude; si una oferta lo necesita, queda como `manual-review` para que la termines tú.
+</details>
 
-## Costos
-La ejecución diaria no cuesta nada (son scripts, sin IA). La configuración inicial, `/job-harness:job-tailor` (adapta el CV y la carta de las mejores ofertas) `/job-harness:job-interview` (preparación de entrevistas) y `/job-harness:job-inbox` (lee las respuestas de empresas en tu Gmail, solo lectura, y propone cambiar el estado; tú apruebas) y `/job-harness:job-improve` (plan para mejorar tu perfil) usan tu plan de Claude.
+**Aprobaciones.** Una aprobación es el registro de que revisaste algo. Se sella con la huella sha256 de los archivos que cubre; si un archivo cambia, el sello se rompe.
 
-Los documentos de postulación se escriben en inglés australiano (`docs_language`); el idioma de lo que lees (resumen diario) se elige con `ui_language` (`es` para español). Claude te responde en tu idioma.
+| Aprobación | Cubre | Quién firma |
+|---|---|---|
+| `targets`, `master-docs`, `profile-changes`, `report` | líneas y búsquedas, CV y carta maestros, cambios en SEEK/LinkedIn, el reporte diario | Claude, solo después de tu OK explícito en el chat (quedan registradas tus palabras) |
+| `go-live` | que el harness **envíe** postulaciones | **solo tú**, con tu frase secreta (`job passphrase set`, luego Profile → Approvals en el panel o `job sign`) |
 
-## Versión lite (Cowork y claude.ai)
-¿No quieres instalar Claude Code? La carpeta [`lite/`](../../lite/README.md) trae tres habilidades (skills) independientes que subes a claude.ai o a Cowork: revisar un aviso contra tu CV, adaptar tu CV y escribir la carta, y prepararte para una entrevista. No incluyen la búsqueda diaria, el panel ni las verificaciones automáticas de cifras: lee siempre el resultado antes de enviarlo. Las instrucciones para subirlas están en [lite/README.md](../../lite/README.md) (en inglés).
+- **Cuándo hace falta go-live:** solo para los modos opcionales que envían. Un go-live también sella el código de envío.
+- **Quién puede firmarlo:** el dueño puede dejar que Claude lo firme con `JOB_HUMAN_SIGN=""` (no recomendado).
 
-## Otras aplicaciones de IA
-Hay una guía por aplicación (en inglés) con su nivel de soporte, instalación, inicio de sesión y una nota de seguridad: [Claude Desktop](../apps/claude-desktop.md), [Claude Code](../apps/claude-code.md), [Codex app](../apps/codex-app.md), [Codex CLI](../apps/codex-cli.md), [OpenCode](../apps/opencode.md), [Gemini CLI](../apps/gemini-cli.md) y [Cursor](../apps/cursor.md). Para las demás: `job setup`, luego `job mcp register --app <app>` y `job skills install --app <app>`. `job review <nombre> <clave> --engine claude|codex` hace una revisión independiente de una postulación adaptada con una sesión nueva de solo lectura.
+**Modos.**
+
+| Modo | Qué pasa | ¿Envía? |
+|---|---|---|
+| `prepare` | Los scripts buscan, filtran, ordenan y arman la carpeta del día | No: postulas tú |
+| `easy` | `prepare` + SEEK Quick Apply automático (Playwright, un perfil de navegador dedicado) | Solo SEEK Quick Apply, con un go-live vigente |
+| `full` | `easy` + formularios simples de empresas sin crear cuenta (un agente en Chrome) | Sí, con un go-live vigente |
+| `dry-run` | Ciclo con agente (`/job-daily`): rellena formularios y se detiene antes del último clic | No |
+| `live` | El mismo ciclo, haciendo clic en enviar | Sí, con un go-live vigente |
+
+- **Modo inicial:** los candidatos nuevos empiezan en `dry-run`, y la corrida programada se comporta como `prepare`.
+- **Cambiarlo:** `job state <nombre> mode <modo>`.
+- **Límites:** los límites por plataforma, por día y por semana se aplican en el código (`job track <nombre> quota`).
+
+**Protecciones.**
+
+| Pieza | Qué garantiza |
+|---|---|
+| `facts.json` + `job facts verify` | Ninguna cifra inventada, incluidos todos los montos y porcentajes |
+| `intake.rules` + `job lint` | Tus reglas, un formato apto para ATS, el largo del CV, una carta de una página |
+| `answers.json` + `job answer` | Las preguntas conocidas reciben respuestas aprobadas; las sensibles nunca se improvisan |
+| `tracker.json` + cupos | Sin duplicados; límites por plataforma, día y semana |
+| `hooks/gate.py` | **Bloquea** firmar como persona, editar a mano los registros, leer secretos o perfiles del navegador, borrar tus datos y los clics de envío sin un go-live vigente. **Te pregunta antes** de que cambien las reglas del propio harness |
+| `scripts/guard.py` | Quita el texto oculto de cada aviso y marca el texto dirigido a una IA |
+| `evals/truth/` | Avisos trampa que comprueban que el redactor no miente |
+
+La protección de `hooks/gate.py` funciona por patrones. Detiene errores y atajos casuales, no una evasión deliberada. El código de envío también revisa el go-live por su cuenta.
+
+## Privacidad y costos
+- **Tus archivos quedan en tu computador.** El harness no tiene servidor. Lo que Claude lee durante una sesión (tu CV, los avisos) se procesa con tu propio plan de Claude.
+- **La corrida diaria no cuesta nada.** Buscar, filtrar, preparar y el reporte son scripts.
+- **Tu plan de IA se usa para:**
+  - la configuración inicial, `/job-tailor`, `/job-interview`, `/job-inbox` y `/job-improve`;
+  - el ciclo diario con agente, que es opcional (`--runner agent`), con tu plan de Claude o de Codex (`JOB_ENGINE=codex`).
+- **Modo del agente:** por defecto trabaja en modo **guiado** (solo las herramientas del harness). Para dejar que use una terminal: `job settings set agent_mode developer`.
+
+## Límites
+- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, preguntas australianas sobre permisos de trabajo.
+- **Los sitios cambian.** Si SEEK, LinkedIn o WA Government Jobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
+- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. LinkedIn Easy Apply no se automatiza a propósito. La corrida por defecto solo lee resultados públicos.
+- **El ranking es puntaje, no predicción.** Ordena la lista; tú decides. Lee cada aviso antes de postular: SEEK a veces acorta un aviso y le quita el párrafo de requisitos.
+- **Sistemas externos de postulación** (Workday, PageUp, ...): suelen pedir una cuenta, así que quedan para ti.
+- **La corrida programada** solo corre con el computador encendido. macOS y systemd la recuperan al despertar.
+
+## Configuración
+Tus ajustes quedan fuera de git. Van en `.claude/settings.local.json` (en un clon) o en `<carpeta de datos>/settings.json` (con el plugin):
+```json
+{ "env": { "JOB_PACKAGE_DIR": "/Users/tu/job-packages", "JOB_HUMAN_SIGN": "go-live" } }
+```
+| Ajuste | Efecto |
+|---|---|
+| `JOB_PACKAGE_DIR` | Dónde van las carpetas del día (por defecto `~/job-packages`; en macOS, fuera de `~/Documents`) |
+| `JOB_HUMAN_SIGN` | Qué aprobaciones necesitan tu propia firma (por defecto `go-live`; `""` deja que Claude firme todas después de tu OK) |
+| `JOB_DATA_DIR` | Dónde viven los datos de los candidatos con el plugin (por defecto `~/job-harness-data`) |
+| `JOB_ENGINE` | `claude` (por defecto) o `codex` para el ciclo con agente |
+| `JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY` | Suma Adzuna como fuente (clave gratuita) |
+| `JOB_BACKUP_DIR`, `JOB_UPDATE_CHECK=0`, `JOB_SUPPORT_URL` | Dónde guardar las copias, desactivar la consulta de actualizaciones, cambiar u ocultar (`""`) el botón del café en el panel |
+
+**Para detener todo:** crea un archivo vacío llamado `STOP` en `candidates/<nombre>/`.
 
 ## Contribuir
-Los reportes de errores, los sitios que dejaron de funcionar, las nuevas fuentes de avisos y los nuevos países son bienvenidos. Empieza por [CONTRIBUTING.md](../../CONTRIBUTING.md) (en inglés) y el [Código de Conducta](../../CODE_OF_CONDUCT.md). Para problemas de seguridad: [SECURITY.md](../../SECURITY.md). Los cambios de cada versión están en el [CHANGELOG](../../CHANGELOG.md).
+Los reportes de errores, los sitios que dejaron de funcionar, las fuentes nuevas y los países nuevos son bienvenidos (documentos en inglés):
+- **Por dónde empezar:** [CONTRIBUTING.md](../../CONTRIBUTING.md) y el [Código de Conducta](../../CODE_OF_CONDUCT.md).
+- **Una fuente o un país nuevo:** [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md).
+- **Problemas de seguridad:** [SECURITY.md](../../SECURITY.md).
+- **Cambios por versión:** [CHANGELOG](../../CHANGELOG.md).
 
-## Página de presentación
-Una página corta con lo esencial: [100founts.github.io/job-harness](https://100founts.github.io/job-harness/).
+Más ayuda: [Paso a paso](../GETTING-STARTED.md) · [Glosario](../GLOSSARY.md) · [Solución de problemas](../TROUBLESHOOTING.md).
 
 ## Apoya el proyecto
 job-harness es gratis, de código abierto y no usa servicios pagos. Si te ayudó en tu búsqueda, un café ayuda a mantenerlo.
 
-<p align="center"><a href="https://donate.stripe.com/4gM28t7b1g0kgHd5YE4wM00"><img src="../assets/buy-me-a-coffee.png" alt="Buy me a coffee: apoya a 100 FOUNTS, que construye job-harness" width="180"></a><br><a href="https://donate.stripe.com/4gM28t7b1g0kgHd5YE4wM00"><b>☕ Buy me a coffee</b></a><br>¿Prefieres un aporte mensual? <a href="https://github.com/sponsors/100FOUNTS">Patrocina a 100FOUNTS en GitHub</a>.</p>
+<p align="center"><a href="https://donate.stripe.com/4gM28t7b1g0kgHd5YE4wM00"><img src="../assets/buy-me-a-coffee.png" alt="Buy me a coffee: apoya a 100 FOUNTS, que construye job-harness" width="180"></a><br>¿Prefieres un aporte mensual? <a href="https://github.com/sponsors/100FOUNTS">Patrocina a 100FOUNTS en GitHub</a>.</p>
 
-### Conectar una aplicación de IA por MCP
-
-El plugin de Claude incluye el servidor MCP. Si usas un clon, ejecuta `job mcp register --dry` para ver los cambios de configuración y `job mcp register` para registrar las aplicaciones instaladas. Consulta su estado con `job mcp status`. Abre `job panel` para responder preguntas, revisar propuestas y firmar aprobaciones. [Herramientas y configuración por aplicación](../MCP.md)
-
-Con Playwright, las herramientas `browser_*` de MCP permiten revisar y rellenar formularios HTTPS en el perfil del navegador de la persona. LinkedIn es de solo lectura. Enviar una postulación requiere una aprobación go-live vigente, cupo disponible y un permiso de un solo uso de la ejecución autorizada. [Herramientas del navegador](../MCP.md#browser-tools)
-
-Para conectar desde otro equipo, crea el token con `job mcp token` e inicia `job mcp http --remote`, que habilita solo lectura por defecto. [Acceso remoto y clientes compatibles](../MCP.md#from-the-web)
+## Licencia
+[MIT](../../LICENSE) © 2026 job-harness contributors

@@ -1,6 +1,6 @@
 # Features in detail
 
-The [README](../README.md) gives the short version. This page has the details of each feature.
+The [README](../README.md) gives the short version. This page has the details of each feature. En español: [docs/es/FUNCIONES.md](es/FUNCIONES.md).
 
 - [The daily run](#the-daily-run)
 - [Finding jobs](#finding-jobs)
