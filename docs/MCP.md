@@ -26,6 +26,24 @@ Use `--app claude-code|codex|opencode|gemini|cursor` to select a client. Registr
 
 Before a file change, registration backs up the existing config and retains five backups per file. Unregistration uses the managed marker in Codex and the registration record in the harness's private folder for JSON configs. Edited or foreign JSON entries are preserved. Status checks Claude and Codex sign-in through their official CLIs. The client you choose receives the candidate information you share through its MCP session.
 
+## Supported engine versions
+
+The `engines` CI job pins Codex CLI 0.169.0 (`@openai/codex`) and Claude Code 2.1.337
+(`@anthropic-ai/claude-code`) in `.github/workflows/ci.yml`. It registers Codex through
+`scripts/mcp_register.py` and Claude Code through `claude mcp add --scope user`. Each
+CLI's `mcp list` must show `job` in a fresh temporary home. Claude Code can list the
+entry while skipping its health check for an untrusted folder.
+
+The stdlib test client exercises the candidate workflow separately over MCP stdio.
+It checks questions, answers, intake proposals, pending go-live approvals and
+refusal to mark a submission. These checks require no login, credentials or model calls.
+
+With the CLIs on your PATH, run both registration checks and the shared scenario locally.
+
+```sh
+JOB_LIVE_ENGINE_TESTS=1 python3 -m unittest tests.test_engine_scenario -v
+```
+
 ## Guided and developer modes
 
 The panel owns the mode selection. The server reads `agent_mode` from the harness data directory's `settings.json`, with `guided` as the default. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
