@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 from datetime import date, timedelta
 
 from test_core import Base, ROOT
@@ -80,7 +81,7 @@ class TestEvaluate(Base):
         self.assertEqual(result["by_track"]["env"]["auc"], 1)
         self.assertEqual(result["by_track"]["gis"]["auc"], 0.5)
 
-        command = [str(ROOT / "bin/job"), "eval", "ana"]
+        command = [sys.executable, str(ROOT / "bin" / "job"), "eval", "ana"]     # Windows cannot run the shebang script directly
         output = subprocess.check_output(command, text=True)
         self.assertIn("not enough data (need >= 5 positives and >= 20 negatives)", output.splitlines())
         self.assertEqual(json.loads(subprocess.check_output(command + ["--json"], text=True)), result)

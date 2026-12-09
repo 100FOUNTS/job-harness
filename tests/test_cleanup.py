@@ -2,7 +2,6 @@ import io
 import os
 import unittest.mock
 from contextlib import redirect_stdout
-from pathlib import Path
 
 from test_core import Base
 
@@ -47,7 +46,7 @@ class TestCleanup(Base):
             if status == "applied":
                 self.track(status, status, cv=str(cv), letter=str(letter))
             else:
-                relative = os.path.relpath(letter, Path.cwd())
+                relative = os.path.relpath(letter, self.tmp)     # same drive on Windows; cleanup resolves it from the cwd
                 self.track(status, status, letter=relative)
         self.track("missing-paths", "applied")
         prepared = self.write("prepared/cv.pdf")
@@ -56,8 +55,13 @@ class TestCleanup(Base):
         disposable = self.write("unsent/notes/draft.md")
 
         output = io.StringIO()
-        with redirect_stdout(output):
-            cleanup("ana", 15, False)
+        here = os.getcwd()
+        os.chdir(self.tmp)
+        try:
+            with redirect_stdout(output):
+                cleanup("ana", 15, False)
+        finally:
+            os.chdir(here)
 
         for path in retained:
             self.assertTrue(path.is_file(), path)
