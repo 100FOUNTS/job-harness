@@ -5,7 +5,6 @@ import io
 import hashlib
 import json
 import os
-import re
 import stat
 import sys
 import tempfile

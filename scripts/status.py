@@ -14,7 +14,7 @@ import os
 import time
 from typing import Any
 
-from common import cand_dir, list_candidates, plugin_mode, read_json, remember_root, today, workspace
+from common import list_candidates, plugin_mode, remember_root, today, workspace
 from followup import line as followup_line
 from gates import load_all, seals_ok, valid_approval
 from learn import relevant

@@ -446,7 +446,7 @@ class TestPanel(Base):
 
 class TestPanelViews(Base):
     def test_detail_notes_folder_and_companies(self):
-        import datetime, panel, sqlite3
+        import datetime, panel
         from jobdb import connect, record_seen
         from tracker import add, load, set_status
         day = datetime.date.today().isoformat()

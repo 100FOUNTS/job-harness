@@ -156,7 +156,6 @@ class LanTokenTests(PanelBase):
 
     def test_token_is_fresh_constant_time_and_printed_once(self):
         import panel
-        import secrets
         self.assertGreaterEqual(len(panel.TOKEN), 30)
         self.assertTrue(panel.token_ok(panel.TOKEN))
         self.assertFalse(panel.token_ok("")); self.assertFalse(panel.token_ok(None)); self.assertFalse(panel.token_ok(panel.TOKEN + "x"))

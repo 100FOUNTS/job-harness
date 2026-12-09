@@ -15,13 +15,6 @@ from test_core import Base
 class NearMiss(Base):
     def setUp(self):
         super().setUp()
-        targets = {"max_years_required": 5, "tracks": [
-            {"id": "data", "title_include": ["data analyst"]},
-            {"id": "water", "title_include": ["water engineer"]}]}
-        (self.d / "targets.json").write_text(json.dumps(targets), encoding="utf-8")
-
-    def setUp(self):
-        super().setUp()
         self.targets = {"max_years_required": 5, "exclude_title": ["manager"],
                         "tracks": [{"id": "data", "title_include": ["data analyst"]},
                                    {"id": "water", "title_include": ["water engineer"]}]}

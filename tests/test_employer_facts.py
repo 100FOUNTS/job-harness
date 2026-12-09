@@ -17,7 +17,6 @@ from test_visits import VBase, ROOT  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "scripts"))
 import employers  # noqa: E402
-import sponsors  # noqa: E402
 
 DIRECTORY = {"version": 1, "employers": {
     "TINY TOOLS PTY LTD": {"name": "Tiny Tools Pty Ltd", "abn": "1", "n": 50, "hires": 20, "industry": "Manufacturing",

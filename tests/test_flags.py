@@ -317,7 +317,6 @@ class TestFollowup(TestStored):
 class TestPrepareWiring(Base):
     def test_package_files_list_the_flags_and_the_tracker_has_them(self):
         import prepare
-        from tracker import load
         pkg = self.tmp / "pkg"
         pkg.mkdir()
         items = [{"n": 1, "key": "seek:1", "title": "Officer", "company": "Acme", "url": "https://x", "fit": 70, "dir": "01_Acme",

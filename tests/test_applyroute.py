@@ -14,7 +14,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import applyroute  # noqa: E402
 import sources  # noqa: E402
-from common import cand_dir  # noqa: E402
 from jobdb import connect, record_seen  # noqa: E402
 from sources import base  # noqa: E402
 
@@ -165,7 +164,7 @@ class Stored(unittest.TestCase):
         record_seen("ana", [self.job("seek:3")], "2026-11-01")
         with unittest.mock.patch.object(applyroute, "detect", lambda p, i: ("unknown", "")):
             applyroute.record_many("ana", [self.job("seek:3")])
-        with unittest.mock.patch.object(applyroute, "detect", lambda p, i: ("external", "")) as d:
+        with unittest.mock.patch.object(applyroute, "detect", lambda p, i: ("external", "")):
             applyroute.record_many("ana", [self.job("seek:3")])
         with connect("ana", readonly=True) as c:
             self.assertEqual(c.execute("SELECT apply_route FROM jobs").fetchone()[0], "external")

@@ -98,7 +98,7 @@ import suggest
 import passphrase as credentials
 import panel_review as review
 from panel_review import BadInput, pkg_root
-from passphrase import PBKDF2_ITERATIONS, hash_password, verify_password
+from passphrase import hash_password, verify_password
 from common import cand_dir, list_candidates, read_json, setting
 from status import running
 from tracker import OUTCOMES, PENDING, SENT, calibrate, followups, load, sent_date, set_note, set_status

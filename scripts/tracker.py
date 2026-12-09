@@ -28,7 +28,6 @@ import argparse
 import csv
 import json
 import os
-import sys
 from datetime import date, timedelta
 from typing import Any
 
