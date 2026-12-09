@@ -50,7 +50,7 @@
   job employers build | check "<company>" | stats | seen "<company>" --linkedin "51-200"   public employer directory and hiring data
   job skills install|status|remove [--app codex|opencode|gemini|all] [--dry]   put the skills where Codex, OpenCode and Gemini CLI look for them (only what it created is ever removed)
   job agents-md [--check]                      write CLAUDE.md and AGENTS.md from templates/agent-rules.md (--check: fail if out of date)
-  job mcp                                      serve job-harness tools over stdio
+  job mcp                                      serve candidate and Playwright browser tools over stdio
   job mcp register|unregister|status [--app APP] [--dry]
   job test                                     test suite
 

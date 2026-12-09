@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Local application fixture</title>
+<h1>Example application</h1>
+<div id="cookies" style="position:fixed;inset:0;background:white;z-index:2">
+  <button type="button" onclick="this.parentElement.remove()">Dismiss cookies</button>
+</div>
+<button type="button" onclick="this.hidden=true; document.querySelector('form').hidden=false">Apply</button>
+<form hidden>
+  <section id="details">
+    <h2>Details</h2>
+    <label>Name <input name="name" required></label>
+    <label>Cover note <textarea name="note"></textarea></label>
+    <label>Track
+      <select name="track"><option value="gis">GIS</option><option value="env">Environment</option></select>
+    </label>
+    <fieldset>
+      <legend>Work preference</legend>
+      <label><input type="radio" name="preference" value="office"> Office</label>
+      <label><input type="radio" name="preference" value="remote"> Remote</label>
+    </fieldset>
+    <label><input type="checkbox" name="consent"> Consent</label>
+    <label>CV <input type="file" name="cv"></label>
+    <label>Location <input role="combobox" aria-controls="places"></label>
+    <ul id="places" role="listbox" hidden>
+      <li role="option">Perth</li>
+      <li role="option">Perth Airport</li>
+    </ul>
+    <p role="alert" id="error"></p>
+    <button type="button" id="next">Continue</button>
+    <button type="button" onclick="this.form.requestSubmit()">Check answers</button>
+  </section>
+  <section id="review" data-final-step="true" hidden>
+    <h2>Review your application</h2>
+    <button type="button" onclick="document.querySelector('#review').hidden=true; document.querySelector('#details').hidden=false">Back</button>
+    <button type="button">Continue</button>
+    <button type="submit">Submit application</button>
+  </section>
+</form>
+<p id="confirmation" role="status" hidden>Application submitted.</p>
+<script>
+const form = document.querySelector("form");
+const note = form.elements.note;
+let nativeValue = "";
+let valueAtChange = "";
+const native = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+Object.defineProperty(note, "value", {
+  get() { return native.get.call(this); },
+  set() { throw new Error("A tracked textarea requires the native setter."); }
+});
+note.addEventListener("input", () => { nativeValue = note.value; });
+note.addEventListener("change", () => { valueAtChange = nativeValue; });
+
+const locationInput = document.querySelector("[role=combobox]");
+const places = document.querySelector("#places");
+locationInput.addEventListener("keyup", () => { places.hidden = !/^per/i.test(locationInput.value); });
+for (const place of places.children) place.addEventListener("click", () => {
+  locationInput.value = place.innerText;
+  places.hidden = true;
+});
+
+document.querySelector("#next").addEventListener("click", () => {
+  if (valueAtChange !== "I model catchments.") {
+    document.querySelector("#error").textContent = "Cover note did not reach the application.";
+    return;
+  }
+  document.querySelector("#details").hidden = true;
+  document.querySelector("#review").hidden = false;
+});
+
+form.addEventListener("submit", event => {
+  event.preventDefault();
+  form.hidden = true;
+  if (new URLSearchParams(location.search).has("silent")) return;
+  document.querySelector("#confirmation").hidden = false;
+});
+</script>
+</html>

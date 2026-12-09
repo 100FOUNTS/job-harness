@@ -97,7 +97,7 @@ Ads it dropped stay visible in the panel, with the reason; the best near misses 
 | **Required** | Node.js 20 or newer | building CVs and letters, reading PDFs |
 | **Required** | A folder with your CVs, certificates and other documents | stage 0 (intake) |
 | Optional | The **Claude in Chrome** extension (connect with `/chrome` in Claude Code) | only the profile and alerts stages and LinkedIn extraction |
-| Optional | Playwright, installed with `job setup --apply-tools` | only scripted SEEK Quick Apply (modes `easy`/`full`) |
+| Optional | Playwright, installed with `job setup --apply-tools` | scripted SEEK Quick Apply and MCP browser tools |
 | Not needed | Gmail connector, any paid API (an Adzuna key is free and optional) | - |
 
 `job doctor` checks all of this and prints the exact command to fix what is missing.
@@ -286,3 +286,5 @@ MIT
 ### Connect an AI app through MCP
 
 The Claude plugin includes the job MCP server. From a clone, run `job mcp register --dry` to preview setup for installed AI apps, then `job mcp register` to register them. Use `job mcp status` to see which apps are connected. Open `job panel` to review questions and sign approvals. [MCP tools and app setup](docs/MCP.md)
+
+With Playwright installed, the MCP `browser_*` tools can inspect and fill HTTPS forms in the candidate's dedicated browser profile. LinkedIn is read-only. Sending through MCP requires an intact go-live, remaining quota and an unused permit provided by the person's authorized run. [Browser tools](docs/MCP.md#browser-tools)

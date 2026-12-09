@@ -27,7 +27,7 @@ from typing import Any
 import passphrase as credentials
 from common import ROOT, HARNESS_VERSION, cand_dir, load_intake, now_iso, read_json
 
-CODE_FILES = ("scripts/gates.py", "scripts/apply.py", "apply/apply_seek.js")
+CODE_FILES = ("scripts/gates.py", "scripts/apply.py", "apply/apply_seek.js", "scripts/browser.py", "apply/harness_browser.js")
 
 TYPES = ("master-docs", "profile-changes", "go-live", "targets", "report")
 AGENT_OK = {"master-docs", "profile-changes", "go-live", "targets", "report"}  # agent signs ONLY after an explicit OK in

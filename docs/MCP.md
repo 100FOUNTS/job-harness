@@ -73,7 +73,28 @@ Call `status` first. It lists candidate slugs when called without arguments. Eve
 | `request_approval` | Create a pending approval for candidate-relative files and direct the person to the panel. |
 | `track_set` | Record an agent-attributed status change. Recording a submission stays with the harness. |
 
-An unrestricted AI client can run tools outside the MCP connection. The MCP interface itself offers no signing, submission, mode-change or quota-change operation.
+An unrestricted AI client can run tools outside the MCP connection. The MCP interface offers no signing, mode-change or quota-change operation.
+
+## Browser tools
+
+Install Playwright with `job setup --apply-tools`. The browser tools use the same dedicated Chrome profile as scripted SEEK Quick Apply. The person signs into SEEK with `job login <slug> seek` and closes that Chrome window before opening the profile through MCP. One session owns the profile at a time. It closes after ten minutes of inactivity or when the server exits.
+
+| Tool | Arguments after `slug` | Action |
+| --- | --- | --- |
+| `browser_open` | `url`, optional `key` | Open an HTTPS page. A tracked job key with a package path enables step screenshots in the job's package. |
+| `browser_snapshot` | | Read visible controls, form IDs, values, options, headings and errors. Take a fresh snapshot after navigating or moving to another step. |
+| `browser_fill` | `id`, `value` | Type into a text field or set a textarea value and fire its input and change events. |
+| `browser_choose` | `id`, `option` | Select an exact option by label or value, or select a radio option by its ID. |
+| `browser_check` | `id`, `on` | Set a checkbox to true or false. |
+| `browser_upload` | `id`, `path` | Upload a regular file within the candidate folder or `JOB_PACKAGE_DIR/<slug>`. |
+| `browser_typeahead` | `id`, `text` | Type and pick a unique exact or prefix match. Ambiguous results return candidates for another choice. |
+| `browser_click` | `id` | Use ordinary controls such as Apply to open a form, Continue or cookie dismissal. Submit-like controls are refused. |
+| `browser_submit` | `key`, `id` | Send only for the job key and site bound by `browser_open`, with an intact go-live, remaining quota and an unused send permit. |
+| `browser_close` | | Close the session and release the profile. |
+
+LinkedIn supports opening and reading pages. Paste any changes yourself and leave the notification and sharing options unticked. The tools inspect the main page. Forms built inside iframes, shadow DOM or separate windows may need the person to complete them.
+
+A normal MCP session has no send permit. The tool uses a one-time `JOB_SUBMIT_PERMIT` provided by the person's authorized run. The harness records a confirmed send as `submitted` and an uncertain send as `manual-review`. Check the employer site after an uncertain send. Treat screenshots as part of the candidate's application data, since they can show personal information.
 
 ## Panel comments
 

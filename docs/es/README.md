@@ -43,7 +43,7 @@ La herramienta funciona hoy solo para Australia. El soporte de Windows y Linux e
 
 **Opcional**
 - La extensión **Claude in Chrome**: solo para revisar tus perfiles de SEEK y LinkedIn y crear las alertas.
-- Playwright (`job setup --apply-tools`): solo si quieres postulación automática en SEEK Quick Apply.
+- Playwright (`job setup --apply-tools`): para postulaciones automáticas en SEEK Quick Apply o para usar las herramientas de navegador por MCP.
 
 ## Instalación
 **A. Aplicación de escritorio (sin terminal).** Instala la aplicación ([descargas](https://code.claude.com/docs/en/desktop-quickstart)), inicia sesión y abre la pestaña **Code**. Crea en tu carpeta personal una carpeta vacía llamada `job-harness-data` y ábrela con **Open folder...**. Escribe:
@@ -115,3 +115,5 @@ job-harness es gratis, de código abierto y no usa servicios pagos. Si te ayudó
 ### Conectar una aplicación de IA por MCP
 
 El plugin de Claude incluye el servidor MCP. Si usas un clon, ejecuta `job mcp register --dry` para ver los cambios de configuración y `job mcp register` para registrar las aplicaciones instaladas. Consulta su estado con `job mcp status`. Abre `job panel` para responder preguntas, revisar propuestas y firmar aprobaciones. [Herramientas y configuración por aplicación](../MCP.md)
+
+Con Playwright, las herramientas `browser_*` de MCP permiten revisar y rellenar formularios HTTPS en el perfil del navegador de la persona. LinkedIn es de solo lectura. Enviar una postulación requiere una aprobación go-live vigente, cupo disponible y un permiso de un solo uso de la ejecución autorizada. [Herramientas del navegador](../MCP.md#browser-tools)

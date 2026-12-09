@@ -83,7 +83,12 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(self.rpc("prompts/list")["result"], {"prompts": []})
         self.assertEqual(self.rpc("unknown")["error"]["code"], -32601)
         tools = self.rpc("tools/list")["result"]["tools"]
-        self.assertEqual(len(tools), 18)
+        names = {item["name"] for item in tools}
+        browser_tools = {name for name in names if name.startswith("browser_")}
+        self.assertEqual(browser_tools, {f"browser_{action}" for action in (
+            "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
+        )})
+        self.assertEqual(len(names - browser_tools), 18)
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
             self.assertFalse(tool["annotations"]["destructiveHint"])

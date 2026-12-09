@@ -56,7 +56,7 @@ Words used in this project, in plain language.
 
 **Candidate backup.** A compressed snapshot of the candidates folder, including `jobs.db`. `job backup list` shows up to five snapshots and `job backup restore NAME --to DIR` extracts one into a new folder outside the candidates folder.
 
-**Browser profile.** The saved Playwright session for one candidate, stored in `~/.config/job-harness/browser/<slug>` by default. The harness moves a legacy profile once it finds no Chrome lock.
+**Browser profile.** The saved Playwright session for one candidate, stored in `~/.config/job-harness/browser/<slug>` by default. Scripted SEEK Quick Apply and the MCP browser tools share it. The harness moves a legacy profile once it finds no Chrome lock. [Browser tools](MCP.md#browser-tools)
 
 **Slug.** The short name of a candidate used in commands and folder names: lowercase letters, no spaces or accents (for example `ana`).
 
