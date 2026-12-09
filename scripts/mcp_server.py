@@ -476,10 +476,11 @@ def compact(value):
 
 class Server:
     client = "MCP client"
+    tools = TOOLS
 
     def call(self, params):
         try:
-            function, info = TOOLS[params.get("name")]
+            function, info = self.tools[params.get("name")]
             args = params.get("arguments", {})
             validate(args, info["inputSchema"])
             if "slug" in args:
@@ -518,7 +519,7 @@ class Server:
         elif method in ("ping", "notifications/initialized"):
             result = {}
         elif method == "tools/list":
-            result = {"tools": [info for _, info in TOOLS.values()]}
+            result = {"tools": [info for _, info in self.tools.values()]}
         elif method == "tools/call":
             result = self.call(params)
         elif method in ("resources/list", "prompts/list"):

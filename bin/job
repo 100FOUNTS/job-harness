@@ -51,6 +51,8 @@
   job skills install|status|remove [--app codex|opencode|gemini|all] [--dry]   put the skills where Codex, OpenCode and Gemini CLI look for them (only what it created is ever removed)
   job agents-md [--check]                      write CLAUDE.md and AGENTS.md from templates/agent-rules.md (--check: fail if out of date)
   job mcp                                      serve candidate and Playwright browser tools over stdio
+  job mcp http [--port 8766] [--remote] [--allow-writes]
+  job mcp token [--rotate]
   job mcp register|unregister|status [--app APP] [--dry]
   job test                                     test suite
 
@@ -85,7 +87,10 @@ def main():
     elif cmd == "sign" and len(rest) >= 2:
         run("gates.py", [rest[0], cmd, *rest[1:]])
     elif cmd == "mcp":
-        run("mcp_register.py" if rest else "mcp_server.py", rest)
+        if rest and rest[0] in ("http", "token"):
+            run("mcp_http.py", rest)
+        else:
+            run("mcp_register.py" if rest else "mcp_server.py", rest)
     elif cmd == "test":
         os.chdir(ROOT)
         os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", "tests", *rest])

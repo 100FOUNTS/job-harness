@@ -117,3 +117,5 @@ job-harness es gratis, de código abierto y no usa servicios pagos. Si te ayudó
 El plugin de Claude incluye el servidor MCP. Si usas un clon, ejecuta `job mcp register --dry` para ver los cambios de configuración y `job mcp register` para registrar las aplicaciones instaladas. Consulta su estado con `job mcp status`. Abre `job panel` para responder preguntas, revisar propuestas y firmar aprobaciones. [Herramientas y configuración por aplicación](../MCP.md)
 
 Con Playwright, las herramientas `browser_*` de MCP permiten revisar y rellenar formularios HTTPS en el perfil del navegador de la persona. LinkedIn es de solo lectura. Enviar una postulación requiere una aprobación go-live vigente, cupo disponible y un permiso de un solo uso de la ejecución autorizada. [Herramientas del navegador](../MCP.md#browser-tools)
+
+Para conectar desde otro equipo, crea el token con `job mcp token` e inicia `job mcp http --remote`, que habilita solo lectura por defecto. [Acceso remoto y clientes compatibles](../MCP.md#from-the-web)

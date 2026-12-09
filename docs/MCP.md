@@ -114,3 +114,68 @@ The server reads `candidates/<slug>/comments.json` as a JSON array. Each entry h
 ```
 
 A missing file returns an empty list.
+
+## From the web
+
+On the computer that runs the harness, open an interactive terminal and run:
+
+```sh
+job mcp token
+job mcp http --remote
+```
+
+Save the token when it appears. The harness stores only its SHA-256 hash in its private directory.
+Use `job mcp token --rotate` to replace it. Running servers pick up the replacement on the next
+request. The remote server requires `cloudflared` and prints a temporary HTTPS URL ending in
+`/mcp`. Keep the computer awake and online. The URL changes when you restart the tunnel.
+
+Send the token in the `Authorization: Bearer` header on every request. Anyone with the URL
+and token can read candidate data exposed through MCP. A remote server offers read tools by
+default. Add `--allow-writes` at startup to enable write tools such as `ask_person`. Browser tools
+are unavailable in remote mode, even with that flag. The policy applies to the entire listener.
+
+For local clients, `job mcp http` listens on `http://127.0.0.1:8766/mcp`. Use `--port` to change
+the port. Set a token to require authentication locally. HTTP uses JSON responses over
+Streamable HTTP. Initialise with a standalone POST, then send the returned `Mcp-Session-Id`
+on subsequent requests. Later POSTs may contain a batch. Sessions are kept in memory and the
+least recently used session is evicted when the server exceeds 256 sessions. GET returns 405.
+
+### Web connector support
+
+Official documentation checked on 9 December 2026. Compatibility below is based on the
+published authentication options.
+
+- **Claude web** supports custom remote MCP on Free (one connector), Pro, Max, Ultra,
+  Team and Enterprise. Team owners and Enterprise owners or users with the relevant
+  administrative permission can add workspace connectors. Where API-key sign-in is offered,
+  enter the printed HTTPS endpoint, select **API key**, choose **Authorization: Bearer**, and
+  paste the token itself. OAuth is optional. Workspace members using a shared credential get
+  the same harness access. [Claude Help Center](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+- **ChatGPT web** offers full custom MCP with write actions on Business and Enterprise/Edu,
+  subject to workspace permissions. Pro supports custom servers with read/fetch permissions.
+  Its custom MCP authentication options are OAuth, anonymous access, or a mix of those two.
+  ChatGPT web cannot connect to the harness's authenticated bearer-token endpoint today.
+  [ChatGPT Help Center](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+  [OpenAI custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server)
+
+### Command-line clients on another computer
+
+For Claude Code, set `JOB_MCP_TOKEN` in your shell to the issued token, then register the printed
+endpoint. The CLI saves the expanded Authorization header in its MCP configuration. Use
+user scope to keep it outside a shared project.
+[Claude Code MCP documentation](https://code.claude.com/docs/en/mcp)
+
+```sh
+claude mcp add --transport http --scope user job-remote https://YOUR-HOST.trycloudflare.com/mcp \
+  --header "Authorization: Bearer ${JOB_MCP_TOKEN}"
+```
+
+For Codex CLI, export `JOB_MCP_TOKEN` before starting Codex and add this entry to its user
+`config.toml`. The configuration references the environment variable by name.
+[Codex MCP documentation](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+```toml
+[mcp_servers.job_remote]
+url = "https://YOUR-HOST.trycloudflare.com/mcp"
+bearer_token_env_var = "JOB_MCP_TOKEN"
+```
