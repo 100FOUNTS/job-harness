@@ -132,7 +132,7 @@ claude                      # then type: /job-harness:job-start
 - **Your data:** it lives in `~/job-harness-data` (or `JOB_DATA_DIR`), outside the plugin, so updates never touch it.
 - **Where to open Claude Code:** in that folder, every time, because the safety hooks only run there.
 
-Tested with Claude Code 2.1.317 on macOS.
+Tested with Claude Code 2.1.337 on macOS.
 </details>
 
 <details>
