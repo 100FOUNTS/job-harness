@@ -32,5 +32,8 @@ STOP
 
 # Built lite-pack zips (python3 scripts/build_lite.py)
 /dist/
+# Outputs of the truthfulness eval (evals/truth/README.md)
+/evals/truth/out/
+
 # Agent worktrees
 .claude/worktrees/
