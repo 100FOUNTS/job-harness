@@ -6,6 +6,7 @@
 
 ## Checklist
 - [ ] `bin/job test` passes (CI also runs macOS, Windows and Linux)
+- [ ] `ruff check .` passes (ruff 0.8.4, config in `ruff.toml`)
 - [ ] Python standard library only; nothing paid; no logins, captcha solving or anti-bot evasion
 - [ ] No personal data (real CVs, emails, cookies, API keys) in code, tests, screenshots or this description
 - [ ] Files are opened with `encoding="utf-8"`; paths use `pathlib`; works on Windows
