@@ -6,6 +6,32 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
+The harness for people who do not program, and for any AI app: the panel is the only screen, `job mcp` gives Claude, Codex, OpenCode, Gemini CLI and Cursor the same tools, and the person signs with a passphrase.
+
+### Added
+- **Passphrase signature.** `job passphrase set` (your own terminal) sets the phrase; you sign `go-live` with it in the local panel (*Profile → Approvals*) or with `job sign <slug> <id>` in your terminal. Signatures carry an HMAC with a key kept in your private folder (`~/.config/job-harness`, or `JOB_PRIVATE_DIR`), so a signature cannot be written by hand. Five wrong tries lock signing for 15 minutes. Signatures made before this version keep working: a snapshot of them is taken once, and one added later is not trusted.
+- **Panel as the only screen.** A status light in the header (*Working*, *Checking*, *Needs your decision*, *Ready*), each cause with its fix; *Log in to SEEK*; the order of your tracks by drag or keyboard, signed with your passphrase (it warns first when it would pause sending); *Prepare only* / *Apply on its own* (needs a valid go-live and your passphrase); a note when a new version exists (GitHub's public release page, at most every 6 hours, `JOB_UPDATE_CHECK=0` turns it off). `job launcher` puts a double-click shortcut to the panel on the desktop (macOS, Windows, Linux) and `--remove` takes away only what it created.
+- **Review tab** (`R`, `#revisar`): your AI's proposals as a field-by-field diff with *Approve* (the file is written by code and an approval is requested, never signed for you) or *Ask for changes*; documents as PDF next to their text, with earlier versions and a diff; comments on any paragraph, which the AI reads; its pending questions as real forms.
+- **Profile → Your AI**: pick the app you use and see its support level, what it means for safety, whether `job mcp` is registered there, the command to run and its guide (`docs/apps/`). **Guided or developer**: guided lets the AI use only the job-harness tools; developer also lets it use a shell (asks for your passphrase).
+- **`job mcp`**: a stdio MCP server with 18 tools (status, jobs, documents, read-only SQL, gaps, coverage, questions, answers, proposals, approvals, comments...). It cannot sign, change the mode or mark an application as sent. `job mcp register|unregister|status [--app codex|opencode|gemini|cursor]` adds it to those apps; the Claude plugin carries it. `job mcp http` serves the same tools over HTTP on this computer with a token you create in your terminal (`job mcp token`); `--remote` adds a Cloudflare tunnel, read-only unless `--allow-writes`.
+- **Own browser for any agent**: `browser_*` tools in `job mcp` drive a Playwright Chrome with your dedicated profile. HTTPS only, LinkedIn read-only, uploads only from your folders, ordinary clicks refuse submit buttons. Only `browser_submit` sends, with the same checks as `job apply` and a one-time permit.
+- **`job review <slug> <job key> [--engine claude|codex]`**: the independent review of a tailored application as a fresh read-only session; the answer is saved to `tailored/review-<engine>.md`.
+- **`job skills install|status|remove`** links the skills where Codex, OpenCode and Gemini CLI look for them. **AGENTS.md** carries the same rules as CLAUDE.md, both rendered from `templates/agent-rules.md` (`job agents-md`).
+- **Daily backups** (`job backup run|list|restore`), first step of every daily run, the last 5 kept in your private folder.
+- **Daily cycle with Codex**: `JOB_ENGINE=codex` runs `codex exec` (workspace-write sandbox, read-only in guided mode; never a bypass flag). Unset keeps today's Claude command.
+- CI: an `engines` job installs pinned Codex and Claude Code CLIs and checks that both see `job` without a login.
+
+### Changed
+- Skills name the `job mcp` tool first and the shell command second.
+- Browser profiles live in your private folder (`<private>/browser/<slug>`); the old ones move there on their own, unless Chrome is open with them.
+
+### Security
+- **Sending needs a one-time permit**, created by the daily run in your terminal or schedule; an agent shell falls back to dry-run while go-live requires your signature.
+- **The go-live seal covers the sending code** (`scripts/gates.py`, `scripts/apply.py`, `apply/apply_seek.js`, `scripts/browser.py`, `apply/harness_browser.js`). **After updating to this version, sign go-live again**: sending stays paused until you do.
+- The hook blocks reading or writing your private folder and setting the passphrase from an agent. The panel's signing, mode and order actions only work on the computer itself (not over the LAN or the tunnel).
+
 ## [0.10.0] - 2026-12-09
 
 ### Added
