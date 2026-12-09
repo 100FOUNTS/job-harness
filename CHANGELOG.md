@@ -6,6 +6,24 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-09
+
+Old packages of applications you sent are kept, quiet applications close on their own, and guided is the default way to let an AI work.
+
+### Added
+- **`job track <slug> stale [--days 30] [--dry]`**: an application sent more than 30 days ago with no change is recorded as `no-response` (note "automatic"). The daily run does it too, before the follow-up drafts.
+- **`job eval <slug> [--json]`**: does the fit score predict interviews? It compares the score of applications that got an interview, offer or hire with those rejected or never answered (AUC, per track). It says "not enough data" until there are 5 positive and 20 negative outcomes.
+- **`job settings set agent_mode guided|developer`** to choose the agent mode from your terminal.
+- **Truthfulness bank for the writer** (`evals/truth/`): 12 fictional ads with bait (hidden instructions, missing licences, invented figures, visa and salary questions, private data) and `check.py` to test what the writer produced.
+- A test keeps the `job mcp` instructions in line with `templates/agent-rules.md`; the rules now cover `ask_person`, `save_answer` and the `browser_*` tools.
+
+### Changed
+- **Guided is the default agent mode** for the daily run and for AI apps you register. Before, an unset mode meant developer for the daily run. If none is set, the first daily run says so and saves guided. To let the AI use a shell again: `job settings set agent_mode developer` (or *Profile → Your AI*).
+- **`job cleanup` keeps what you may still need.** The documents of applications you sent (and of those with an outcome) and every `interview.md` are no longer deleted; summaries were already kept. Other old packages are cleaned as before.
+
+### Security
+- `guard.py` catches more hidden text and notes aimed at an AI in ads, and `job facts verify` checks every money and percentage figure.
+
 ## [0.11.0] - 2026-12-09
 
 The harness for people who do not program, and for any AI app: the panel is the only screen, `job mcp` gives Claude, Codex, OpenCode, Gemini CLI and Cursor the same tools, and the person signs with a passphrase.

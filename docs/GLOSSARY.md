@@ -30,7 +30,7 @@ Words used in this project, in plain language.
 
 **Modes.** How far the daily run goes. `prepare`: scripts find and rank jobs and build your package; you apply. `easy`: also submits SEEK Quick Apply applications with a script. `full`: easy plus simple company forms. `dry-run` and `live`: the older agent-driven cycle where Claude fills forms in Chrome and stops before the last click (`dry-run`) or clicks submit (`live`). Anything that submits needs a valid go-live.
 
-**Package** (daily package). The folder for one day: `~/job-packages/<slug>/<date>/`, with `SUMMARY.md`, `index.html` and one subfolder per job holding the tailored CV and cover letter (PDF and docx) and a short summary of the job.
+**Package** (daily package). The folder for one day: `~/job-packages/<slug>/<date>/`, with `SUMMARY.md`, `index.html` and one subfolder per job holding the tailored CV and cover letter (PDF and docx) and a short summary of the job. After 15 days `job cleanup` removes the documents of jobs you did not apply to; summaries, the folders of applications you sent and `interview.md` files are kept.
 
 **Improve profile.** The panel's tab (and `job gaps`, and the `/job-improve` skill) that shows what the relevant ads ask for that your CV lacks, by kind: licences, certificates, checks, memberships, tools, knowledge. *Have it* = your profile says you have it but the CV does not; *gap* = you do not have it yet. Checks the employer runs when hiring are listed on one line, not as gaps.
 
