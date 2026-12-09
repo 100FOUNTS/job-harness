@@ -18,7 +18,7 @@ Words used in this project, in plain language.
 
 **Go-live.** The approval that allows the harness to *submit* applications for you (only in the optional modes `easy`, `full` and `live`). Without it nothing is ever submitted. Only you can sign it, unless the owner changed that setting.
 
-**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode, or when nothing is set, it can also run commands, as before. The code rules hold in both.
+**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode it can also run commands, as before. When nothing is set, the daily run works as before and AI apps registered from then on get the guided rules. The code rules hold in both. You switch in Profile → Your AI, on the computer itself; developer mode asks for your passphrase.
 
 **Hook.** A small safety program that Claude Code runs before every action Claude takes. The harness's hook (`hooks/gate.py`) blocks dangerous actions (for example signing as you, deleting your data, or clicking submit without a valid go-live) and asks you first before Claude changes the harness's own rules.
 
@@ -45,6 +45,12 @@ Words used in this project, in plain language.
 **Seal.** The fingerprint (sha256) of the files an approval covers. If one of those files changes after you approved it, the seal breaks: the approval stops counting, and submissions stop until you sign again.
 
 **Skill.** A short instruction sheet for one step (onboarding, tailoring, the inbox...). It lives in `.claude/skills/<name>/SKILL.md`. `job skills install` links the skills where Codex, OpenCode and Gemini CLI look for them and `job skills status` shows whether they are up to date; `AGENTS.md` lists them for any other agent.
+
+**Review.** The panel's tab where you decide on what your AI proposes: pending questions as forms, proposals (profile details, target tracks, CVs) as diffs with Approve and Ask for changes, and documents as a PDF next to their text, with earlier versions and comments on any paragraph. Approving never signs: it writes the file through code and asks for the approval, which only your passphrase signs. Comments go to `comments.json`, and your AI reads them with `read_comments`.
+
+**Your AI (AI picker).** Profile → Your AI: the app you use, its support level (Full, Compatible, Unguarded), the safety note, whether `job mcp` is registered there and the command to register it. Saved as `ai_app` in `settings.json`.
+
+**Panel contract.** `GET /api/contract` returns `{"schema": "job-harness.panel/v1", "capabilities": [...], "harness_version"}`, so the AI side can check which panel features exist.
 
 **Status light.** The panel header shows what the harness is doing and links to approvals, pending questions, SEEK login, or recent blocks when they require your attention.
 

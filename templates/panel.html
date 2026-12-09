@@ -517,6 +517,46 @@ td.r, th.r { text-align: right; }
 .status-details:empty { display: none; }
 #track-order li { padding: 4px; }
 #track-order li[draggable="true"] { cursor: grab; }
+
+/* Review: proposals, documents, comments, questions; the AI picker */
+.rvlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rvrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--ground); }
+.rvrow p { margin: 4px 0 2px; } .rvrow small, .qmeta { color: var(--muted); font-size: 12px; }
+.qmeta { margin: 0; }
+.qform fieldset, .panel fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.qform { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.qform legend { font-weight: 700; padding: 0; margin-bottom: 4px; }
+.opt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.opt input { margin-top: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cform { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cform label, .decide label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.cform textarea, .decide textarea { min-height: 70px; }
+.cms { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cm { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
+.cm p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; } .cm small { color: var(--muted); }
+.cm.done { opacity: .65; border-left-color: var(--faint); background: var(--ground); }
+.cq { display: block; font-style: italic; }
+.note.ok { background: var(--accent-soft); color: var(--ink); }
+.diffrows { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.drow { display: grid; grid-template-columns: 22px minmax(0, 1fr); padding: 3px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.drow.add { background: color-mix(in srgb, var(--have) 18%, transparent); } .drow.del { background: color-mix(in srgb, var(--st-not_received) 18%, transparent); }
+.drow.skip { color: var(--faint); } .dop { font-weight: 700; }
+.ftable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ftable th, .ftable td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; white-space: pre-wrap; }
+.ftable td.add { background: color-mix(in srgb, var(--have) 14%, transparent); } .ftable td.del { background: color-mix(in srgb, var(--st-not_received) 14%, transparent); }
+.docgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+iframe.pdf { width: 100%; height: 78vh; min-height: 420px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); }
+.paras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.para { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.ptext { cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; } .ptext:hover { background: var(--accent-soft); }
+.plabel { display: block; color: var(--muted); font-size: 11px; }
+.cbtn { margin-top: 6px; padding: 4px 10px; font-weight: 500; }
+.decide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.decide form { display: flex; flex-direction: column; gap: 8px; }
+pre.cmd { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: 8px; overflow-x: auto; }
+.guide { padding: 8px 0; max-height: 60vh; overflow: auto; } .guide h4 { margin: 10px 0 4px; } .guide p, .guide ul { margin: 4px 0; }
+@media (max-width: 800px) { .docgrid, .decide { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -533,6 +573,7 @@ td.r, th.r { text-align: right; }
     <button class="tab" role="tab" id="tab-dropped" data-view="dropped"><span data-i18n="tab.dropped"></span> <span class="count num" id="dropcount"></span></button>
     <button class="tab" role="tab" id="tab-profile" data-view="profile" data-i18n="tab.profile"></button>
     <button class="tab" role="tab" id="tab-improve" data-view="improve" data-i18n="tab.improve"></button>
+    <button class="tab" role="tab" id="tab-review" data-view="review" data-i18n="tab.review"></button>
   </div>
   <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <span class="sr" data-i18n="hdr.search"></span><input id="q" type="search" data-i18n-attr="placeholder:hdr.search.ph" autocomplete="off"><kbd>/</kbd></label>
@@ -928,7 +969,6 @@ const TR = {
   "phase.save.mode": ["Save mode", "Guardar el modo"],
   "phase.saved": ["Saved.", "Guardado."],
   "phase.questions.title": ["Pending questions", "Preguntas pendientes"],
-  "phase.questions.hint": ["Confirm answers in your guided session or list them with", "Confirma las respuestas en tu sesión guiada o consúltalas con"],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
   "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
   "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
@@ -962,7 +1002,7 @@ const TR = {
   "help.title": ["Keyboard shortcuts", "Atajos de teclado"], "help.search": ["Search", "Buscar"], "help.jk": ["Next and previous card", "Tarjeta siguiente y anterior"], "help.enter": ["Open details", "Abrir detalles"],
   "help.a": ["Mark as applied", "Marcar como postulada"], "help.x": ["Drop the card. Choose Undo in the notification to bring it back.", "Descartar la tarjeta (no me interesa); Deshacer en el aviso"],
   "help.num": ["Move to To apply, Applied, Interview, Offer, Closed", "Mover a Por postular, Postuladas, Entrevista, Oferta, Cerradas"], "help.o": ["Open the package folder", "Abrir la carpeta del paquete en el explorador"],
-  "help.views": ["Board, Funnel, Companies, Dropped, Profile, Visits, Improve profile", "Tablero, Embudo, Empresas, Descartadas, Perfil, Visitas, Mejorar perfil"], "help.esc": ["Close", "Cerrar"], "help.help": ["This help", "Esta ayuda"],
+  "help.views": ["Board, Funnel, Companies, Dropped, Profile, Visits, Improve profile, Review", "Tablero, Embudo, Empresas, Descartadas, Perfil, Visitas, Mejorar perfil, Revisar"], "help.esc": ["Close", "Cerrar"], "help.help": ["This help", "Esta ayuda"],
   "imp.title": ["What the ads ask for that your CV does not say", "Lo que piden los avisos y tu CV no dice"],
   "imp.sub.one": ["{n} relevant ad, last {days} days", "{n} aviso relevante, últimos {days} días"], "imp.sub.other": ["{n} relevant ads, last {days} days", "{n} avisos relevantes, últimos {days} días"],
   "imp.near": ["{n} of them are near misses: dropped only because the title matched no track, but the text fits.", "{n} son casi aciertos: se descartaron solo porque el cargo no coincidía con ninguna línea, pero el texto calza."],
@@ -984,6 +1024,87 @@ const TR = {
   "imp.th.phrase": ["Phrase", "Frase"],
   "imp.next": ["Next: <code>/job-improve {slug}</code> turns this into a ranked action plan (improve.md).", "Siguiente: <code>/job-improve {slug}</code> lo convierte en un plan de acción ordenado (improve.md)."],
 
+  "tab.review": ["Review", "Revisar"],
+  "rv.back": ["Back to Review", "Volver a Revisar"],
+  "rv.err": ["Could not load this view: {x}", "No se pudo cargar esta vista: {x}"],
+  "rv.q.title": ["Questions for you", "Preguntas para ti"], "rv.q.none": ["No questions are waiting.", "No hay preguntas pendientes."],
+  "rv.q.waiting.one": ["{n} question is waiting for your answer.", "{n} pregunta espera tu respuesta."], "rv.q.waiting.other": ["{n} questions are waiting for your answers.", "{n} preguntas esperan tu respuesta."],
+  "rv.q.why": ["Why it was asked: {x}", "Por qué se pregunta: {x}"], "rv.q.job": ["About: {x}", "Sobre: {x}"],
+  "rv.q.by.agent": ["Asked by your AI", "Lo preguntó tu IA"], "rv.q.by.daily-run": ["Asked by the daily run", "Lo preguntó la corrida diaria"],
+  "rv.q.suggested": ["The daily run would have answered “{x}”. That is a guess, not your answer.", "La corrida diaria habría respondido «{x}». Es una suposición, no tu respuesta."],
+  "rv.q.free": ["Your answer", "Tu respuesta"], "rv.q.save": ["Save answer", "Guardar respuesta"],
+  "rv.q.saved": ["Saved as your answer.", "Guardada como tu respuesta."], "rv.q.pick": ["Choose an option first.", "Elige una opción primero."],
+  "rv.p.title": ["Proposals from your AI", "Propuestas de tu IA"], "rv.p.none": ["Your AI has not proposed anything yet.", "Tu IA aún no ha propuesto nada."],
+  "rv.kind.intake": ["Profile details", "Datos del perfil"], "rv.kind.targets": ["Target tracks and searches", "Líneas objetivo y búsquedas"],
+  "rv.kind.cv-master": ["Master CV", "CV base"], "rv.kind.cv-tailored": ["Tailored CV", "CV a medida"], "rv.kind.unknown": ["Proposal", "Propuesta"],
+  "rv.status.pending": ["Waiting for you", "Esperando tu decisión"], "rv.status.applied": ["Applied", "Aplicada"],
+  "rv.status.accepted": ["Accepted", "Aceptada"], "rv.status.changes-requested": ["Changes requested", "Cambios pedidos"],
+  "rv.open": ["Open", "Abrir"], "rv.open.aria": ["Open {x}", "Abrir {x}"],
+  "rv.d.title": ["Documents", "Documentos"], "rv.d.master": ["Master documents", "Documentos base"], "rv.d.tailored": ["Tailored for a job", "A medida de un aviso"],
+  "rv.d.none": ["No documents to review yet.", "Aún no hay documentos para revisar."],
+  "rv.d.versions.one": ["{n} earlier version", "{n} versión anterior"], "rv.d.versions.other": ["{n} earlier versions", "{n} versiones anteriores"],
+  "rv.c.open.one": ["{n} open comment", "{n} comentario abierto"], "rv.c.open.other": ["{n} open comments", "{n} comentarios abiertos"],
+  "rv.f.field": ["Field", "Campo"], "rv.f.before": ["Before", "Antes"], "rv.f.after": ["After", "Después"], "rv.f.empty": ["(empty)", "(vacío)"],
+  "rv.chg.changed": ["Changed", "Cambiado"], "rv.chg.added": ["Added", "Agregado"], "rv.chg.removed": ["Removed", "Quitado"],
+  "rv.diff.none": ["No changes.", "Sin cambios."],
+  "rv.cv.unchanged": ["Unchanged sections: {x}", "Secciones sin cambios: {x}"],
+  "rv.cv.against": ["Compared with your master CV ({x}).", "Comparado con tu CV base ({x})."],
+  "rv.cv.nomaster": ["There is no master CV to compare with, so everything shows as new.", "No hay un CV base con qué comparar, así que todo aparece como nuevo."],
+  "rv.approve": ["Approve", "Aprobar"],
+  "rv.approve.help.file": ["Applies the change to your file and asks for your signature. Nothing is signed for you.", "Aplica el cambio a tu archivo y pide tu firma. No se firma nada por ti."],
+  "rv.approve.help.cv": ["Marks the proposal as accepted and tells your AI. The documents are built afterwards.", "Marca la propuesta como aceptada y se lo avisa a tu IA. Los documentos se generan después."],
+  "rv.approve.local": ["Approve on the computer that runs the panel, not from a phone.", "Aprueba en el computador que ejecuta el panel, no desde un teléfono."],
+  "rv.seal": ["This change pauses sending until you sign go-live again.", "Este cambio pausa los envíos hasta que firmes de nuevo el go-live."],
+  "rv.seal.confirm": ["I understand sending pauses until I sign go-live again.", "Entiendo que los envíos se pausan hasta que firme de nuevo el go-live."],
+  "rv.approved.file": ["Applied. The signature is still yours to give in Profile → Approvals ({id}).", "Aplicada. La firma sigue siendo tuya, en Perfil → Aprobaciones ({id})."],
+  "rv.approved.cv": ["Accepted. Your AI has been told.", "Aceptada. Tu IA ya lo sabe."],
+  "rv.changes": ["Ask for changes", "Pedir cambios"], "rv.changes.label": ["What should change?", "¿Qué debería cambiar?"],
+  "rv.changes.send": ["Send to my AI", "Enviar a mi IA"], "rv.changes.need": ["Say what should change first.", "Primero escribe qué debería cambiar."],
+  "rv.changes.sent": ["Sent. Your AI will read it.", "Enviado. Tu IA lo leerá."],
+  "rv.doc.newtab": ["Open in a new tab", "Abrir en una pestaña nueva"], "rv.doc.download": ["Download", "Descargar"],
+  "rv.doc.frame": ["Preview of {x}", "Vista previa de {x}"], "rv.doc.text": ["Text", "Texto"],
+  "rv.doc.notext": ["The text could not be read from this file. The preview is still shown.", "No se pudo leer el texto de este archivo. La vista previa sigue disponible."],
+  "rv.doc.version": ["Version", "Versión"], "rv.doc.current": ["Current", "Actual"],
+  "rv.doc.changes": ["Changes against the previous version", "Cambios respecto de la versión anterior"],
+  "rv.doc.nochanges": ["No changes against the previous version.", "Sin cambios respecto de la versión anterior."],
+  "rv.doc.noprev": ["There is no earlier version of this document.", "Este documento no tiene una versión anterior."],
+  "rv.doc.hint": ["Click a paragraph, or select words in it, to comment on it.", "Haz clic en un párrafo, o selecciona palabras, para comentarlo."],
+  "rv.c.title": ["Comments", "Comentarios"], "rv.c.none": ["No comments yet.", "Aún no hay comentarios."],
+  "rv.c.add": ["Comment", "Comentar"], "rv.c.add.aria": ["Comment on: {x}", "Comentar: {x}"], "rv.c.whole": ["Comment on the whole thing", "Comentar todo"],
+  "rv.c.label": ["Write a comment for your AI", "Escribe un comentario para tu IA"], "rv.c.save": ["Save comment", "Guardar comentario"], "rv.c.cancel": ["Cancel", "Cancelar"],
+  "rv.c.resolve": ["Mark as done", "Marcar como hecho"], "rv.c.reopen": ["Reopen", "Reabrir"], "rv.c.done": ["Done", "Hecho"],
+  "rv.c.saved": ["Comment saved. Your AI reads it with read_comments.", "Comentario guardado. Tu IA lo lee con read_comments."],
+  "rv.c.need": ["Write the comment first.", "Primero escribe el comentario."],
+  "rv.c.quote": ["About: “{x}”", "Sobre: «{x}»"],
+  "ai.title": ["Your AI", "Tu IA"], "ai.pick": ["Which AI do you use?", "¿Qué IA usas?"], "ai.choose": ["Choose…", "Elige…"], "ai.saved": ["Saved.", "Guardado."],
+  "ai.loading": ["Checking the app…", "Revisando la app…"], "ai.err": ["Could not load this section: {x}", "No se pudo cargar esta sección: {x}"],
+  "ai.level": ["Support level: {x}", "Nivel de soporte: {x}"],
+  "ai.level.full": ["Full", "Completo"], "ai.level.compatible": ["Compatible", "Compatible"], "ai.level.unguarded": ["Unguarded", "Sin protección"],
+  "ai.note.full": ["Everything works, and the AI stays inside its own protected box, so it can only touch the folders it is allowed to. This is the safest setup.", "Todo funciona y la IA queda dentro de su propia caja protegida: solo puede tocar las carpetas permitidas. Es la configuración más segura."],
+  "ai.note.compatible": ["The safe tools and the rules work. Protection is medium: it comes from the app's permission settings, and most setups have no protected box around the AI.", "Las herramientas seguras y las reglas funcionan. La protección es media: viene de los permisos de la app, y casi siempre no hay una caja protegida alrededor de la IA."],
+  "ai.note.unguarded": ["It works, but an AI that can run any command on your computer can go around the rules. Keep sending in prepare-only mode, so nothing goes out without you.", "Funciona, pero una IA que puede ejecutar cualquier comando en tu computador puede saltarse las reglas. Deja el envío en modo solo preparar, para que nada salga sin ti."],
+  "ai.sec.title": ["About safety, in plain words", "Sobre la seguridad, en palabras simples"],
+  "ai.sec.1": ["Your passphrase protects sending with every AI. What changes between apps is whether the AI stays inside its box or can roam your computer.", "Tu frase protege el envío con cualquier IA. Lo que cambia entre apps es si la IA queda dentro de su caja o puede moverse por todo tu computador."],
+  "ai.sec.2": ["No barrier is perfect against an AI with full rights on your user account, whatever the tool. The harness makes every change visible (seals, backups, history) and keeps sending out of the AI's hands.", "Ninguna barrera es perfecta contra una IA con todos los permisos de tu usuario, con cualquier herramienta. El harness hace visible cada cambio (sellos, copias, historial) y deja el envío fuera del alcance de la IA."],
+  "ai.sec.3": ["The AI model matters too: some obey hidden text in job ads more easily. The harness strips hidden text from ads and your signature limits the damage. Every AI provider receives your CV and answers, so choose knowing where your data goes.", "El modelo de IA también importa: algunos obedecen con más facilidad el texto oculto en los avisos. El harness quita el texto oculto y tu firma limita el daño. Cada proveedor de IA recibe tu CV y tus respuestas: elige sabiendo adónde van tus datos."],
+  "ai.sec.4": ["Nothing here needs payment. An AI that charges per use is your own choice and cost.", "Nada de esto exige pagar. Una IA que cobra por uso es una decisión y un costo tuyos."],
+  "ai.reg.title": ["Connection to job-harness", "Conexión con job-harness"],
+  "ai.reg.installed.no": ["This app was not found on this computer.", "No se encontró esta app en este computador."],
+  "ai.reg.registered.yes": ["job-harness is registered in this app.", "job-harness está registrado en esta app."],
+  "ai.reg.registered.no": ["job-harness is not registered in this app yet.", "job-harness aún no está registrado en esta app."],
+  "ai.reg.signed.yes": ["Signed in.", "Con sesión iniciada."], "ai.reg.signed.no": ["Not signed in. Use the app's own sign-in.", "Sin sesión. Inicia sesión con el acceso propio de la app."],
+  "ai.reg.signed.unknown": ["Sign-in status unknown.", "Estado de la sesión desconocido."],
+  "ai.reg.unknown": ["The panel could not check this app.", "El panel no pudo revisar esta app."],
+  "ai.reg.cmd": ["To register it, run this in a terminal (the panel shows the command; it does not run it):", "Para registrarlo, ejecuta esto en una terminal (el panel muestra el comando, no lo ejecuta):"],
+  "ai.desktop": ["Claude Desktop uses the job-harness plugin: install it from the Code tab (the guide has the steps).", "Claude Desktop usa el plugin de job-harness: instálalo desde la pestaña Code (la guía tiene los pasos)."],
+  "ai.other": ["Point the app's MCP settings at the command `job mcp`. The panel cannot check this app.", "Apunta la configuración MCP de la app al comando `job mcp`. El panel no puede revisar esta app."],
+  "ai.guide": ["Read the guide", "Leer la guía"], "ai.guide.hide": ["Hide the guide", "Ocultar la guía"], "ai.guide.err": ["Could not load the guide.", "No se pudo cargar la guía."],
+  "mode.title": ["Guided or developer", "Guiado o desarrollador"], "mode.current": ["Current mode: {x}", "Modo actual: {x}"],
+  "mode.guided": ["Guided", "Guiado"], "mode.developer": ["Developer", "Desarrollador"],
+  "mode.unset": ["Not chosen yet: the daily run works as before (developer); AI apps registered from now on get the guided rules. Choose one to make both the same.", "Sin elegir: la corrida diaria funciona como antes (desarrollador); las apps de IA que registres desde ahora reciben las reglas del modo guiado. Elige uno para que ambos coincidan."],
+  "mode.guided.help": ["The AI uses only the job-harness tools: no shell and no editing files. Best for most people.", "La IA usa solo las herramientas de job-harness: sin terminal y sin editar archivos. Lo mejor para la mayoría."],
+  "mode.developer.help": ["The AI may also use a shell and edit files, as before. The code rules still hold: the signature, sending limits and truth checks. Turning this on asks for your passphrase.", "La IA también puede usar una terminal y editar archivos, como antes. Las reglas del código siguen: la firma, los límites de envío y las revisiones de veracidad. Activarlo pide tu frase."],
+  "mode.save": ["Save mode", "Guardar modo"],
   "coffee.aria": ["Buy me a coffee: support 100 FOUNTS, who build this harness", "Invítame un café: apoya a 100 FOUNTS, quienes construyen este asistente"],
   "coffee.tip": ["job-harness is free. A coffee keeps it going.", "job-harness es gratis. Un café ayuda a que siga así."], "coffee.text": ["Buy me a coffee", "Invítame un café"], "coffee.small": ["Keep job-harness free", "Ayuda a mantener job-harness gratis"]
 };
@@ -1161,7 +1282,7 @@ const indName = i => I18N.en["ind." + i] ? t("ind." + i) : String(i);
 
 const S = {view: "board", q: "", focus: null, open: null, expanded: {}, tab: "resumen", fs: {}, fmore: false, climit: 60};
 try { Object.assign(S, JSON.parse(localStorage.getItem("panel-v2") || "{}"), {open: null, focus: null, q: "", fmore: false, climit: 60}); } catch (e) {}
-const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile", "#mejorar": "improve"};
+const HASH = {"#tablero": "board", "#embudo": "funnel", "#empresas": "companies", "#visitas": "visits", "#descartados": "dropped", "#perfil": "profile", "#mejorar": "improve", "#revisar": "review"};
 if (HASH[location.hash]) S.view = HASH[location.hash];
 const save = () => { try { localStorage.setItem("panel-v2", JSON.stringify({view: S.view, fs: S.fs, csort: S.csort, todoDay: S.todoDay, colDay: S.colDay, vis: S.vis})); } catch (e) {} };
 try { const th = localStorage.getItem("panel-theme"); if (th) document.documentElement.dataset.theme = th; } catch (e) {}
@@ -2140,7 +2261,6 @@ document.addEventListener("submit", async e => {
   }
 });
 
-let questionsFocus = false;
 function sendingSection(P, A) {
   const {tracks, track_seal, mode, go_live, go_live_reason, questions} = P;
   const pass = `<label class="field">${esc(t("appr.passphrase"))}
@@ -2173,9 +2293,8 @@ function sendingSection(P, A) {
         <span data-mode-pass ${mode === "easy" && go_live && A.passphrase_set ? "" : "hidden"}>${pass}</span>
         <button class="btn" type="submit">${esc(t("phase.save.mode"))}</button>
       </fieldset><p role="status"></p></form></section>
-    ${questions.length ? `<section class="panel" id="pending-questions" tabindex="-1"><h2>${esc(t("phase.questions.title"))}</h2>
-      <ul>${questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
-      <p>${esc(t("phase.questions.hint"))} <code>job answer ${esc(D.slug)} pending</code>.</p></section>` : ""}`;
+    ${questions.length ? `<section class="panel"><h2>${esc(t("phase.questions.title"))}</h2><p>${esc(tn("rv.q.waiting", questions.length))}</p>
+      <button class="btn" type="button" data-phase-action="questions">${esc(t("phase.fix.questions"))}</button></section>` : ""}`;
 }
 document.addEventListener("change", e => {
   if (e.target.matches('[data-panel-setting="mode"] select')) {
@@ -2187,8 +2306,8 @@ document.addEventListener("click", async e => {
   if (action) {
     const kind = action.dataset.phaseAction;
     if (kind === "approvals" || kind === "questions") {
-      approvalFocus = kind === "approvals"; questionsFocus = kind === "questions";
-      S.view = "profile"; save(); render();
+      approvalFocus = kind === "approvals"; reviewFocus = kind === "questions";
+      S.view = kind === "questions" ? "review" : "profile"; RV.open = null; save(); render();
     } else if (kind === "blocks") {
       try { await refreshData(); }
       catch (err) { toast(err.message); return; }
@@ -2317,11 +2436,290 @@ async function profileView() {
       <span>${esc(t("prof.packages"))}</span><span><span class="path">${esc(F.packages)}</span></span><span>${esc(t("prof.masters"))}</span><span>${D_.master_pdfs.length ? tags(D_.master_pdfs) : esc(t("prof.nonebuilt"))}</span>
       ${D_.missing.length ? `<span>${esc(t("prof.missing"))}</span><span>${tags(D_.missing)}</span>` : ""}</div>
     <p style="margin:0;color:var(--muted);font-size:12px">${esc(t("prof.private"))}</p></section>`;
-  $("#main").innerHTML = `<div class="page">${head}${P.sending && A_ ? sendingSection(P.sending, A_) : ""}${approvalSection(A_)}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
+  $("#main").innerHTML = `<div class="page">${head}${P.sending && A_ ? sendingSection(P.sending, A_) : ""}${approvalSection(A_)}<section class="panel" id="ai-section"></section>${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
+  aiSection();
   if (approvalFocus) { approvalFocus = false; $("#approvals").focus(); }
-  if (questionsFocus) { questionsFocus = false; $("#pending-questions")?.focus(); }
   pollStatus();
 }
+
+/* ---------- review: questions, proposals, documents, comments (scripts/panel_review.py) ---------- */
+const RV = {data: null, open: null, seq: 0};            /* open: {type: "proposal", name} | {type: "doc", target, version} */
+let reviewFocus = false;
+async function getJSON(url) {
+  const r = await fetch(url), j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw Object.assign(new Error(errText(j.error || t("err.http", {n: r.status}))), {data: j});
+  return j;
+}
+const skeleton = () => `<div class="page"><section class="panel"><div class="skeleton" style="width:40%"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></section></div>`;
+const fmtVal = v => v == null || v === "" ? t("rv.f.empty") : typeof v === "string" ? v : JSON.stringify(v);
+const shortDate = ts => ts ? new Date(ts * 1000).toLocaleDateString(LOC(), {day: "numeric", month: "short"}) : "";
+const statusTag = s => `<span class="tag ${s === "pending" || s === "changes-requested" ? "" : "on"}">${esc(I18N.en["rv.status." + s] ? t("rv.status." + s) : s)}</span>`;
+function diffRows(rows) {
+  return `<div class="diffrows" role="group">${rows.map(r => r.op === "…" ? `<div class="drow skip" aria-hidden="true">…</div>` :
+    `<div class="drow ${r.op === "+" ? "add" : r.op === "-" ? "del" : ""}"><span class="dop" aria-hidden="true">${r.op === " " ? "" : esc(r.op)}</span><span class="sr">${r.op === "+" ? esc(t("rv.chg.added")) : r.op === "-" ? esc(t("rv.chg.removed")) : ""}</span><span class="dtx">${esc(r.text)}</span></div>`).join("")}</div>`;
+}
+function commentBox(c) {
+  return `<li class="cm ${c.resolved ? "done" : ""}"><div>${c.quote ? `<small class="cq">${esc(t("rv.c.quote", {x: c.quote}))}</small>` : ""}<p>${esc(c.text)}</p>
+    <small>${esc((c.date || "").slice(0, 10))}${c.resolved ? " · " + esc(t("rv.c.done")) : ""}</small></div>
+    <button class="btn" type="button" data-rv-resolve="${esc(c.id)}" data-resolved="${c.resolved ? "0" : "1"}">${esc(t(c.resolved ? "rv.c.reopen" : "rv.c.resolve"))}</button></li>`;
+}
+const commentList = list => list.length ? `<ul class="cms">${list.map(commentBox).join("")}</ul>` : "";
+/* the form that opens under a paragraph, a field or a section: anchor says what the comment is about, quote the words */
+const commentForm = (anchor, quote) => `<form class="cform" data-rv-form="comment" data-anchor="${esc(anchor)}" data-quote="${esc(quote)}">
+  <label>${esc(t("rv.c.label"))}<textarea maxlength="2000" required></textarea></label>
+  <div class="actions"><button class="btn primary" type="submit">${esc(t("rv.c.save"))}</button><button class="btn" type="button" data-rv-cancel>${esc(t("rv.c.cancel"))}</button></div>
+  <p role="status" class="note" hidden></p></form>`;
+const commentBtn = (anchor, label) => `<button class="btn cbtn" type="button" data-rv-comment="${esc(anchor)}" aria-label="${esc(t("rv.c.add.aria", {x: label}))}">${esc(t("rv.c.add"))}</button>`;
+const forAnchor = (list, a) => list.filter(c => c.anchor === a);
+
+function questionsSection(Q) {
+  const forms = Q.map((q, i) => `<form class="qform" data-rv-form="answer" data-i="${i}"><fieldset>
+      <legend>${esc(q.question)}</legend>
+      <p class="qmeta">${esc(t("rv.q.by." + q.asked_by))}${q.job ? " · " + esc(t("rv.q.job", {x: q.job})) : ""}${q.date ? " · " + esc(q.date.slice(0, 10)) : ""}</p>
+      ${q.why ? `<p>${esc(t("rv.q.why", {x: q.why}))}</p>` : ""}
+      ${q.suggested ? `<p class="qmeta">${esc(t("rv.q.suggested", {x: q.suggested}))}</p>` : ""}
+      ${q.options.length ? q.options.map((o, k) => `<label class="opt"><input type="radio" name="a${i}" value="${esc(o)}"> ${esc(o)}</label>`).join("")
+        : `<label>${esc(t("rv.q.free"))}<textarea name="a${i}" maxlength="2000" rows="2" required></textarea></label>`}
+      <div class="actions"><button class="btn primary" type="submit">${esc(t("rv.q.save"))}</button></div>
+      <p role="status" class="note" hidden></p></fieldset></form>`).join("");
+  return `<section class="panel" id="pending-questions" tabindex="-1"><h2>${esc(t("rv.q.title"))}</h2>${forms || `<p class="empty">${esc(t("rv.q.none"))}</p>`}</section>`;
+}
+function proposalsSection(P) {
+  const rows = P.map(p => `<li class="rvrow"><div><b>${esc(t("rv.kind." + p.kind))}</b> ${statusTag(p.status)}
+      ${p.open_comments ? `<span class="tag">${esc(tn("rv.c.open", p.open_comments))}</span>` : ""}
+      <p>${esc(p.note)}</p><small>${esc(shortDate(p.modified))}${p.job ? " · " + esc(p.job) : ""}</small></div>
+    <button class="btn" type="button" data-rv-open="proposal" data-name="${esc(p.name)}" aria-label="${esc(t("rv.open.aria", {x: t("rv.kind." + p.kind) + (p.note ? ": " + p.note : "")}))}">${esc(t("rv.open"))}</button></li>`).join("");
+  return `<section class="panel"><h2>${esc(t("rv.p.title"))}</h2>${rows ? `<ul class="rvlist">${rows}</ul>` : `<p class="empty">${esc(t("rv.p.none"))}</p>`}</section>`;
+}
+function documentsSection(L) {
+  const group = (id, title) => {
+    const rows = L.filter(d => d.group === id).map(d => `<li class="rvrow"><div><b>${esc(d.name)}</b> <span class="tag">${esc(d.kind)}</span>
+        ${d.versions ? `<span class="tag">${esc(tn("rv.d.versions", d.versions))}</span>` : ""}${d.open_comments ? `<span class="tag">${esc(tn("rv.c.open", d.open_comments))}</span>` : ""}
+        ${d.title ? `<p>${esc(d.title)}</p>` : ""}<small>${esc(shortDate(d.modified))}</small></div>
+      <button class="btn" type="button" data-rv-open="doc" data-target="${esc(d.target)}" aria-label="${esc(t("rv.open.aria", {x: d.name}))}">${esc(t("rv.open"))}</button></li>`).join("");
+    return rows ? `<h3>${esc(title)}</h3><ul class="rvlist">${rows}</ul>` : "";
+  };
+  const inner = group("master", t("rv.d.master")) + group("tailored", t("rv.d.tailored"));
+  return `<section class="panel"><h2>${esc(t("rv.d.title"))}</h2>${inner || `<p class="empty">${esc(t("rv.d.none"))}</p>`}</section>`;
+}
+async function reviewView() {
+  const seq = ++RV.seq, slug = D.slug;
+  $("#keys").innerHTML = "";
+  $("#main").innerHTML = skeleton();
+  try {
+    if (RV.open) { await reviewDetail(seq); return; }
+    const R = await getJSON(`/api/review?slug=${encodeURIComponent(slug)}`);
+    if (seq !== RV.seq || S.view !== "review" || D.slug !== slug) return;
+    RV.data = R;
+    $("#main").innerHTML = `<div class="page">${questionsSection(R.questions)}${proposalsSection(R.proposals)}${documentsSection(R.documents)}</div>`;
+    if (reviewFocus) { reviewFocus = false; $("#pending-questions")?.focus(); }
+  } catch (err) { if (seq === RV.seq) $("#main").innerHTML = `<div class="page"><section class="panel"><p class="note">${te("rv.err", {x: err.message})}</p></section></div>`; }
+}
+const backBtn = () => `<button class="btn" type="button" data-rv-back>← ${esc(t("rv.back"))}</button>`;
+function proposalView(p) {
+  const isFile = p.kind === "intake" || p.kind === "targets", decided = p.status === "applied" || p.status === "accepted";
+  let body;
+  if (isFile) {
+    body = p.fields.length ? `<div class="scroll"><table class="ftable"><thead><tr><th>${esc(t("rv.f.field"))}</th><th>${esc(t("rv.f.before"))}</th><th>${esc(t("rv.f.after"))}</th><th></th></tr></thead><tbody>${p.fields.map(f => `<tr>
+        <td><code>${esc(f.path)}</code><br><span class="tag">${esc(t("rv.chg." + f.kind))}</span></td>
+        <td class="del">${esc(fmtVal(f.old))}${f.items_removed?.length ? `<br><small>${esc(t("rv.chg.removed"))}: ${esc(f.items_removed.map(fmtVal).join(", "))}</small>` : ""}</td>
+        <td class="add">${esc(fmtVal(f.new))}${f.items_added?.length ? `<br><small>${esc(t("rv.chg.added"))}: ${esc(f.items_added.map(fmtVal).join(", "))}</small>` : ""}</td>
+        <td>${commentBtn(f.path, f.path)}</td></tr>
+        ${forAnchor(p.comments, f.path).length ? `<tr><td colspan="4">${commentList(forAnchor(p.comments, f.path))}</td></tr>` : ""}`).join("")}</tbody></table></div>` : `<p class="empty">${esc(t("rv.diff.none"))}</p>`;
+  } else {
+    body = `<p>${esc(p.file ? t("rv.cv.against", {x: p.file}) : t("rv.cv.nomaster"))}</p>` +
+      (p.sections?.length ? p.sections.map(s => `<section class="dsec"><h3>${esc(s.name)} <span class="tag">${esc(t("rv.chg." + s.status))}</span> ${commentBtn(s.name, s.name)}</h3>
+        ${diffRows(s.diff)}${commentList(forAnchor(p.comments, s.name))}</section>`).join("") : `<p class="empty">${esc(t("rv.diff.none"))}</p>`) +
+      (p.unchanged?.length ? `<p class="qmeta">${esc(t("rv.cv.unchanged", {x: p.unchanged.join(", ")}))}</p>` : "");
+  }
+  const general = p.comments.filter(c => c.anchor === "proposal" || !(p.fields || p.sections || []).some(x => (x.path || x.name) === c.anchor));
+  const local = D.local_actions;
+  const actions = decided ? `<p class="note ok">${esc(isFile ? t("rv.approved.file", {id: p.approval}) : t("rv.approved.cv"))}</p>` : `
+    <div class="decide">
+      <form data-rv-form="approve" data-name="${esc(p.name)}"><fieldset ${local ? "" : "disabled"}>
+        <p>${esc(t(isFile ? "rv.approve.help.file" : "rv.approve.help.cv"))}</p>
+        ${p.breaks_go_live ? `<p class="note">${esc(t("rv.seal"))}</p><label class="opt"><input type="checkbox" name="seal"> ${esc(t("rv.seal.confirm"))}</label>` : ""}
+        <button class="btn primary" type="submit">${esc(t("rv.approve"))}</button></fieldset>
+        ${local ? "" : `<p class="qmeta">${esc(t("rv.approve.local"))}</p>`}<p role="status" class="note" hidden></p></form>
+      <form data-rv-form="changes" data-name="${esc(p.name)}"><label>${esc(t("rv.changes.label"))}<textarea maxlength="2000" required></textarea></label>
+        <button class="btn" type="submit">${esc(t("rv.changes.send"))}</button><p role="status" class="note" hidden></p></form></div>`;
+  return `<div class="page"><section class="panel">${backBtn()}<h2>${esc(t("rv.kind." + p.kind))} ${statusTag(p.status)}</h2><p>${esc(p.note)}</p>${body}${actions}</section>
+    <section class="panel"><h2>${esc(t("rv.c.title"))}</h2>${general.length ? commentList(general) : `<p class="empty">${esc(t("rv.c.none"))}</p>`}</section></div>`;
+}
+function documentView(d) {
+  const url = v => `/doc?slug=${encodeURIComponent(D.slug)}&target=${encodeURIComponent(d.target)}${v ? "&version=" + encodeURIComponent(v) : ""}`;
+  const picker = d.versions.length > 1 ? `<label class="field">${esc(t("rv.doc.version"))} <select id="rv-version">${d.versions.map(v =>
+    `<option value="${esc(v.id)}" ${v.id === d.version ? "selected" : ""}>${esc(v.id ? v.label + " · " + shortDate(v.modified) : t("rv.doc.current"))}</option>`).join("")}</select></label>` : "";
+  const viewer = d.kind === "pdf" ? `<iframe class="pdf" src="${esc(url(d.version))}" title="${esc(t("rv.doc.frame", {x: d.name}))}"></iframe>` : "";
+  const links = `<a class="btn" href="${esc(url(d.version))}" target="_blank" rel="noopener">${esc(t(d.kind === "pdf" ? "rv.doc.newtab" : "rv.doc.download"))}</a>`;
+  const known = new Set(d.paragraphs.map(p => p.anchor));
+  const paras = d.paragraphs.map(p => `<li class="para" data-anchor="${esc(p.anchor)}"><div class="ptext" tabindex="0">${p.label ? `<small class="plabel">${esc(p.label)}</small>` : ""}${esc(p.text)}</div>
+      ${commentBtn(p.anchor, p.text.slice(0, 60))}<div class="pc">${commentList(forAnchor(d.comments, p.anchor))}</div></li>`).join("");
+  const loose = d.comments.filter(c => !known.has(c.anchor));
+  const change = d.has_previous ? `<details open><summary>${esc(t("rv.doc.changes"))}</summary>${d.diff.length ? diffRows(d.diff) : `<p class="empty">${esc(t("rv.doc.nochanges"))}</p>`}</details>`
+    : `<p class="qmeta">${esc(t("rv.doc.noprev"))}</p>`;
+  return `<div class="page"><section class="panel">${backBtn()}<h2>${esc(d.name)}</h2><div class="actions">${picker}${links}</div>
+    <div class="docgrid"><div>${viewer}</div>
+      <div><h3>${esc(t("rv.doc.text"))}</h3><p class="qmeta">${esc(t("rv.doc.hint"))}</p>${d.text_problem ? `<p class="note">${esc(t("rv.doc.notext"))}</p>` : ""}
+        <ol class="paras">${paras}</ol></div></div>${change}</section>
+    <section class="panel"><h2>${esc(t("rv.c.title"))}</h2><div class="actions"><button class="btn cbtn" type="button" data-rv-comment="document">${esc(t("rv.c.whole"))}</button></div>
+      <div class="pc" data-anchor="document">${loose.length ? commentList(loose) : `<p class="empty">${esc(t("rv.c.none"))}</p>`}</div></section></div>`;
+}
+async function reviewDetail(seq) {
+  const o = RV.open, slug = D.slug;
+  const x = o.type === "proposal" ? await getJSON(`/api/proposal?slug=${encodeURIComponent(slug)}&name=${encodeURIComponent(o.name)}`)
+    : await getJSON(`/api/document?slug=${encodeURIComponent(slug)}&target=${encodeURIComponent(o.target)}&version=${encodeURIComponent(o.version || "")}`);
+  if (seq !== RV.seq || S.view !== "review" || D.slug !== slug) return;
+  const y = window.scrollY;
+  $("#main").innerHTML = o.type === "proposal" ? proposalView(x) : documentView(x);
+  window.scrollTo(0, y);
+}
+const reviewRefresh = () => { if (S.view === "review") reviewView(); };
+const reviewTarget = () => RV.open?.type === "proposal" ? "proposals/" + RV.open.name : RV.open?.target;
+function openCommentForm(host, anchor, quote) {
+  document.querySelectorAll(".cform").forEach(f => f.remove());
+  host.insertAdjacentHTML("beforeend", commentForm(anchor, quote));
+  host.querySelector("textarea").focus();
+}
+const selectedIn = el => { const s = String(getSelection()).trim(); return s && el.contains(getSelection().anchorNode) ? s.slice(0, 280) : ""; };
+document.addEventListener("click", e => {
+  if (S.view !== "review") return;
+  const open = e.target.closest("[data-rv-open]");
+  if (open) { RV.open = open.dataset.rvOpen === "proposal" ? {type: "proposal", name: open.dataset.name} : {type: "doc", target: open.dataset.target, version: ""}; reviewView(); return; }
+  if (e.target.closest("[data-rv-back]")) { RV.open = null; reviewView(); return; }
+  if (e.target.closest("[data-rv-cancel]")) { e.target.closest(".cform").remove(); return; }
+  const res = e.target.closest("[data-rv-resolve]");
+  if (res) { res.disabled = true; post("/comment-resolve", {id: res.dataset.rvResolve, resolved: res.dataset.resolved === "1"}).then(reviewRefresh).catch(err => { toast(err.message); res.disabled = false; }); return; }
+  const cb = e.target.closest("[data-rv-comment]");
+  if (cb) {
+    const para = cb.closest(".para"), host = para || cb.closest("td") || cb.closest(".dsec") || cb.closest(".panel");
+    const sel = para ? selectedIn(para) : "", text = para ? para.querySelector(".ptext").textContent : "";
+    openCommentForm(para || host, cb.dataset.rvComment, sel || text.slice(0, 120)); return;
+  }
+  const pt = e.target.closest(".ptext");                    /* a click on the paragraph itself, with or without selected words */
+  if (pt && !e.target.closest("button, textarea")) { const para = pt.closest(".para"); openCommentForm(para, para.dataset.anchor, selectedIn(pt) || pt.textContent.slice(0, 120)); }
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".ptext") && S.view === "review") { e.preventDefault(); const para = e.target.closest(".para"); openCommentForm(para, para.dataset.anchor, e.target.textContent.slice(0, 120)); }
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "rv-version" && RV.open?.type === "doc") { RV.open.version = e.target.value; reviewView(); }
+});
+document.addEventListener("submit", async e => {
+  const form = e.target, kind = form.dataset?.rvForm;
+  if (!kind || kind === "agent-mode") return;
+  e.preventDefault();
+  const msg = form.querySelector("[role=status]"), say = (text, bad) => { if (msg) { msg.hidden = !text; msg.textContent = text || ""; msg.classList.toggle("ok", !bad); } };
+  const buttons = [...form.querySelectorAll("button")]; buttons.forEach(b => { b.disabled = true; });
+  try {
+    if (kind === "comment") {
+      const text = form.querySelector("textarea").value.trim();
+      if (!text) { say(t("rv.c.need"), true); return; }
+      await post("/comment", {target: reviewTarget(), anchor: form.dataset.anchor, text, quote: form.dataset.quote});
+      toast(t("rv.c.saved")); await reviewDetail(++RV.seq);
+    } else if (kind === "answer") {
+      const q = RV.data.questions[+form.dataset.i], pick = form.querySelector("input:checked, textarea");
+      const answer = (pick?.value || "").trim();
+      if (!answer) { say(t("rv.q.pick"), true); return; }
+      await post("/answer", {question: q.question, answer});
+      toast(t("rv.q.saved")); pollStatus(); reviewRefresh();
+    } else if (kind === "approve") {
+      const r = await post("/proposal-approve", {name: form.dataset.name, confirm_seal: !!form.elements.seal?.checked}).catch(err => err);
+      if (r instanceof Error) {
+        if (r.data?.reason === "seal") { say(t("rv.seal"), true); return; }
+        throw r;
+      }
+      pollStatus(); refreshApprovalBadge(); await reviewDetail(++RV.seq);
+    } else if (kind === "changes") {
+      const text = form.querySelector("textarea").value.trim();
+      if (!text) { say(t("rv.changes.need"), true); return; }
+      await post("/proposal-changes", {name: form.dataset.name, text});
+      toast(t("rv.changes.sent")); await reviewDetail(++RV.seq);
+    }
+  } catch (err) { say(err.message, true); }
+  finally { buttons.forEach(b => { b.disabled = false; }); }
+});
+
+/* ---------- Profile: which AI, and guided / developer ---------- */
+function mdLite(src) {                                  /* the guides are simple markdown: headings, lists, bold, code, https links */
+  const inline = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const out = []; let list = false, para = [];
+  const flush = () => { if (para.length) { out.push(`<p>${inline(para.join(" "))}</p>`); para = []; } };
+  const close = () => { if (list) { out.push("</ul>"); list = false; } };
+  for (const raw of String(src).split("\n")) {
+    const line = raw.trimEnd(), h = /^#{1,6}\s+(.*)$/.exec(line), li = /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
+    if (h) { flush(); close(); out.push(`<h4>${inline(h[1])}</h4>`); }
+    else if (li) { flush(); if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${inline(li[1])}</li>`); }
+    else if (!line.trim()) { flush(); close(); }
+    else para.push(line.trim());
+  }
+  flush(); close(); return out.join("");
+}
+function aiSectionHTML(X) {
+  const sel = X.selected, reg = X.registration;
+  const options = `<option value="">${esc(t("ai.choose"))}</option>` + X.apps.map(a => `<option value="${esc(a.id)}" ${a.id === X.ai_app ? "selected" : ""}>${esc(a.label)}</option>`).join("");
+  let detail = "";
+  if (sel) {
+    let conn = "";
+    if (sel.id === "claude-desktop") conn = `<p>${esc(t("ai.desktop"))}</p>`;
+    else if (sel.id === "other") conn = `<p>${te("ai.other")}</p>`.replace(/`([^`]+)`/g, "<code>$1</code>");
+    else if (!reg || !reg.known) conn = `<p>${esc(t("ai.reg.unknown"))}</p>`;
+    else conn = `<ul><li>${esc(t(reg.installed ? (reg.registered ? "ai.reg.registered.yes" : "ai.reg.registered.no") : "ai.reg.installed.no"))}</li>
+      ${reg.signed_in ? `<li>${esc(t("ai.reg.signed." + reg.signed_in))}</li>` : ""}</ul>`;
+    const cmd = sel.command && !(reg?.known && reg.registered) ? `<p>${esc(t("ai.reg.cmd"))}</p><pre class="cmd"><code>${esc(sel.command)}</code></pre>` : "";
+    detail = `<p><b>${esc(t("ai.level", {x: t("ai.level." + sel.level)}))}</b></p><p>${esc(t("ai.note." + sel.level))}</p>
+      <h3>${esc(t("ai.reg.title"))}</h3>${conn}${cmd}
+      ${sel.guide ? `<details id="ai-guide" data-app="${esc(sel.id)}"><summary>${esc(t("ai.guide"))}</summary><div class="guide"></div></details>` : ""}`;
+  }
+  const local = D.local_actions, mode = X.agent_mode;
+  const modeSec = `<h3>${esc(t("mode.title"))}</h3><p>${esc(t("mode.current", {x: t("mode." + mode)}))}</p>
+    <form data-rv-form="agent-mode"><fieldset ${local ? "" : "disabled"}>
+      <label class="opt"><input type="radio" name="mode" value="guided" ${X.effective === "guided" ? "checked" : ""}> <b>${esc(t("mode.guided"))}</b>: ${esc(t("mode.guided.help"))}</label>
+      <label class="opt"><input type="radio" name="mode" value="developer" ${X.effective === "developer" ? "checked" : ""}> <b>${esc(t("mode.developer"))}</b>: ${esc(t("mode.developer.help"))}</label>
+      <label class="field" data-mode-pass ${X.effective === "developer" ? "hidden" : ""}>${esc(t("appr.passphrase"))} <input name="passphrase" type="password" autocomplete="current-password"></label>
+      <button class="btn" type="submit">${esc(t("mode.save"))}</button></fieldset>
+      ${local ? "" : `<p class="qmeta">${esc(t("appr.local"))}</p>`}<p role="status" class="note" hidden></p></form>`;
+  return `<h2>${esc(t("ai.title"))}</h2><label class="field">${esc(t("ai.pick"))} <select id="ai-pick">${options}</select></label>${detail}
+    <details><summary>${esc(t("ai.sec.title"))}</summary><ul>${[1, 2, 3, 4].map(n => `<li>${esc(t("ai.sec." + n))}</li>`).join("")}</ul></details>${modeSec}`;
+}
+async function aiSection() {
+  const host = $("#ai-section"), slug = D.slug;
+  if (!host) return;
+  host.innerHTML = `<h2>${esc(t("ai.title"))}</h2><p class="qmeta">${esc(t("ai.loading"))}</p>`;
+  try {
+    const X = await getJSON(`/api/ai?slug=${encodeURIComponent(slug)}`);
+    if (S.view === "profile" && D.slug === slug && $("#ai-section")) $("#ai-section").innerHTML = aiSectionHTML(X);
+  } catch (err) { host.innerHTML = `<h2>${esc(t("ai.title"))}</h2><p class="note">${te("ai.err", {x: err.message})}</p>`; }
+}
+document.addEventListener("change", async e => {
+  if (e.target.id === "ai-pick" && e.target.value) {
+    try { await post("/ai-app", {app: e.target.value}); toast(t("ai.saved")); } catch (err) { toast(err.message); }
+    aiSection();
+  }
+  if (e.target.name === "mode" && e.target.closest('[data-rv-form="agent-mode"]')) {
+    e.target.closest("form").querySelector("[data-mode-pass]").hidden = e.target.value !== "developer";
+  }
+});
+document.addEventListener("toggle", async e => {
+  const d = e.target;
+  if (d.id !== "ai-guide" || !d.open || d.dataset.loaded) return;
+  d.dataset.loaded = "1";
+  try { d.querySelector(".guide").innerHTML = mdLite((await getJSON(`/api/guide?slug=${encodeURIComponent(D.slug)}&app=${encodeURIComponent(d.dataset.app)}`)).text); }
+  catch (err) { d.dataset.loaded = ""; d.querySelector(".guide").textContent = t("ai.guide.err"); }
+}, true);
+document.addEventListener("submit", async e => {
+  const form = e.target;
+  if (form.dataset?.rvForm !== "agent-mode") return;
+  e.preventDefault();
+  const msg = form.querySelector("[role=status]"), mode = form.elements.mode.value, button = form.querySelector('button[type="submit"]');
+  const pass = form.elements.passphrase;
+  const body = mode === "developer" ? {mode, passphrase: pass.value} : {mode};
+  pass.value = ""; button.disabled = true;
+  try { await post("/agent-mode", body); toast(t("phase.saved")); aiSection(); }
+  catch (err) { const reason = err.data?.reason; msg.hidden = false; msg.textContent = ["incorrect", "locked", "setup"].includes(reason) ? t("appr." + reason) : err.message; }
+  finally { button.disabled = false; }
+});
 
 /* ---------- improve profile ---------- */
 const IMP_ORDER = ["licence", "certificate", "check", "membership", "tool", "knowledge"];
@@ -2506,8 +2904,8 @@ function render() {
   if (S.view !== "visits") vDestroyMap();
   header(); filters(); todayTiles(); coffee();
   if (S.view !== "profile") refreshApprovalBadge();
-  if (S.view === "visits") visitsView(); else if (S.view === "board") board(); else if (S.view === "funnel") funnel(); else if (S.view === "companies") companiesView(); else if (S.view === "profile") profileView(); else if (S.view === "improve") improveView(); else droppedView();
-  $("#today").hidden = S.view === "dropped" || S.view === "companies" || S.view === "profile" || S.view === "improve" || S.view === "visits";
+  if (S.view === "visits") visitsView(); else if (S.view === "board") board(); else if (S.view === "funnel") funnel(); else if (S.view === "companies") companiesView(); else if (S.view === "profile") profileView(); else if (S.view === "improve") improveView(); else if (S.view === "review") reviewView(); else droppedView();
+  $("#today").hidden = S.view === "dropped" || S.view === "companies" || S.view === "profile" || S.view === "improve" || S.view === "visits" || S.view === "review";
   $("#addbar").hidden = S.view !== "board";
   $("#filters").hidden = S.view !== "board";
 }
@@ -2530,7 +2928,7 @@ document.addEventListener("click", async e => {
   if (el.dataset.fav != null) { const on = el.getAttribute("aria-pressed") !== "true", f = (D.favorites || []).find(x => normCo(x.name) === normCo(el.dataset.fav));
     el.disabled = true; await setFav(el.dataset.fav, on, on ? undefined : f?.note); el.disabled = false; return; }
   if (el.dataset.favboard) { S.view = "board"; S.q = el.dataset.favboard; S.todoDay = "all"; save(); render(); $("#q").value = S.q; return; }
-  if (el.dataset.view) { S.view = el.dataset.view; save(); render(); return; }
+  if (el.dataset.view) { if (el.dataset.view === "review") RV.open = null; S.view = el.dataset.view; save(); render(); return; }
   if (el.hasAttribute("data-close")) { closeDetail(); return; }
   if (el.dataset.cmore) { S.climit += 60; companiesPaint(false); return; }
   if (el.dataset.more) { S.expanded[el.dataset.more] = true; render(); return; }
@@ -2622,7 +3020,7 @@ document.addEventListener("drop", async e => {
 /* keyboard */
 function help() {
   const rows = [["/", t("help.search")], ["J  K", t("help.jk")], ["Enter", t("help.enter")], ["A", t("help.a")], ["X", t("help.x")], ["1 – 5", t("help.num")],
-    ...(D.local ? [["O", t("help.o")]] : []), ["T  E  C  D  P  V  M", t("help.views")], ["Esc", t("help.esc")], ["?", t("help.help")]];
+    ...(D.local ? [["O", t("help.o")]] : []), ["T  E  C  D  P  V  M  R", t("help.views")], ["Esc", t("help.esc")], ["?", t("help.help")]];
   $("#help-root").innerHTML = `<div class="help" data-close-help><div role="dialog" aria-modal="true" aria-labelledby="ht"><h2 id="ht">${esc(t("help.title"))}</h2>${rows.map(([k, v]) => `<kbd>${k}</kbd><span>${esc(v)}</span>`).join("")}<button class="btn" data-close-help style="grid-column:1/-1;justify-self:end">${esc(t("btn.close"))}</button></div></div>`;
   $("#help-root button").focus();
 }
@@ -2636,7 +3034,7 @@ document.addEventListener("keydown", async e => {
   if (e.key === "?") { help(); return; }
   if (S.open) return;
   const k = e.key.toLowerCase();
-  if ("tecdpvm".includes(k) && k.length === 1) { S.view = {t: "board", e: "funnel", c: "companies", d: "dropped", p: "profile", v: "visits", m: "improve"}[k]; save(); render(); return; }
+  if ("tecdpvmr".includes(k) && k.length === 1) { S.view = {t: "board", e: "funnel", c: "companies", d: "dropped", p: "profile", v: "visits", m: "improve", r: "review"}[k]; save(); render(); return; }
   if (S.view !== "board") return;
   const order = cardsInOrder(); if (!order.length) return;
   const i = order.indexOf(S.focus);

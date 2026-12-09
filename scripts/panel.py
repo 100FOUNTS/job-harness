@@ -31,6 +31,17 @@ POST /visit {slug,company,city,stage[,note]}  POST /visit-details {slug,company,
 POST /visit-address {slug,company,city[,address | lat,lon[,address]]}   (the address is geocoded, outside the write lock)
 GET  /login  POST /login {password}  POST /logout   (remote mode only)
 POST /add-link {slug,url[,text,title,company]}   a job found by hand (scripts/addlink.py): read, scored, tracked, package built
+Review view and Profile → Your AI (scripts/panel_review.py):
+GET  /api/review?slug=          pending questions, the AI's proposals (newest first) and the documents the person may review
+GET  /api/proposal?slug=&name=  one proposal as a field diff (intake, targets) or a section diff (CV), with its comments
+GET  /api/document?slug=&target=[&version=]   a document's paragraphs, earlier versions and diff against the previous one
+GET  /doc?slug=&target=[&version=]   the document file itself (a PDF may be framed by this page), only `docs/` and the package folder
+GET  /api/ai?slug=[&registration=0]  the AI picker: apps, support level, `job mcp` registration, agent mode;  GET /api/guide?app=
+GET  /api/contract              {"schema": "job-harness.panel/v1", "capabilities": [...], "harness_version"}
+POST /comment {slug,target,anchor,text[,quote]}  POST /comment-resolve {slug,id[,resolved]}   (comments.json, docs/MCP.md; also from LAN/remote)
+POST /answer {slug,question,answer}   a pending question answered through mcp_server.save_answer, source "person via panel"
+POST /proposal-changes {slug,name,text}   POST /proposal-approve {slug,name[,confirm_seal]}   (local only; never signs)
+POST /ai-app {slug,app}   POST /agent-mode {slug,mode[,passphrase]}   (agent-mode: local only; developer needs the passphrase)
 Every POST must carry the token the page was served with, so another site open in the browser cannot post to it.
 With --lan the server listens on every interface of this computer, so EVERY request (pages, files, API) must carry the
 token: first as ?t=<token> (then an HttpOnly SameSite=Strict cookie and a redirect that drops it from the URL), compared in
@@ -85,6 +96,8 @@ from typing import Any
 import osutil
 import suggest
 import passphrase as credentials
+import panel_review as review
+from panel_review import BadInput, pkg_root
 from passphrase import PBKDF2_ITERATIONS, hash_password, verify_password
 from common import cand_dir, list_candidates, read_json, setting
 from status import running
@@ -101,10 +114,6 @@ PAGE = Path(__file__).resolve().parent.parent / "templates" / "panel.html"
 COLUMNS = [("todo", PENDING), ("sent", SENT), ("interview", {"interview"}), ("offer", {"offer", "hired"}),
            ("closed", {"closed", "rejected", "no-response", "withdrawn"})]
 DROP_STATUS = {"todo": "prepared", "sent": "applied", "interview": "interview", "offer": "offer", "closed": "closed"}
-
-
-def pkg_root(slug: str) -> Path:
-    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug
 
 
 def column(status: str) -> str | None:
@@ -969,10 +978,6 @@ def keep_awake() -> Any:
     return None
 
 
-class BadInput(ValueError):
-    pass
-
-
 def text_in(body: dict[str, Any], name: str, cap: int, required: bool = False) -> str | None:
     """A string field of a POST body: None when absent (unless required), an error for a non-string or a too long one."""
     v = body.get(name)
@@ -1105,7 +1110,9 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
-LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode")
+LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
+REVIEW_GETS = ("/api/review", "/api/proposal", "/api/document", "/api/ai", "/api/guide", "/doc")
+REVIEW_POSTS = ("/comment", "/comment-resolve", "/proposal-approve", "/proposal-changes", "/answer", "/ai-app", "/agent-mode")
 CHECKS_LOCK = threading.Lock()
 SETUP_CHECKS: dict[str, int] = {}
 
@@ -1289,6 +1296,49 @@ def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[s
             "passphrase_set": credentials.configured()}
 
 
+def review_get(path: str, slug: str, q: dict[str, list[str]]) -> dict[str, Any]:
+    """GET of the Review view and the Profile's AI section (scripts/panel_review.py does the work)."""
+    one = lambda name: (q.get(name, [""])[0] or "")                    # noqa: E731
+    if path == "/api/review":
+        return {"questions": review.questions(slug), "proposals": review.proposals(slug), "documents": review.documents(slug)}
+    if path == "/api/proposal":
+        return review.proposal_detail(slug, one("name"))
+    if path == "/api/document":
+        return review.document(slug, one("target"), one("version"))
+    if path == "/api/guide":
+        return review.guide(one("app"))
+    return review.ai_state(one("registration") != "0") | {"passphrase_set": credentials.configured()}
+
+
+def review_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    """POST of the Review view and the AI section. Comments, change requests and answers are not decisions about sending, so
+    they work from the phone too (token-checked like every POST); approving a proposal and the agent mode are LOCAL_ACTIONS."""
+    if path == "/comment":
+        c = review.add_comment(slug, text_in(body, "target", review.TARGET_MAX, True) or "", text_in(body, "anchor", review.ANCHOR_MAX) or "",
+                               text_in(body, "text", review.COMMENT_MAX, True) or "", text_in(body, "quote", review.QUOTE_MAX) or "")
+        return {"ok": True, "comment": c}
+    if path == "/comment-resolve":
+        if body.get("resolved", True) not in (True, False):
+            raise BadInput("resolved must be true or false.")
+        return {"ok": True, "comment": review.resolve_comment(slug, text_in(body, "id", 80, True) or "", body.get("resolved", True))}
+    if path == "/proposal-approve":
+        if body.get("confirm_seal", False) not in (True, False):
+            raise BadInput("confirm_seal must be true or false.")
+        return review.approve(slug, text_in(body, "name", 200, True) or "", body.get("confirm_seal", False))
+    if path == "/proposal-changes":
+        return review.ask_changes(slug, text_in(body, "name", 200, True) or "", text_in(body, "text", review.COMMENT_MAX, True) or "")
+    if path == "/answer":
+        return review.answer_question(slug, text_in(body, "question", 1000, True) or "", text_in(body, "answer", review.ANSWER_MAX, True) or "")
+    if path == "/ai-app":
+        return review.set_ai_app(text_in(body, "app", 40, True) or "")
+    mode = text_in(body, "mode", 20, True) or ""
+    if mode not in ("guided", "developer"):
+        raise BadInput("Choose guided or developer.")
+    if mode == "developer":
+        require_passphrase(body)                       # widening what the agent may touch asks for the passphrase; narrowing does not
+    return review.set_agent_mode(mode)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a: Any) -> None:  # quiet: also keeps the token (in the first request's URL) out of any log
         pass
@@ -1296,11 +1346,9 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, code: int, body: bytes, ctype: str = "text/html; charset=utf-8", headers: dict[str, str] | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in (headers or {}).items():
+        fixed = {"Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+                 "Referrer-Policy": "no-referrer"} | (headers or {})          # a caller may replace a default (a PDF the page frames)
+        for k, v in fixed.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -1448,6 +1496,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({"ok": False, "reason": "changed", "error": str(e)}, 409)
         return self.json({"ok": True})
 
+    def get_document(self, slug: str, q: dict[str, list[str]]) -> None:
+        """GET /doc?slug=&target=[&version=]: a reviewable document (a master or a tailored CV or letter) or one of its earlier
+        versions, so the page can show the PDF next to its text. Same rules as /files: nothing outside `docs/` of the candidate
+        and the daily package folder. A PDF may be framed by this page (and only by it)."""
+        try:
+            path = review.resolve(slug, q.get("target", [""])[0])
+            version = q.get("version", [""])[0]
+            if version:
+                path = next((p for p in review.versions(path) if p.name == version), None)       # type: ignore[assignment]
+                if path is None:
+                    raise BadInput("That version does not exist.")
+        except BadInput as e:
+            return self.json({"ok": False, "error": str(e)}, 400)
+        except SystemExit as e:
+            return self.json({"ok": False, "error": str(e)}, 404)
+        kind = q.get("target", [""])[0]
+        headers = {"Content-Security-Policy": "sandbox"} if Path(kind).suffix.lower() in ACTIVE_SUFFIXES else {}
+        if Path(kind).suffix.lower() == ".pdf":
+            headers["X-Frame-Options"] = "SAMEORIGIN"
+        self.send(200, path.read_bytes(), text_type(Path(kind)), headers)
+
     def do_GET(self) -> None:
         u = urllib.parse.urlparse(self.path)
         if self.is_remote():
@@ -1469,8 +1538,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, b"not found")
             return self.send(200, f.read_bytes(), text_type(f),
                              {"Content-Security-Policy": "sandbox"} if f.suffix.lower() in ACTIVE_SUFFIXES else None)
+        if u.path == "/api/contract":
+            return self.json(review.contract())
         if slug not in cands:
             return self.send(404, b"unknown candidate")
+        if u.path == "/doc":
+            return self.get_document(slug, q)
+        if u.path in REVIEW_GETS:
+            try:
+                return self.json(review_get(u.path, slug, q))
+            except BadInput as e:
+                return self.json({"ok": False, "error": str(e)}, 400)
+            except SystemExit as e:                   # a file that is no longer there
+                return self.json({"ok": False, "error": str(e)}, 404)
+            except Exception as e:                    # never a stack trace to the page
+                return self.json({"ok": False, "error": f"Could not load it ({e.__class__.__name__})."}, 500)
         if u.path == "/":
             page = PAGE.read_text(encoding="utf-8").replace("__DATA__", json.dumps(self.page_data(slug), ensure_ascii=False).replace("</", "<\\/"))
             return self.send(200, page.replace("__TOKEN__", TOKEN).encode())
@@ -1559,6 +1641,10 @@ class Handler(BaseHTTPRequestHandler):
                 with WRITE:
                     result = (save_track_order if self.path == "/tracks-order" else set_panel_mode)(slug, body)
                 return self.json(result, 200 if result["ok"] else 409)
+            if self.path in REVIEW_POSTS:
+                with WRITE:
+                    result = review_post(self.path, slug, body)
+                return self.json(result, 200 if result.get("ok", True) else 409)
             if self.path == "/status":
                 status = DROP_STATUS.get(body.get("column"), body.get("status"))
                 with WRITE:

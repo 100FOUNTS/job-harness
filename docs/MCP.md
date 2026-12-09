@@ -46,7 +46,7 @@ JOB_LIVE_ENGINE_TESTS=1 python3 -m unittest tests.test_engine_scenario -v
 
 ## Guided and developer modes
 
-The panel owns the mode selection. The server reads `agent_mode` from the harness data directory's `settings.json`, with `guided` as the default. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
+The panel owns the mode selection (Profile → Your AI; developer mode asks for the passphrase, and an unset mode counts as developer for the daily run). The server reads `agent_mode` from the harness data directory's `settings.json`, with `guided` as the default. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
 
 ## Tools
 
@@ -112,6 +112,8 @@ The server reads `candidates/<slug>/comments.json` as a JSON array. Each entry h
   }
 ]
 ```
+
+The panel writes this file (Review tab). `anchor` is a field path for JSON documents (`summary`, `experience.0.bullets.1`), `p<N>` for the Nth paragraph of a PDF or text file, a section name for CV proposals, the field path for intake and targets proposals, and `proposal` or `document` for a comment on the whole thing. An entry may also carry a `quote` string, the words the comment is about; readers can ignore it. Targets are `docs/...` (a file in the candidate folder), `packages/<day>/<folder>/<file>` (a tailored document) or `proposals/<file>.json`. A proposal the person approves or sends back gets a status in its file (`applied`, `accepted`, `changes-requested`) and a comment, so read comments after proposing something.
 
 A missing file returns an empty list.
 

@@ -33,6 +33,7 @@
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
   job panel [--port 8765] [--lan]              local board: every application, buttons to change status (--lan: open it on your phone)
+  (panel tabs: Review = questions, proposals and documents with comments; Profile = your AI, guided/developer mode, approvals)
   job launcher [--remove]                      create or remove a double-click shortcut for the local panel
   job panel --set-password | --remote          away from home: a password (your terminal only), then the panel through a free Cloudflare tunnel
   job visits <slug> cities|list|locate|address|set ...   employers to visit in person, on a map, with what happened at each visit
