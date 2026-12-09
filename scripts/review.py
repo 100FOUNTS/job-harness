@@ -221,6 +221,13 @@ def run_review(slug: str, key: str, engine: str | None = None, dry: bool = False
     return out
 
 
+def hand_over(argv: list[str]) -> None:
+    """Become argv in this terminal. Windows: os.execv would start a new process and return 0 at once."""
+    if os.name == "nt":
+        sys.exit(subprocess.call(argv))
+    os.execv(argv[0], argv)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -228,10 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--engine", choices=ENGINES); ap.add_argument("--dry", action="store_true", help="print the command, write nothing")
     a = ap.parse_args(argv)
     if not a.engine and not a.dry and a.key in approval_ids(a.slug):       # the older `job review <slug> <approval id>`
-        argv = [sys.executable, str(ROOT / "scripts" / "gates.py"), a.slug, "review", a.key]
-        if os.name == "nt":                     # os.execv on Windows would return 0 at once
-            sys.exit(subprocess.call(argv))
-        os.execv(argv[0], argv)
+        hand_over([sys.executable, str(ROOT / "scripts" / "gates.py"), a.slug, "review", a.key])
         return 0
     try:
         run_review(a.slug, a.key, a.engine, a.dry)

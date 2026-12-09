@@ -212,9 +212,9 @@ class TestOldReviewStillWorks(Base):
     def test_an_approval_id_goes_to_the_gate_review(self):
         (self.cands / "ana/approvals").mkdir()
         (self.cands / "ana/approvals/2026-12-01-targets-01.json").write_text(json.dumps({"id": "targets-01"}), encoding="utf-8")
-        with patch("os.execv") as execv:
+        with patch("review.hand_over") as hand_over:
             review.main(["ana", "targets-01"])
-        argv = execv.call_args[0][1]
+        argv = hand_over.call_args[0][0]
         self.assertEqual(argv[1:], [str(ROOT / "scripts/gates.py"), "ana", "review", "targets-01"])
 
     def test_bin_job_routes_review_to_this_script(self):
