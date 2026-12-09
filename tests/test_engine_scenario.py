@@ -71,8 +71,14 @@ class TestEngineScenario(unittest.TestCase):
                 self.assertEqual([(a["id"], a["type"], a["status"]) for a in approvals],
                                  [(request["id"], "go-live", "pending")])
 
-                self.assertFalse({part for tool in tools for part in tool.split("_")}
+                # browser_submit is the one guarded sender (go-live, quota, one-time permit); nothing else may sign,
+                # switch mode or send.
+                others = [tool for tool in tools if tool != "browser_submit"]
+                self.assertFalse({part for tool in others for part in tool.split("_")}
                                  & {"sign", "mode", "submit", "submitted", "apply", "approve"})
+                if "browser_submit" in tools:
+                    refused = call("browser_submit", key="one", id="x", expect_error=True)
+                    self.assertRegex(refused, "(?i)go-live|mode|permit|session|open")
                 for name in ("sign", "set_mode", "submit", "apply"):
                     with self.subTest(tool=name):
                         self.assertIn("Unknown tool", call(name, expect_error=True))
