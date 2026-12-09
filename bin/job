@@ -18,6 +18,8 @@
   job lint <slug> <file> [--kind cv|letter]    ATS/rules check of a document
   job facts <slug> show|add|verify ...         claims registry (no invented figures)
   job track <slug> add|set|list|quota|csv      application tracker
+  job track <slug> stale [--days 30] [--dry]   record quiet applications as no-response
+  job eval <slug> [--json]                    compare fit scores against application outcomes
   job report <slug> [--notify]                 daily summary
   job flags <slug> [key]                       red flags in an ad (pay, unpaid, fees, scams): warnings only
   job inbox <slug> query|check <file>|apply <file> --keys k|--all   employer replies from Gmail → tracker (inside Claude: /job-inbox)
@@ -67,7 +69,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
 DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
-          "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py",
+          "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py",
           "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py"}
 
 
