@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -18,7 +19,7 @@ for _s in (sys.stdout, sys.stderr):      # Windows defaults to cp1252 and crashe
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parent.parent
-HARNESS_VERSION = "0.10.0"
+HARNESS_VERSION = "0.11.0"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 
@@ -62,13 +63,36 @@ def workspace(project_dir: Any) -> bool:
     return (p / ".job-harness").exists() or d.exists() and (p == d or d in p.parents)
 
 
+def private_dir() -> Path:
+    """The person's private harness folder, outside the data folder an agent works in: the panel password, the
+    passphrase, the signing key, send permits and (roadmap #14) browser profiles. JOB_PRIVATE_DIR overrides it (tests).
+    The hook blocks reading it; an agent sandboxed to the data folder cannot write it."""
+    if os.environ.get("JOB_PRIVATE_DIR"):
+        return Path(os.environ["JOB_PRIVATE_DIR"]).expanduser()
+    return Path.home() / ".config" / "job-harness"
+
+
 def candidates_dir() -> Path:
     return Path(os.environ.get("JOB_CANDIDATES_DIR", data_dir() / "candidates"))
 
 
+def migrate_browser_profile(old: Path, new: Path) -> Path:
+    """Move the saved session once Chrome has released the old profile."""
+    if os.path.lexists(new) or not old.is_dir():
+        return new
+    for lock in ("SingletonLock", "SingletonSocket", "lockfile"):
+        if os.path.lexists(old / lock):
+            print(f"Keeping browser profile at {old}: {lock} is present.", file=sys.stderr)
+            return old
+    new.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(old), str(new))
+    print(f"Moved browser profile from {old} to {new}.", file=sys.stderr)
+    return new
+
+
 def browser_dir(slug: str) -> Path:
-    """Scripted-apply browser profile (session cookies): per person, never in the plugin code."""
-    return data_dir() / ".browser" / slug
+    """Keep the scripted browser's saved session outside the data workspace."""
+    return migrate_browser_profile(data_dir() / ".browser" / slug, private_dir() / "browser" / slug)
 
 
 def stop_file() -> Path:

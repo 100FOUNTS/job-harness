@@ -17,20 +17,33 @@ from test_core import Base  # noqa: E402
 
 
 def go_live(slug="ana", mode="easy"):
-    from gates import request, sign
+    from gates import request, sign_with_passphrase
+    import passphrase
     from state import default_state, save_state, set_mode
     save_state(slug, default_state(slug))
-    sign(slug, request(slug, "go-live", ["intake.json"], "go"), by_agent=False, note="", confirm=slug)
+    password = "correct horse battery"
+    passphrase.atomic_file(passphrase.password_file(), json.dumps(passphrase.hash_password(password)).encode())
+    sign_with_passphrase(slug, request(slug, "go-live", ["intake.json"], "go"), password, "terminal")
     set_mode(slug, mode)
 
 
-def check_cli(slug="ana"):
-    r = subprocess.run([sys.executable, str(ROOT / "scripts/apply.py"), slug, "check"], capture_output=True,
+def check_cli(slug="ana", *args):
+    r = subprocess.run([sys.executable, str(ROOT / "scripts/apply.py"), slug, "check", *args], capture_output=True,
                        encoding="utf-8", env=os.environ.copy())
+    r.check_returncode()
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
 class TestCanSubmit(Base):
+    def setUp(self):
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDECODE", "JOB_HUMAN_SIGN") and not k.startswith("CODEX_")}
+        patch = unittest.mock.patch.dict(os.environ, env, clear=True)
+        patch.start()
+        self.addCleanup(patch.stop)
+        super().setUp()
+        os.environ.update(JOB_PRIVATE_DIR=str(self.tmp / "_private"), JOB_DATA_DIR=str(self.tmp / "_data"))
+
     def test_dry_run_mode_refuses(self):
         from apply import can_submit
         from state import default_state, save_state
@@ -48,14 +61,33 @@ class TestCanSubmit(Base):
         self.assertFalse(can_submit("ana")[0])
 
     def test_signed_go_live_allows_and_broken_seal_refuses(self):
-        from apply import can_submit
+        from apply import can_submit, create_permit
         go_live()
         self.assertTrue(can_submit("ana")[0])
-        self.assertTrue(check_cli()["ok"])
+        self.assertFalse(check_cli()["ok"])
+        permit = create_permit("ana")
+        self.assertTrue(check_cli("ana", "--permit", permit)["ok"])
+        self.assertTrue(check_cli("ana", "--permit", permit, "--consume")["ok"])
+        self.assertFalse(check_cli("ana", "--permit", permit)["ok"])
         (self.d / "intake.json").write_text("{}", encoding="utf-8")      # edited after signing → seal broken
         ok, why = can_submit("ana")
         self.assertFalse(ok)
         self.assertIn("seal broken", why)
+
+    @unittest.skipUnless(shutil.which("node"), "Node is not installed")
+    def test_seek_submit_with_signed_go_live_still_needs_a_permit(self):
+        go_live()
+        profile = self.tmp / "profile"
+        env = os.environ.copy()
+        env.pop("JOB_SUBMIT_PERMIT", None)
+        result = subprocess.run(["node", str(ROOT / "apply/apply_seek.js"), "ana", "123",
+                                 "cv.pdf", "letter.pdf", "submit", str(profile), "seek:123"],
+                                capture_output=True, text=True, env=env, timeout=10)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        outcome = json.loads(result.stdout)
+        self.assertEqual(outcome["outcome"], "refused")
+        self.assertIn("permit", outcome["note"])
+        self.assertFalse(profile.exists())
 
     def test_quota_spent_refuses(self):
         from apply import can_submit
@@ -66,9 +98,7 @@ class TestCanSubmit(Base):
         self.assertIn("limit", why)
 
 
-@unittest.skipUnless(shutil.which("node") and subprocess.run(
-    ["node", "-e", "require.resolve('playwright')"], cwd=ROOT / "apply", capture_output=True).returncode == 0,
-    "playwright is not installed in apply/")
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class TestSeekScriptAsksTheHarness(Base):
     def test_direct_submit_without_go_live_opens_nothing(self):
         from state import default_state, save_state

@@ -2,6 +2,8 @@
 
 This guide takes you from nothing to your first daily package using only the **Claude desktop app**. You never have to type a command yourself: you type short requests to Claude, and Claude runs the commands.
 
+**Using another AI app?** There is a guide for each one, with its own install steps, sign-in, what works and a note on safety: [Claude Desktop](apps/claude-desktop.md) · [Claude Code](apps/claude-code.md) · [Codex app](apps/codex-app.md) · [Codex CLI](apps/codex-cli.md) · [OpenCode](apps/opencode.md) · [Gemini CLI](apps/gemini-cli.md) · [Cursor](apps/cursor.md). The rest of this page is the Claude desktop route.
+
 Steps marked **(not confirmed)** are things the official Claude documentation does not spell out. If one does not work the way it is written here, the note under it says what to do instead.
 
 ## What you need
@@ -67,7 +69,7 @@ At some points Claude shows you what it wants to settle (your target tracks, you
 
 - **Say OK in the chat** (for example "OK, the master documents look right"). Claude then signs the approval itself and records your words. You do not type any command.
 - Claude never signs on its own initiative.
-- One approval is different: **go-live**, which would allow the harness to *submit* applications. Only you sign it. You do not need it for the normal flow, where you click Apply yourself. If you ever want it, Claude shows you what you are signing and tells you what to type. **(not confirmed)** The command is typed inside the Code tab with a leading `!` (`! job sign <name> <id> --confirm <name>`); the documentation I checked describes `!` for the terminal version of Claude Code and does not say it works in the desktop Code tab. If it does not, run `job sign <name> <id>` in a normal terminal and type your name when asked.
+- One approval is different: **go-live**, which would allow the harness to *submit* applications. Only you sign it. You do not need it for the normal flow, where you click Apply yourself. Set your passphrase once with `job passphrase set` in your terminal. Review and sign in **Profile → Approvals** in the local panel, or run `job sign <name> <id>` in your terminal and enter the passphrase.
 
 If Claude asks permission to run a command or edit a file (a permission prompt), that is Claude Code's normal safety check, not the harness. Reading files and running `job ...` commands are expected. See [TROUBLESHOOTING](TROUBLESHOOTING.md) for which to approve.
 
@@ -81,6 +83,8 @@ Claude runs `job schedule install <name> --hour 9`. After that your computer pre
 Alternative: a scheduled task in the desktop app (**Scheduled** in the Code tab sidebar, then **New task**). That one only runs while the app is open and the computer is awake, and each run uses Claude. The first option is simpler.
 
 ## 10. See your results
+- To make a local copy of your candidate files, run `job backup`. Use `job backup list` to find an archive name and `job backup restore NAME --to DIR` to recover it into a new folder. The agent-driven daily runner creates snapshots automatically and keeps the most recent five. Your scripted SEEK login is kept separately in `~/.config/job-harness/browser/<slug>`.
+
 - **The panel.** Say "open my job panel". Claude runs `job panel`, which serves a page on your own computer, normally at `http://127.0.0.1:8765`. Open that address in your browser. You see every job, why it fits or was dropped, and buttons to mark "applied", "interview" and so on. It is reachable only from your computer. **(not confirmed)** that Claude can keep the panel running in the background in the desktop app; if the address stops working, ask Claude to start it again.
 - **The package folder.** Each day: `job-packages/<name>/<date>/` in your home folder. Open `index.html` for the list of jobs with links, or `SUMMARY.md`. Each job has its own folder with the CV and cover letter as PDFs.
 
@@ -99,6 +103,7 @@ Visits can use shared office addresses. To add your verified addresses to the sh
 The panel starts in English and remembers your choice when you use **ES/EN** in the header.
 
 ## 11. Apply
+- **Open the panel with a double click.** After setup, run `job launcher` once. On macOS, open **Job Panel.command** on your Desktop. On Windows, open **Job Panel.bat** on your Desktop. On Linux, open **Job Panel** from your applications menu or the Desktop shortcut if you have a Desktop folder. Leave the launcher window open while you use the panel. Run `job launcher --remove` to remove the shortcut. If you move the harness, remove the shortcut and create it again from the new location.
 - **Walking in.** If you want to visit employers in person, open the panel's *Visits* tab, pick the city and say "/job-visits <name> <city>" so Claude finds the office addresses and proposes a route. To use the panel on your phone away from home, open the Terminal app once and type `job panel --set-password` (you choose the password; Claude never sees it, and it only works in a real terminal), install `cloudflared` (`brew install cloudflared` on a Mac) and ask Claude to "open my panel remotely". It prints an address to open on your phone. Leave the computer on while you are out.
 
 For each job you like: open the link, click Apply, upload the two PDFs from that job's folder, and mark it in the panel. The harness never submits for you unless you sign go-live.

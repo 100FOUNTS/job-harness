@@ -10,6 +10,7 @@
   job triage <slug>                            deterministic pre-filter → shortlist.json
   job db <slug> import|stats|show <key>|sql "<SELECT>"   every ad ever listed (jobs.db): verdicts, reposts, market
   job prepare <slug> [--max 15]                ranked top jobs → CV + filled cover letter + daily package (no LLM)
+  job backup [run|list|restore NAME --to DIR]  snapshot or restore candidate data
   job cleanup <slug> [--days 15]               old packages: keep the summary, remove the documents
   job apply <slug> [--dry] | job apply <slug> login seek   scripted SEEK Quick Apply (modes easy/full)
   job answer <slug> --question "..." [--options "A|B"] | job answer <slug> pending   answer engine
@@ -24,12 +25,16 @@
   job state <slug> show|stage|mode|limits ...  bookkeeping (mode live needs a signed go-live)
   job ask <slug> add|list|close ...            open questions for the candidate
   job gate request|list|verify|reject <slug> ...
-  job review <slug> <id>                       what you are about to sign
-  job sign <slug> <id>                         human signature (your terminal, typed confirmation)
+  job review <slug> <approval id>              what you are about to sign
+  job review <slug> <job key> [--engine claude|codex] [--dry]   independent review of a tailored application: a fresh read-only session of the engine, saved to tailored/review-<engine>.md
+  job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
+  job passphrase set|status                   set your signing passphrase in your terminal or check its status
   job schedule install|uninstall|status <slug> [--hour 9 --minute 0]
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
   job panel [--port 8765] [--lan]              local board: every application, buttons to change status (--lan: open it on your phone)
+  (panel tabs: Review = questions, proposals and documents with comments; Profile = your AI, guided/developer mode, approvals)
+  job launcher [--remove]                      create or remove a double-click shortcut for the local panel
   job panel --set-password | --remote          away from home: a password (your terminal only), then the panel through a free Cloudflare tunnel
   job visits <slug> cities|list|locate|address|set ...   employers to visit in person, on a map, with what happened at each visit
   job addlink <slug> <url> [--text-file F]     add a job you found yourself: scored, CV + letter, onto the board
@@ -44,6 +49,12 @@
   job guard <file>                             hidden or AI-aimed text in a saved ad
   job sponsors import --from <dir> | check "<company>"   visa sponsor lists (package only, never in documents)
   job employers build | check "<company>" | stats | seen "<company>" --linkedin "51-200"   public employer directory and hiring data
+  job skills install|status|remove [--app codex|opencode|gemini|all] [--dry]   put the skills where Codex, OpenCode and Gemini CLI look for them (only what it created is ever removed)
+  job agents-md [--check]                      write CLAUDE.md and AGENTS.md from templates/agent-rules.md (--check: fail if out of date)
+  job mcp                                      serve candidate and Playwright browser tools over stdio
+  job mcp http [--port 8766] [--remote] [--allow-writes]
+  job mcp token [--rotate]
+  job mcp register|unregister|status [--app APP] [--dry]
   job test                                     test suite
 
 Install on your PATH:  ln -s "$PWD/bin/job" ~/.local/bin/job
@@ -54,13 +65,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
-DIRECT = {"status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
+DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
           "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py",
-          "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py"}
+          "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py"}
+
+
+def replace_with(argv):
+    """Run argv in this terminal and end with its exit code. POSIX: exec (same process). Windows: os.execv starts a new
+    process and this one exits at once with 0, which loses the exit code and ends a stdio MCP server for its client."""
+    if os.name == "nt":
+        import subprocess
+        sys.exit(subprocess.call(argv))
+    os.execv(argv[0], argv)
 
 
 def run(script, args):
-    os.execv(sys.executable, [sys.executable, str(S / script), *args])  # same terminal: human signatures need it
+    replace_with([sys.executable, str(S / script), *args])  # same terminal: human signatures need it
 
 
 def main():
@@ -74,11 +94,16 @@ def main():
         run("state.py", [rest[0], "ask", *rest[1:]])
     elif cmd == "gate" and len(rest) >= 2:
         run("gates.py", [rest[1], rest[0], *rest[2:]])
-    elif cmd in ("review", "sign") and len(rest) >= 2:
+    elif cmd == "sign" and len(rest) >= 2:
         run("gates.py", [rest[0], cmd, *rest[1:]])
+    elif cmd == "mcp":
+        if rest and rest[0] in ("http", "token"):
+            run("mcp_http.py", rest)
+        else:
+            run("mcp_register.py" if rest else "mcp_server.py", rest)
     elif cmd == "test":
         os.chdir(ROOT)
-        os.execv(sys.executable, [sys.executable, "-m", "unittest", "discover", "tests", *rest])
+        replace_with([sys.executable, "-m", "unittest", "discover", "tests", *rest])
     else:
         sys.exit(f"Unknown command: {' '.join(argv)}\nRun `job help`.")
 

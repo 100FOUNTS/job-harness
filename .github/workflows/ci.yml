@@ -31,3 +31,27 @@ jobs:
       - name: Tests
         shell: bash
         run: python -m unittest discover -s tests -v
+
+  engines:
+    runs-on: ubuntu-latest
+    env:
+      # The CLI versions tested locally; bump them together with docs/MCP.md.
+      CODEX_NPM: "@openai/codex@0.169.0"
+      CLAUDE_NPM: "@anthropic-ai/claude-code@2.1.337"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22          # Claude Code's package declares Node 22 or newer
+      - name: Install pinned engine CLIs
+        run: npm install --global "$CODEX_NPM" "$CLAUDE_NPM"
+      - name: Check CLI registration and run the MCP scenario
+        env:
+          JOB_LIVE_ENGINE_TESTS: "1"
+        run: |
+          command -v codex
+          command -v claude
+          python -m unittest tests.test_engine_scenario -v

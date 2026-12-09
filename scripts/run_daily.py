@@ -1,9 +1,14 @@
-"""Daily runner with Claude + browser. Works on macOS, Windows and Linux.
+"""Daily runner with an AI agent (Claude or Codex). Works on macOS, Windows and Linux.
 
   python scripts/run_daily.py <slug> [--env JOB_X=value ...]
 - random start delay (0–20 min) unless JOB_NO_DELAY=1, so it never runs at the exact same minute
 - lock: never two runs at once; STOP file: kill switch; logs per day
-- discovery and triage are scripts (no LLM); Claude only judges, writes and applies
+- discovery and triage are scripts (no LLM); the agent only judges, writes and applies
+- the engine is JOB_ENGINE: `claude` (default) or `codex`; the agent mode is `agent_mode` in <data dir>/settings.json:
+    developer or unset: today's behaviour (Claude: Bash scripts, edits, Claude in Chrome; Codex: workspace-write sandbox)
+    guided: the agent reaches the harness only through the `job mcp` tools (Claude: mcp__job__* plus Read/Glob/Grep, no
+            Bash, no edits, no Chrome; Codex: read-only sandbox). Register the tools first: `job mcp register`.
+  Never a bypass or yolo flag, for either engine. A missing engine fails that one step; the run goes on.
 """
 from __future__ import annotations
 
@@ -15,28 +20,82 @@ import time
 from typing import TextIO
 
 import osutil
-from common import data_dir, plugin_mode
-from run_prepare import guarded, py, setup_env, step
+from common import ROOT, data_dir, plugin_mode, read_json, setting
+from run_prepare import guarded, py, say, setup_env, step
 
 TOOLS = ("Agent Bash(python3 scripts/*) Bash(python scripts/*) Bash(py -3 scripts/*) Bash(bin/job *) Bash(./bin/job *) "
          "Bash(pdftoppm *) Read Write Edit Glob Grep mcp__claude-in-chrome__*")
+GUIDED_TOOLS = "mcp__job__* mcp__plugin_job-harness_job__* Read Glob Grep"     # the plugin's server carries the plugin's prefix
+GUIDED_DENY = "Bash Write Edit MultiEdit NotebookEdit"
 
 
-def claude_cmd(slug: str) -> list[str]:
-    keep_awake = ["caffeinate", "-i"] if osutil.os_name() == "mac" and shutil.which("caffeinate") else []
+def agent_mode() -> str:
+    """`guided` only when the person's settings.json says so; unset (or anything else) is developer mode: today's behaviour."""
+    mode = read_json(data_dir() / "settings.json", {}).get("agent_mode", "")
+    return "guided" if str(mode).lower() == "guided" else "developer"
+
+
+def engine() -> str:
+    return (setting("JOB_ENGINE", "") or "claude").strip().lower()
+
+
+def keep_awake() -> list[str]:
+    return ["caffeinate", "-i"] if osutil.os_name() == "mac" and shutil.which("caffeinate") else []
+
+
+def claude_cmd(slug: str, mode: str = "") -> list[str]:
     skill = "/job-harness:job-daily" if plugin_mode() else "/job-daily"
+    if (mode or agent_mode()) == "guided":     # only the job mcp tools and read tools; dontAsk refuses the rest instead of asking
+        return [*keep_awake(), shutil.which("claude") or "claude", "-p", f"{skill} {slug}",
+                "--model", os.environ.get("JOB_MODEL") or "sonnet", "--permission-mode", "dontAsk",
+                "--allowedTools", GUIDED_TOOLS, "--disallowedTools", GUIDED_DENY, "--output-format", "text"]
     tools = TOOLS + " Bash(job *)" if plugin_mode() else TOOLS
-    return [*keep_awake, shutil.which("claude") or "claude", "-p", f"{skill} {slug}", "--chrome",
+    return [*keep_awake(), shutil.which("claude") or "claude", "-p", f"{skill} {slug}", "--chrome",
             "--model", os.environ.get("JOB_MODEL") or "sonnet",     # a cheaper model is enough here
             "--permission-mode", "acceptEdits", "--allowedTools", tools, "--output-format", "text"]
 
 
+def codex_prompt(slug: str) -> str:
+    """The daily prompt for Codex: it has no slash commands, so it is pointed at the skill file."""
+    skill = ROOT / ".claude" / "skills" / "job-daily" / "SKILL.md"
+    return (f"Run the daily job-application cycle for candidate {slug}. Open {skill} and follow it from top to bottom: it is the "
+            "procedure, and AGENTS.md wins over it. Reach the harness with the `job` MCP tools (registered by `job mcp register`) "
+            "and call `status` first. You have no browser and no sub-agents: judge and write yourself, and list every step you "
+            "cannot do as manual-review in your answer. Never sign an approval and never submit an application.")
+
+
+def codex_cmd(slug: str, mode: str = "") -> list[str]:
+    """codex exec in the data folder. Developer mode: workspace-write (writes only there). Guided: read-only, the MCP tools do
+    the writing. No bypass flag, ever."""
+    sandbox = "read-only" if (mode or agent_mode()) == "guided" else "workspace-write"
+    return [*keep_awake(), shutil.which("codex") or "codex", "exec", "--sandbox", sandbox, "--skip-git-repo-check",
+            "-C", str(data_dir()), codex_prompt(slug)]
+
+
+def agent_cmd(slug: str) -> list[str] | None:
+    """The command of the configured engine, or None for an engine this runner does not know."""
+    builders = {"claude": claude_cmd, "codex": codex_cmd}
+    return builders[engine()](slug) if engine() in builders else None
+
+
+def agent_run(slug: str, out: TextIO) -> None:
+    """The agent step. A missing or unknown engine is logged and the run goes on, as any failed step does."""
+    cmd = agent_cmd(slug)
+    if cmd is None:
+        return say(out, f"agent run failed: unknown JOB_ENGINE {engine()!r} (use claude or codex)")
+    exe = cmd[2] if cmd[0] == "caffeinate" else cmd[0]
+    if not os.path.isabs(exe):                         # the builders put the full path when which() found the engine
+        return say(out, f"agent run failed: `{engine()}` is not installed or not on the PATH (install it and sign in with its own login). The run goes on.")
+    step(out, "agent run", cmd, cwd=data_dir())       # plugin: the data folder is the workspace the hooks guard
+
+
 def daily(slug: str, out: TextIO) -> None:
+    step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
     if os.environ.get("JOB_NO_DELAY") != "1":
         time.sleep(random.randrange(1200))
     step(out, "discover", py("discover", slug))
     step(out, "triage", py("triage", slug))
-    step(out, "claude run", claude_cmd(slug), cwd=data_dir())       # plugin: the data folder is the workspace the hooks guard
+    agent_run(slug, out)
     step(out, "followup drafts", py("followup", slug, "draft-all"), quiet=True)   # drafts only, nothing is sent
     step(out, "report", py("report", slug, "--notify"), quiet=True)
 

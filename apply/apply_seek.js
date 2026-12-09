@@ -6,7 +6,6 @@
 // Uses a dedicated Chrome profile where the candidate logged in once (`job apply <slug> login seek`).
 // Every question goes through scripts/answer.py: approved answers first, safe rules otherwise; improvised
 // answers are recorded in pending_questions.json. Prints one JSON line with the outcome.
-const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const path = require("path");
 
@@ -19,12 +18,14 @@ const human = () => sleep(600 + Math.random() * 900);
 
 // A real submission asks the harness itself (mode easy/full, signed and intact go-live, quota left), so running this
 // script by hand with "submit" cannot skip the checks `job apply` makes. Refused → nothing is opened.
-function submitAllowed() {
+function submitAllowed(consume = false) {
   try {
-    const r = execFileSync("python3", [path.join(ROOT, "scripts/apply.py"), slug, "check"], { cwd: ROOT, encoding: "utf8" });
+    const args = [path.join(ROOT, "scripts/apply.py"), slug, "check", "--permit=" + (process.env.JOB_SUBMIT_PERMIT || "")];
+    if (consume) args.push("--consume");
+    const r = execFileSync("python3", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return JSON.parse(r.trim().split("\n").pop());
-  } catch (e) {
-    return { ok: false, why: "the harness check could not run: " + String(e.message || e).slice(0, 200) };
+  } catch {
+    return { ok: false, why: "the harness check could not run" };
   }
 }
 
@@ -120,6 +121,7 @@ async function answerQuestions(page) {
       console.log(JSON.stringify(out)); process.exitCode = 3; return;
     }
   }
+  const { chromium } = require("playwright");
   const ctx = await chromium.launchPersistentContext(profileDir, { channel: "chrome", headless: false,
     viewport: { width: 1280, height: 900 } });
   const page = ctx.pages()[0] || (await ctx.newPage());
@@ -163,10 +165,11 @@ async function answerQuestions(page) {
     await snap(page, "last_step");
     if (!/review/.test(page.url())) { out.outcome = "manual-review"; out.note = "Did not reach the review step: " + page.url(); return; }
     if (mode !== "submit") { out.outcome = "dry-run"; out.note = "Filled up to review, not submitted"; return; }
-    const gate = submitAllowed();          // again at the click: a seal can break or the quota run out during the run
-    if (!gate.ok) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
     const submit = page.getByRole("button", { name: /submit application/i }).first();
-    await human(); await submit.click();
+    await human();
+    const gate = submitAllowed(true);      // recheck the seal and quota, and spend the permit at the click
+    if (!gate.ok) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
+    await submit.click();
     await page.waitForLoadState("domcontentloaded"); await sleep(5000);
     const ok = /success|application (has been )?(sent|submitted)|you('ve| have) applied/i.test(await page.locator("body").innerText());
     out.outcome = ok ? "submitted" : "manual-review";

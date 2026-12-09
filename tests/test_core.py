@@ -17,6 +17,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         os.environ["JOB_CANDIDATES_DIR"] = str(self.tmp)
+        os.environ["JOB_PRIVATE_DIR"] = str(self.tmp / "_private")     # never the person's real private folder
+        self.addCleanup(os.environ.pop, "JOB_PRIVATE_DIR", None)        # cleanups run last-in first-out: after a subclass's patch.dict
         os.environ["JOB_CATALOGUE_FILE"] = str(ROOT / "tests/fixtures/catalogue.json")      # never the real catalogue
         d = self.tmp / "ana"
         shutil.copytree(ROOT / "templates/candidate", d)
@@ -149,24 +151,25 @@ class TestAfterApplying(Base):
 
 class TestGatesAndMode(Base):
     def test_live_needs_signed_intact_go_live(self):
-        from gates import request, sign
+        from gates import request, sign, valid_approval
         from state import default_state, save_state, set_mode
         save_state("ana", default_state("ana"))
         with self.assertRaises(SystemExit):
             set_mode("ana", "live")
         gid = request("ana", "go-live", ["intake.json"], "go")
         with self.assertRaises(SystemExit):                 # default: only a person signs go-live
-            sign("ana", gid, by_agent=True, note="User approved in chat: 'yes, go live'", confirm=None)
+            sign("ana", gid, by_agent=True, note="User approved in chat: 'yes, go live'")
         os.environ["JOB_HUMAN_SIGN"] = ""                   # owner opted in to approving everything from the chat
         try:
             with self.assertRaises(SystemExit):
-                sign("ana", gid, by_agent=True, note="looks good to me", confirm=None)   # must record the user's words
-            sign("ana", gid, by_agent=True, note="User approved in chat: 'yes, go live'", confirm=None)
+                sign("ana", gid, by_agent=True, note="looks good to me")   # must record the user's words
+            sign("ana", gid, by_agent=True, note="User approved in chat: 'yes, go live'")
+            set_mode("ana", "live")
+            self.assertTrue(valid_approval("ana", "go-live")[0])
         finally:
             os.environ.pop("JOB_HUMAN_SIGN")
-        set_mode("ana", "live")
+        self.assertFalse(valid_approval("ana", "go-live")[0])
         (self.d / "intake.json").write_text("{}", encoding="utf-8")          # edit after approval → seal broken
-        from gates import valid_approval
         self.assertFalse(valid_approval("ana", "go-live")[0])
 
 
@@ -585,6 +588,16 @@ class TestPrivacy(unittest.TestCase):
 
 class TestSeekSavedResumes(unittest.TestCase):
     """seek_cvs.json: the area's resumé already on SEEK is selected (no upload); a track without one is left for the person."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        env = unittest.mock.patch.dict(os.environ, {
+            "JOB_PRIVATE_DIR": str(Path(tmp.name) / "private"),
+            "JOB_DATA_DIR": str(Path(tmp.name) / "data"),
+        })
+        env.start()
+        self.addCleanup(env.stop)
 
     def run_apply(self, saved, track):
         import apply

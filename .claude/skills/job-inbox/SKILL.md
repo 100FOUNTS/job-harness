@@ -7,7 +7,7 @@ arguments: [slug, days]
 
 # Inbox sync — candidate **$slug**
 
-Under the plugin this command is `/job-harness:job-inbox`. This runs inside a Claude session with the person's own Gmail connector. It is never part of the AI-free daily run. The scripts only validate and write the tracker (`job inbox`); you do the reading.
+Under the plugin this command is `/job-harness:job-inbox`. This runs inside an agent session with the person's own Gmail connector (Claude Code, Claude Desktop or any agent that has a read-only Gmail tool). **Reaching the harness.** If the `job` MCP tools are available (in Claude Code: `mcp__job__*`; the server is `job mcp`), use them first: each step below names the tool, then the shell command for developer mode / Claude Code. A step with no tool says so: run the command only if you have a shell, otherwise tell the person what is needed and carry on with the rest. The `job inbox` commands have no `job mcp` tool yet (developer mode / Claude Code only); with only the tools, see step 6. It is never part of the AI-free daily run. The scripts only validate and write the tracker (`job inbox`); you do the reading.
 
 ## Hard rules
 - **Read-only Gmail.** Only `search_threads`, `get_thread`, `get_message` (and list/get tools). Never send, draft, reply, label, unlabel, archive, trash, mark read or spam, or change anything in the mailbox.
@@ -17,10 +17,10 @@ Under the plugin this command is `/job-harness:job-inbox`. This runs inside a Cl
 - Never mention visa or work rights in anything you write.
 
 ## 0. Gmail connected?
-If no Gmail search tool is available (names like `mcp__*gmail*__search_threads`), stop and tell the person: connect Gmail in Claude Code (`/mcp`, or Settings → Connectors → Gmail on claude.ai), sign in with the account that receives employer replies, then run this again. Do nothing else.
+If no Gmail search tool is available (names like `mcp__*gmail*__search_threads`; in another agent, whatever its Gmail read tool is called), stop and tell the person: connect Gmail in Claude Code (`/mcp`, or Settings → Connectors → Gmail on claude.ai), sign in with the account that receives employer replies, then run this again. Do nothing else.
 
 ## 1. Query
-`job inbox $slug query --days 60` (or `--days $days` if given) → JSON: open applications (key, company, title, applied date, employer domain if known, suggested Gmail `queries`), `general_queries`, `processed_message_ids` (skip these) and `proposals_path`. No open applications → say so and stop.
+Developer mode / Claude Code: `job inbox $slug query --days 60` (or `--days $days` if given) → JSON: open applications (key, company, title, applied date, employer domain if known, suggested Gmail `queries`), `general_queries`, `processed_message_ids` (skip these) and `proposals_path`. No open applications → say so and stop. With only the `job mcp` tools: `list_jobs` with status `submitted` gives the open applications; build the Gmail queries from company and title, and skip step 4's `processed_message_ids`.
 
 ## 2. Search (read-only)
 - Run the `general_queries` first, then each application's `queries` (stop at the first query that finds its thread). Use `search_threads`; open a thread with `get_thread` / `get_message` only when the snippet is not enough.
@@ -49,10 +49,10 @@ A later email on the same application supersedes an earlier one: one proposal pe
 `status`: interview | offer | hired | rejected | withdrawn | note. Keep the quote short and literal.
 
 ## 5. Check and show
-`job inbox $slug check <proposals_path>` and show the table to the person (in their language), with one line per row: what the email says, what you propose, and the rows marked `!!` (text aimed at an AI) or `NO` (invalid: fix the proposal or drop it). Add: recruiter outreach seen, emails you could not match. For every `interview` proposal suggest `/job-interview $slug <key>` to prepare.
+`job inbox $slug check <proposals_path>` (developer mode; with only the tools, show the same table yourself without it) and show the table to the person (in their language), with one line per row: what the email says, what you propose, and the rows marked `!!` (text aimed at an AI) or `NO` (invalid: fix the proposal or drop it). Add: recruiter outreach seen, emails you could not match. For every `interview` proposal suggest `/job-interview $slug <key>` to prepare.
 
 ## 6. Apply only what they approve
-Ask which rows to apply. Then:
+Ask which rows to apply. With only the `job mcp` tools, apply each approved row with `track_set` (the status, and the email date and subject in the note), and the "already proposed" bookkeeping of `job inbox` is not kept. Developer mode / Claude Code:
 - `job inbox $slug apply <proposals_path> --keys k1,k2` (or `--all` if they said all; suspicious rows are never applied by `--all`, and need `--allow-suspicious` after they have read the email themselves).
 - Rows they decline: `job inbox $slug dismiss <proposals_path> --keys k3` so those emails are not proposed again.
 - If nothing is approved, change nothing.

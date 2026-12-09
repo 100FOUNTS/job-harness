@@ -3,10 +3,10 @@
 Goal: profiles consistent with the master CV, findable by recruiters, without publishing anything to the network.
 
 ## 4a. Audit (read-only) → proposal
-Use the `profile-auditor` agent. It writes `candidates/<slug>/profiles/proposal.md`: problems by priority + exact texts to paste. Typical findings: no default resumé on SEEK (CV invisible), old resumé with wrong dates, no summary/salary, missing roles, misspelt companies, hospitality skills only, headline typos, missing sections.
+Claude Code with Claude in Chrome: the `profile-auditor` agent. Any other agent: there is no browser here; ask the person to paste the sections of their SEEK and LinkedIn profiles into the chat and audit that text, with the same checks. The result is `candidates/<slug>/profiles/proposal.md` (the agent writes it; with only the tools, use `propose_intake`'s note or your answer): problems by priority + exact texts to paste. Typical findings: no default resumé on SEEK (CV invisible), old resumé with wrong dates, no summary/salary, missing roles, misspelt companies, hospitality skills only, headline typos, missing sections.
 
 ## 4b. Apply approved changes
-Only after the user approves (gate `profile-changes`: signed by you after their OK in the chat). One tab, closed at the end.
+Only after the user approves (gate `profile-changes`: `request_approval`; Claude Code / developer mode signs after their OK in the chat; with only the tools the person signs in the panel). One tab, closed at the end. Without Claude in Chrome the person makes each change on the site themselves, from the exact texts in the proposal, and tells you when it is done.
 
 SEEK (au.seek.com/profile/me)
 - Upload the master PDF as `<First_Last>_Resume.pdf` and make it default. SEEK then re-parses it and shows "Found in resumé" suggestions: add the correct ones, "Don't include" the rest.

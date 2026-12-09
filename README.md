@@ -53,6 +53,8 @@ Every day (at the hour you choose) it:
 5. writes a **daily package** (`~/job-packages/<slug>/<date>/`) with a summary per job: what it is, why it fits, odds, what to watch, how to apply ([see a sample](docs/sample-package.md)).
 
 Also:
+- The agent-driven daily runner backs up the candidates folder before writing its daily log. Run `job backup` to make a snapshot on demand, `job backup list` to see saved archives, and `job backup restore NAME --to DIR` to recover into a new folder outside the candidates folder. The last five changed snapshots are kept in `~/.config/job-harness/backups` by default. Set `JOB_BACKUP_DIR` to a location outside the repository and data folder. Snapshots include `jobs.db` and exclude browser profiles and Python caches. Playwright profiles live in `~/.config/job-harness/browser/<slug>`. Close Chrome if a legacy profile is locked and the move is deferred.
+
 - **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters (`{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`), and add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [docs/ADDING-A-SOURCE.md](docs/ADDING-A-SOURCE.md).
 - **Paste a link.** Found an ad yourself? Paste its link (or its text, when a page can't be read) in the panel, or run `job addlink <slug> <url>`. It is scored, gets a CV and cover letter and lands in *To apply*; if your rules would have dropped it, you are told why.
 - **Improve your profile.** `job gaps <slug>` adds up, over the last 30 days of relevant ads (shortlisted, tracked and near misses), what they ask for that your CV lacks, grouped by kind: licences, certificates, checks and clearances, memberships, tools and software, knowledge. In each group, *have it* (you have it, the CV does not say so: add it where true) and *gap* (a course, licence or project to consider) show how many ads ask for it, how many *require* it, and how to get it (how, duration, indicative cost, official link) from the catalogue `reference/catalogue.json`. Pre-employment medicals, drug and alcohol screens and reference checks are run by the employer when hiring, so they get one line, not a to-do. Phrases that look like credentials but the catalogue does not know are listed at the bottom. Never a keyword to stuff: nothing goes into the CV until it is true. The panel's *Improve profile* tab shows the same, and `/job-improve <slug>` has Claude turn it into a ranked plan (`improve.md`), ask about things you have but never wrote down, and propose catalogue additions. Mondays, the daily report shows the top three of each kind.
@@ -64,6 +66,11 @@ Also:
 - **Favourite companies.** Star an employer on a board card, in the *Companies* tab or in *Visits* (list and map pop-up; its pin gets a ★) (or type its name there, even with no ads yet) to keep your own list of companies to apply to or follow closely. Each one shows what you have with it on the board (to apply, applied, interviews), a note, and a link to find a contact; the *Favourites* filter narrows the board, the companies table and the Visits map to them. `job fav <slug> add|remove|list` does the same in the terminal. It changes nothing in the search or the scores.
 - **What leads to interviews.** After 10 applications with an answer, the panel's *Funnel* shows interview rates by score band, track and source, with one plain suggestion when something stands out. Your targets never change by themselves.
 - **Employers to visit in person.** The panel's *Visits* tab ranks the employers whose ads qualified in a city (Perth, Adelaide, any city named in your ads) by number of ads and best score, puts them on a map (OpenStreetMap, free), and lets you mark each one: *visited*, *someone received me* or *nobody did*, *interview*, *offer*, with a note and a contact. A funnel counts how far your visits got. Addresses come from `job visits <slug> locate` (approximate, from OpenStreetMap) or the ones you or Claude type (`/job-visits <slug> <city>` looks up official addresses and proposes a route). On the phone, *Near me* sorts them by distance.
+- **Status and local settings.** The panel header shows whether the harness is working, checking, ready, or waiting for a decision. Open pending approvals and questions from the header, or open **Profile → Application settings** to log in to SEEK, reorder tracks, or switch between **Prepare only** and **Apply on its own**. Saving track order requires your signing passphrase. If it changes a file sealed by a valid go-live, you can renew and sign that approval in the same step. **Apply on its own** requires a valid go-live approval and your passphrase.
+- **Review.** The panel's *Review* tab (`R`) is where you decide on what your AI proposes. *Questions*: what the daily run could not answer and what your AI asked with `ask_person`, as forms (a choice or free text); your answer is saved as `person via panel` with its date and the question leaves the list. *Proposals*: changes to your profile details or target tracks open as a field-by-field diff, and CV proposals as a section-by-section diff against your master CV. **Approve** on an intake or targets proposal writes the change through code and asks for the matching approval: the panel never signs for you, you sign it with your passphrase in Profile → Approvals (if a valid go-live seals that file, you are told that sending pauses until you sign it again). Approving a CV proposal only marks it accepted and tells your AI; building the documents stays with the harness. **Ask for changes** needs a comment. *Documents*: master and tailored CVs and letters open as a PDF next to their text, with a version picker when earlier copies exist and the changes against the previous version. Click a paragraph (or select words in it) to leave a comment: comments are saved in `comments.json` and your AI reads them with `read_comments`. Comments, change requests and answers also work from your phone (`--lan`, `--remote`); approving a proposal and the mode switch are for the computer itself.
+- **Your AI and its mode.** *Profile → Your AI* lets you pick the app you use (Claude Desktop, Claude Code, Codex app or CLI, OpenCode, Gemini CLI, Cursor, other) and shows its support level (Full, Compatible, Unguarded), what that means for safety in plain words, whether `job mcp` is registered and signed in there, the command to run (`job mcp register --app <app>`; the panel shows it, it does not run it) and that app's guide. Below it, **Guided or developer**: guided lets the AI use only the job-harness tools; developer also lets it use a shell and edit files, as before (the signature, limits and truth checks still hold). Developer asks for your passphrase and, like guided, can only be set on the computer itself. Nothing set: the daily run keeps working as before (developer), while AI apps registered from then on get the guided rules; choosing one makes both the same. `GET /api/contract` names the panel contract (`job-harness.panel/v1`) and its capabilities.
+- **Launcher and updates.** Run `job launcher` to create a double-click shortcut for the local panel, or `job launcher --remove` to remove it. The panel checks GitHub's public release at most every six hours and shows the update command when a release is newer. Set `JOB_UPDATE_CHECK=0` to disable this check.
+
 - **On your phone.** At home, `job panel --lan` serves the board on your wifi and prints a link with a one-time token. Anyone on that wifi with the link can see your board, and the local network is not encrypted, so use it at home and don't share the link.
 - **Away from home.** `job panel --set-password` (once, in your own terminal) and then `job panel --remote` opens the panel through a free Cloudflare tunnel (`brew install cloudflared`, no account) at a `https://….trycloudflare.com` address that asks for that password. Logins are limited (5 failures per 15 minutes) and sessions last 14 days. Your computer must stay on, awake and online; the address changes every time you start it; anyone with the address and the password sees your whole board. Nothing is hosted anywhere: the data never leaves your computer except to your own browser.
 
@@ -92,7 +99,7 @@ Ads it dropped stay visible in the panel, with the reason; the best near misses 
 | **Required** | Node.js 20 or newer | building CVs and letters, reading PDFs |
 | **Required** | A folder with your CVs, certificates and other documents | stage 0 (intake) |
 | Optional | The **Claude in Chrome** extension (connect with `/chrome` in Claude Code) | only the profile and alerts stages and LinkedIn extraction |
-| Optional | Playwright, installed with `job setup --apply-tools` | only scripted SEEK Quick Apply (modes `easy`/`full`) |
+| Optional | Playwright, installed with `job setup --apply-tools` | scripted SEEK Quick Apply and MCP browser tools |
 | Not needed | Gmail connector, any paid API (an Adzuna key is free and optional) | - |
 
 `job doctor` checks all of this and prints the exact command to fix what is missing.
@@ -121,6 +128,9 @@ cd job-harness
 bin/job setup               # Windows: bin\job.cmd setup
 claude                      # open Claude Code in this folder (the hooks only load inside it)
 ```
+### D. Other AI apps (Codex, OpenCode, Gemini CLI, Cursor)
+One guide per app, with its support level (Full, Compatible or Unguarded), install steps, sign-in and a plain-words safety note: [docs/apps/](docs/apps/codex-cli.md) ([Claude Desktop](docs/apps/claude-desktop.md), [Claude Code](docs/apps/claude-code.md), [Codex app](docs/apps/codex-app.md), [Codex CLI](docs/apps/codex-cli.md), [OpenCode](docs/apps/opencode.md), [Gemini CLI](docs/apps/gemini-cli.md), [Cursor](docs/apps/cursor.md)). In short: `job setup`, then `job mcp register --app <app>` (gives the app the safe `job mcp` tools) and `job skills install --app <app>` (links the skills where that app looks for them; it only removes what it created). Signing in is always the app's own login: the harness never reads or stores tokens. For a review of a tailored application by an engine without Claude's sub-agents: `job review <name> <job key> --engine claude|codex [--dry]` starts a fresh read-only session and saves its answer to `tailored/review-<engine>.md`.
+
 `job setup` checks Python and Node.js, installs the document tools, puts `job` on your PATH (a link in `~/.local/bin` on macOS and Linux; on Windows it tells you how to add `bin\` to PATH) and creates the package folder. Safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, and so on.
 
 ## First steps
@@ -149,7 +159,7 @@ An **approval** is a record that you checked something. It is sealed with the fi
 | `report` | the daily report | Claude, after you say OK in the chat |
 | `go-live` | letting the harness **submit** applications | **only you** (unless the owner turns this off) |
 
-Claude signs only after an explicit OK from you for that specific approval, and records your words in the note. You never need to type a command for these. `go-live` is only needed for the optional submitting modes; the default flow (you apply yourself) never needs it. To sign it without a separate terminal, type this inside Claude Code (the `!` runs it as you, not as Claude): `! job sign <name> <id> --confirm <name>`. In a normal terminal: `job sign <name> <id>` and type your name when asked. `job review <name> <id>` shows what you are about to sign. The owner can let Claude sign `go-live` too with `JOB_HUMAN_SIGN=""` (not recommended).
+Claude signs only after an explicit OK from you for that specific approval, and records your words in the note. You never need to type a command for these. `go-live` is only needed for the optional submitting modes; the default flow (you apply yourself) never needs it. Set your signing passphrase once with `job passphrase set` in your own terminal. Sign in **Profile → Approvals** on the local panel at `127.0.0.1`, or run `job sign <name> <id>` in your terminal and enter the passphrase. The local panel also lets you reject a pending approval. `job review <name> <id>` shows what you are about to sign. New go-live approvals seal the harness submission code as well as the candidate files. A change to either requires a new approval. Scripted SEEK submission needs a one-time permit, which `job apply` creates for each real submission. Agent shells fall back to dry-run while go-live requires a human signature. The owner can let Claude sign `go-live` too with `JOB_HUMAN_SIGN=""` (not recommended).
 
 ## Modes
 | Mode | What happens | Submits? |
@@ -179,7 +189,7 @@ The hook is pattern-based: it stops mistakes and casual workarounds, not deliber
 ## Costs
 - **The daily run costs nothing**: discover, triage, prepare and the report are plain scripts. No AI, no paid API, no browser.
 - Onboarding, `/job-tailor` (writer + reviewer for the top jobs), `/job-interview` and `/job-inbox` use **your Claude plan**, like any Claude Code session.
-- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run. The default does not.
+- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run, or your Codex plan with `JOB_ENGINE=codex` (read-only sandbox when `agent_mode` is `guided` in `settings.json`, workspace-write otherwise; never a bypass flag). The default does not.
 - Nothing in the harness uses a paid service.
 
 ## Layout
@@ -191,6 +201,7 @@ bin/job, bin/job.cmd         single entry point (`job help`); .cmd is for Window
 hooks/                       gate.py (PreToolUse safety rules) and py.sh (finds Python)
 scripts/                     discover, triage, prepare, apply, answer, docs, lint, facts, tracker, report, state,
                              gates, cleanup, schedule, panel, setup, doctor, run_prepare, run_daily, ...
+templates/agent-rules.md     the one source of the agent rules: `job agents-md` writes CLAUDE.md and AGENTS.md from it
 templates/candidate/         blank candidate files
 templates/docs/              docx (Arial) and PDF (pdfkit, Helvetica) generators, PDF reader
 apply/                       SEEK Quick Apply (Playwright)
@@ -209,6 +220,8 @@ lite/                        standalone skills for Cowork and claude.ai (no inst
 | `job-inbox` | Reads employer replies in your Gmail (read-only connector) and proposes status changes; applied only after you approve |
 | `job-learn` | Reviews recorded lessons and proposes improvements |
 | `job-improve` | Turns `job gaps` into a ranked plan to improve your profile (licences, certificates, checks, tools, knowledge): quick wins, what to ask you, catalogue additions |
+
+`CLAUDE.md` (Claude Code) and `AGENTS.md` (Codex, OpenCode, Gemini CLI, Cursor and other agents) are generated from `templates/agent-rules.md`. Edit the source, run `job agents-md`, and commit all three; `job agents-md --check` and the test suite fail when a generated file is out of date.
 
 | Agent | Purpose |
 |---|---|
@@ -271,3 +284,9 @@ job-harness is free, open source and uses no paid services. If it helped your jo
 
 ## License
 MIT
+
+### Connect an AI app through MCP
+
+The Claude plugin includes the job MCP server. From a clone, run `job mcp register --dry` to preview setup for installed AI apps, then `job mcp register` to register them. Use `job mcp status` to see which apps are connected. Open `job panel` to review questions and sign approvals. [MCP tools and app setup](docs/MCP.md)
+
+With Playwright installed, the MCP `browser_*` tools can inspect and fill HTTPS forms in the candidate's dedicated browser profile. LinkedIn is read-only. Sending through MCP requires an intact go-live, remaining quota and an unused permit provided by the person's authorized run. [Browser tools](docs/MCP.md#browser-tools)

@@ -171,7 +171,7 @@ class TestApprovalEvidence(unittest.TestCase):
         import gates
         from common import HARNESS_VERSION
         gid = gates.request("ana", "report", ["cv.md"], "r")
-        gates.sign("ana", gid, True, "User approved in chat: 'ok'", None)
+        gates.sign("ana", gid, True, "User approved in chat: 'ok'")
         self.assertEqual(gates.find("ana", gid)["signed_by"]["harness_version"], HARNESS_VERSION)
 
 

@@ -71,9 +71,10 @@ class State(Base):
 
     def test_panel_data_carries_the_pill(self):
         import panel
-        d = panel.data("ana")
-        self.assertEqual(d["state"]["label"], "Up to date")
-        self.assertTrue(d["state"]["why"] and d["state"]["action"])
+        with unittest.mock.patch.dict(os.environ, {"JOB_UPDATE_CHECK": "0"}):
+            d = panel.data("ana")
+        self.assertEqual(d["state"]["label"], "Ready")
+        self.assertEqual(d["state"]["causes"], [{"code": "ready"}])
         self.assertIn('id="state"', panel.PAGE.read_text(encoding="utf-8"))
 
     def test_coffee_button_defaults_to_100founts_and_can_be_hidden(self):

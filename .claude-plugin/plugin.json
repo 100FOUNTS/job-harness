@@ -1,6 +1,6 @@
 {
   "name": "job-harness",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "A Claude Code harness for job seekers: intake, tailored CV and letters, daily job discovery and rule-abiding applications, with sealed approvals and a dry-run default.",
   "author": {
     "name": "100FOUNTS",
@@ -27,6 +27,12 @@
     "./.claude/agents/tailor-reviewer.md",
     "./.claude/agents/tailor-writer.md"
   ],
+  "mcpServers": {
+    "job": {
+      "command": "sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/py.sh", "${CLAUDE_PLUGIN_ROOT}/scripts/mcp_server.py"]
+    }
+  },
   "hooks": {
     "SessionStart": [
       {

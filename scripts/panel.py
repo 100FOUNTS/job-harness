@@ -31,6 +31,17 @@ POST /visit {slug,company,city,stage[,note]}  POST /visit-details {slug,company,
 POST /visit-address {slug,company,city[,address | lat,lon[,address]]}   (the address is geocoded, outside the write lock)
 GET  /login  POST /login {password}  POST /logout   (remote mode only)
 POST /add-link {slug,url[,text,title,company]}   a job found by hand (scripts/addlink.py): read, scored, tracked, package built
+Review view and Profile → Your AI (scripts/panel_review.py):
+GET  /api/review?slug=          pending questions, the AI's proposals (newest first) and the documents the person may review
+GET  /api/proposal?slug=&name=  one proposal as a field diff (intake, targets) or a section diff (CV), with its comments
+GET  /api/document?slug=&target=[&version=]   a document's paragraphs, earlier versions and diff against the previous one
+GET  /doc?slug=&target=[&version=]   the document file itself (a PDF may be framed by this page), only `docs/` and the package folder
+GET  /api/ai?slug=[&registration=0]  the AI picker: apps, support level, `job mcp` registration, agent mode;  GET /api/guide?app=
+GET  /api/contract              {"schema": "job-harness.panel/v1", "capabilities": [...], "harness_version"}
+POST /comment {slug,target,anchor,text[,quote]}  POST /comment-resolve {slug,id[,resolved]}   (comments.json, docs/MCP.md; also from LAN/remote)
+POST /answer {slug,question,answer}   a pending question answered through mcp_server.save_answer, source "person via panel"
+POST /proposal-changes {slug,name,text}   POST /proposal-approve {slug,name[,confirm_seal]}   (local only; never signs)
+POST /ai-app {slug,app}   POST /agent-mode {slug,mode[,passphrase]}   (agent-mode: local only; developer needs the passphrase)
 Every POST must carry the token the page was served with, so another site open in the browser cannot post to it.
 With --lan the server listens on every interface of this computer, so EVERY request (pages, files, API) must carry the
 token: first as ?t=<token> (then an HttpOnly SameSite=Strict cookie and a redirect that drops it from the URL), compared in
@@ -84,8 +95,12 @@ from typing import Any
 
 import osutil
 import suggest
+import passphrase as credentials
+import panel_review as review
+from panel_review import BadInput, pkg_root
+from passphrase import PBKDF2_ITERATIONS, hash_password, verify_password
 from common import cand_dir, list_candidates, read_json, setting
-from status import summary
+from status import running
 from tracker import OUTCOMES, PENDING, SENT, calibrate, followups, load, sent_date, set_note, set_status
 
 TOKEN = secrets.token_urlsafe(24)         # new on every run
@@ -99,10 +114,6 @@ PAGE = Path(__file__).resolve().parent.parent / "templates" / "panel.html"
 COLUMNS = [("todo", PENDING), ("sent", SENT), ("interview", {"interview"}), ("offer", {"offer", "hired"}),
            ("closed", {"closed", "rejected", "no-response", "withdrawn"})]
 DROP_STATUS = {"todo": "prepared", "sent": "applied", "interview": "interview", "offer": "offer", "closed": "closed"}
-
-
-def pkg_root(slug: str) -> Path:
-    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug
 
 
 def column(status: str) -> str | None:
@@ -507,7 +518,7 @@ def data(slug: str) -> dict[str, Any]:
     comps = companies(slug)
     favs = favorites_of(slug, apps, comps)
     return {"slug": slug, "name": read_json(cand_dir(slug) / "intake.json")["name"], "apps": apps,
-            "state": summary(slug)["state"],
+            "state": panel_status(slug),
             "today": {"to_apply": sum(a["col"] == "todo" for a in apps), "new": sum(a["new"] for a in apps),
                       "closing_soon": [a["key"] for a in apps if a["col"] == "todo" and a["closes"]
                                        and today <= a["closes"] <= soon],
@@ -637,7 +648,6 @@ SLOW_DELAY = 2.0                          # while the global failure count is ex
 PW_CHECKS = 4                             # most scrypt checks running at once (each takes ~16 MiB and some tens of ms)
 PW_WAIT = 20.0                            # seconds a login may queue for a password-check slot before it is told to retry
 MIN_PASSWORD = 10
-SCRYPT = {"n": 2 ** 14, "r": 8, "p": 1, "dklen": 32}
 PROXY_HEADERS = ("Cf-Connecting-Ip", "Cf-Ray", "X-Forwarded-For")      # what a request through the tunnel carries
 TUNNEL_TIMEOUT = 40.0
 CLOUDFLARED_HELP = ("cloudflared is not installed. macOS: brew install cloudflared. Other systems: "
@@ -645,41 +655,9 @@ CLOUDFLARED_HELP = ("cloudflared is not installed. macOS: brew install cloudflar
 
 
 def auth_file() -> Path:
-    return Path.home() / ".config" / "job-harness" / "panel_auth.json"
+    from common import private_dir
+    return private_dir() / "panel_auth.json"
 
-
-PBKDF2_ITERATIONS = 600_000                # OWASP's figure for PBKDF2-HMAC-SHA256
-
-
-def hash_password(password: str, salt: bytes | None = None, algo: str | None = None) -> dict[str, Any]:
-    """scrypt when this Python has it; PBKDF2-HMAC-SHA256 otherwise (macOS's own Python 3.9 is built on LibreSSL, which
-    has no scrypt). The record says which, so a password set with one still verifies after a Python upgrade."""
-    salt = salt or os.urandom(16)
-    algo = algo or ("scrypt" if hasattr(hashlib, "scrypt") else "pbkdf2_sha256")
-    if algo == "scrypt":
-        return {"version": 1, "algo": "scrypt", **SCRYPT, "salt": salt.hex(),
-                "hash": hashlib.scrypt(password.encode("utf-8"), salt=salt, **SCRYPT).hex()}
-    return {"version": 1, "algo": "pbkdf2_sha256", "iterations": PBKDF2_ITERATIONS, "salt": salt.hex(),
-            "hash": hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS).hex()}
-
-
-def verify_password(password: str, rec: dict[str, Any] | None) -> bool:
-    """Constant-time check against a stored record; anything malformed (or scrypt on a Python without it) is simply 'no'."""
-    try:
-        want, salt = bytes.fromhex(rec["hash"]), bytes.fromhex(rec["salt"])     # type: ignore[index]
-        if rec.get("algo", "scrypt") == "pbkdf2_sha256":                         # type: ignore[union-attr]
-            it = int(rec["iterations"])                                          # type: ignore[index]
-            if not 100_000 <= it <= 10_000_000:
-                return False
-            got = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, it)
-        else:
-            params = {k: int(rec[k]) for k in ("n", "r", "p", "dklen")}        # type: ignore[index]
-            if not (2 <= params["n"] <= 2 ** 16 and 1 <= params["r"] <= 16 and 1 <= params["p"] <= 4 and 16 <= params["dklen"] <= 64):
-                return False
-            got = hashlib.scrypt(password.encode("utf-8"), salt=salt, **params)
-    except (KeyError, ValueError, TypeError, AttributeError, OverflowError):
-        return False
-    return hmac.compare_digest(got, want)
 
 
 def load_auth() -> dict[str, Any] | None:
@@ -1000,10 +978,6 @@ def keep_awake() -> Any:
     return None
 
 
-class BadInput(ValueError):
-    pass
-
-
 def text_in(body: dict[str, Any], name: str, cap: int, required: bool = False) -> str | None:
     """A string field of a POST body: None when absent (unless required), an error for a non-string or a too long one."""
     v = body.get(name)
@@ -1136,6 +1110,235 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
+LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
+REVIEW_GETS = ("/api/review", "/api/proposal", "/api/document", "/api/ai", "/api/guide", "/doc")
+REVIEW_POSTS = ("/comment", "/comment-resolve", "/proposal-approve", "/proposal-changes", "/answer", "/ai-app", "/agent-mode")
+CHECKS_LOCK = threading.Lock()
+SETUP_CHECKS: dict[str, int] = {}
+
+
+def pending_questions(slug: str) -> list[str]:
+    records = read_json(cand_dir(slug) / "pending_questions.json", {"questions": []})
+    return [q.get("question", "") for q in records["questions"] if q.get("status", "to-confirm") == "to-confirm"]
+
+
+def lost_seek_session(slug: str) -> bool:
+    latest = max((cand_dir(slug) / "data").glob("????-??-??/apply.json"), default=None)
+    results = read_json(latest, {"results": []})["results"] if latest else []
+    return any(result.get("outcome") == "needs-login" for result in results)
+
+
+def panel_status(slug: str) -> dict[str, Any]:
+    import blocks
+    import gates
+    import update_check
+    from state import load_state
+
+    update = update_check.status()
+    with CHECKS_LOCK:
+        setup = SETUP_CHECKS.get(slug, 0)
+    causes = []
+    if running(slug):
+        label, code = "Working", "working"
+        causes.append({"code": "run"})
+    elif setup or update.get("checking"):
+        label, code = "Checking", "checking"
+        if setup:
+            causes.append({"code": "setup"})
+        if update.get("checking"):
+            causes.append({"code": "update"})
+    else:
+        if any(g["status"] == "pending" for g in gates.load_all(slug)):
+            causes.append({"code": "approval", "fix": "approvals"})
+        if pending_questions(slug):
+            causes.append({"code": "questions", "fix": "questions"})
+        if lost_seek_session(slug):
+            causes.append({"code": "seek", "fix": "login-seek"})
+        if load_state(slug)["mode"] in ("easy", "full", "live"):
+            valid, reason = gates.valid_approval(slug, "go-live")
+            if not valid:
+                causes.append({"code": "go-live", "detail": reason, "fix": "approvals"})
+        if blocks.recent(days=1, limit=1):
+            causes.append({"code": "blocks", "fix": "blocks"})
+        label, code = ("Needs your decision", "needs") if causes else ("Ready", "ready")
+        if not causes:
+            causes.append({"code": "ready"})
+    return {"label": label, "code": code, "causes": causes, "update": update}
+
+
+def track_ids(targets: dict[str, Any]) -> list[str]:
+    return [t["id"] for t in targets.get("tracks", [])]
+
+
+def sending_settings(slug: str) -> dict[str, Any]:
+    import gates
+    from state import load_state
+
+    valid, reason = gates.valid_approval(slug, "go-live")
+    sealed = valid and "targets.json" in gates.find(slug, reason)["files"]
+    targets = read_json(cand_dir(slug) / "targets.json", {})
+    ids = track_ids(targets)
+    priority = targets.get("priority")
+    ordered = [i for i in priority if i in ids] if isinstance(priority, list) else []
+    return {"mode": load_state(slug)["mode"], "go_live": valid, "go_live_reason": "" if valid else reason,
+            "tracks": list(dict.fromkeys(ordered + ids)), "track_seal": reason if sealed else "",
+            "questions": pending_questions(slug)}
+
+
+def priority_json(raw: str, order: list[str]) -> str:
+    """Replace the top-level value in place, with the JSON style used by save_json."""
+    decoder = json.JSONDecoder()
+    space = re.compile(r"[ \t\r\n]*")
+
+    def skip(i: int) -> int:
+        return space.match(raw, i).end()
+
+    start = skip(skip(0) + 1)
+    value = json.dumps(order, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    while raw[start] != "}":
+        name, end = decoder.raw_decode(raw, start)
+        pos = skip(skip(end) + 1)
+        _, end = decoder.raw_decode(raw, pos)
+        if name == "priority":
+            return raw[:pos] + value + raw[end:]
+        start = skip(end)
+        if raw[start] == ",":
+            start = skip(start + 1)
+        else:
+            return raw[:end] + ',\n  "priority": ' + value + raw[end:]
+    return raw[:start] + '"priority": ' + value + raw[start:]
+
+
+def require_passphrase(body: dict[str, Any]) -> str:
+    password = body.get("passphrase", "")
+    if not isinstance(password, str):
+        raise BadInput("Invalid passphrase input.")
+    if not credentials.verify(password):
+        raise credentials.Refused("incorrect", "Incorrect passphrase.")
+    return password
+
+
+def save_track_order(slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    import gates
+
+    path = cand_dir(slug) / "targets.json"
+    order = body.get("order")
+    if not isinstance(order, list) or not all(isinstance(i, str) for i in order) or not path.is_file():
+        raise BadInput("Supply all track ids exactly once.")
+    raw = path.read_bytes().decode("utf-8")
+    targets = json.loads(raw)
+    ids = track_ids(targets)
+    if not ids or sorted(order) != sorted(ids) or len(set(ids)) != len(ids):
+        raise BadInput("Supply all track ids exactly once.")
+    password = require_passphrase(body)
+    valid, gid = gates.valid_approval(slug, "go-live")
+    approval = gates.find(slug, gid) if valid else None
+    reseal = bool(approval and "targets.json" in approval["files"] and targets.get("priority") != order)
+    if reseal and body.get("track_seal") != gid:
+        return {"ok": False, "reason": "track-seal", "track_seal": gid,
+                "error": "Changing track order pauses sending until go-live is signed again."}
+    changed = targets.get("priority") != order
+    updated = (priority_json(raw, order) if changed else raw).encode("utf-8")
+    expected = hashlib.sha256(updated).hexdigest()
+    if changed:
+        credentials.atomic_file(path, updated)
+    target_id = gates.request(slug, "targets", ["targets.json"], "Track order from the panel: " + ", ".join(order))
+    if gates.find(slug, target_id)["files"]["targets.json"] != expected:
+        raise SystemExit("Targets changed during the save. Review and sign the new targets approval.")
+    gates.sign_with_passphrase(slug, target_id, password, "panel")
+    if reseal and body.get("resign_go_live") is True:
+        live_id = gates.request(slug, "go-live", list(approval["files"]), "Go-live renewed after changing track order.")
+        renewed = gates.find(slug, live_id)
+        expected_files = approval["files"] | {"targets.json": expected}
+        if (renewed["files"] != expected_files
+                or ("code" in approval and renewed["code"] != approval["code"])):
+            raise SystemExit("Track order saved. Another sealed file changed. Review and sign the new go-live approval.")
+        gates.sign_with_passphrase(slug, live_id, password, "panel")
+    return {"ok": True}
+
+
+def set_panel_mode(slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    import gates
+    from state import set_mode
+
+    mode = body.get("mode")
+    if mode not in ("dry-run", "easy"):
+        raise BadInput("Choose dry-run or easy.")
+    if mode == "easy":
+        valid, reason = gates.valid_approval(slug, "go-live")
+        if not valid:
+            return {"ok": False, "reason": "go-live", "error": reason}
+        require_passphrase(body)
+    set_mode(slug, mode)
+    return {"ok": True}
+
+
+def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[str, Any]:
+    import gates
+
+    records = list(reversed(gates.load_all(slug)))
+    pending = [g for g in records if g["status"] == "pending"]
+    if summary:
+        return {"pending": len(pending)}
+    recent = sorted((g for g in records if g["status"] in ("signed", "rejected")),
+                    key=lambda g: ((g.get("rejected") or g.get("signed_by") or {}).get("date") or
+                                   g.get("requested", "")), reverse=True)[:10]
+    approvals = []
+    for g in pending + recent:
+        ok, broken = gates.seals_ok(slug, g)
+        signed = g.get("signed_by") or {}
+        approvals.append({k: g[k] for k in ("id", "type", "status", "description", "files")} |
+                         {"code": g.get("code", {}), "checklist": gates.checklist(slug, g).splitlines(),
+                          "seal_ok": ok, "broken": broken, "rejected": g.get("rejected"),
+                          "signed_by": {k: signed[k] for k in ("by", "method", "via", "date", "harness_version")
+                                        if k in signed}})
+    return {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
+            "passphrase_set": credentials.configured()}
+
+
+def review_get(path: str, slug: str, q: dict[str, list[str]]) -> dict[str, Any]:
+    """GET of the Review view and the Profile's AI section (scripts/panel_review.py does the work)."""
+    one = lambda name: (q.get(name, [""])[0] or "")                    # noqa: E731
+    if path == "/api/review":
+        return {"questions": review.questions(slug), "proposals": review.proposals(slug), "documents": review.documents(slug)}
+    if path == "/api/proposal":
+        return review.proposal_detail(slug, one("name"))
+    if path == "/api/document":
+        return review.document(slug, one("target"), one("version"))
+    if path == "/api/guide":
+        return review.guide(one("app"))
+    return review.ai_state(one("registration") != "0") | {"passphrase_set": credentials.configured()}
+
+
+def review_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    """POST of the Review view and the AI section. Comments, change requests and answers are not decisions about sending, so
+    they work from the phone too (token-checked like every POST); approving a proposal and the agent mode are LOCAL_ACTIONS."""
+    if path == "/comment":
+        c = review.add_comment(slug, text_in(body, "target", review.TARGET_MAX, True) or "", text_in(body, "anchor", review.ANCHOR_MAX) or "",
+                               text_in(body, "text", review.COMMENT_MAX, True) or "", text_in(body, "quote", review.QUOTE_MAX) or "")
+        return {"ok": True, "comment": c}
+    if path == "/comment-resolve":
+        if body.get("resolved", True) not in (True, False):
+            raise BadInput("resolved must be true or false.")
+        return {"ok": True, "comment": review.resolve_comment(slug, text_in(body, "id", 80, True) or "", body.get("resolved", True))}
+    if path == "/proposal-approve":
+        if body.get("confirm_seal", False) not in (True, False):
+            raise BadInput("confirm_seal must be true or false.")
+        return review.approve(slug, text_in(body, "name", 200, True) or "", body.get("confirm_seal", False))
+    if path == "/proposal-changes":
+        return review.ask_changes(slug, text_in(body, "name", 200, True) or "", text_in(body, "text", review.COMMENT_MAX, True) or "")
+    if path == "/answer":
+        return review.answer_question(slug, text_in(body, "question", 1000, True) or "", text_in(body, "answer", review.ANSWER_MAX, True) or "")
+    if path == "/ai-app":
+        return review.set_ai_app(text_in(body, "app", 40, True) or "")
+    mode = text_in(body, "mode", 20, True) or ""
+    if mode not in ("guided", "developer"):
+        raise BadInput("Choose guided or developer.")
+    if mode == "developer":
+        require_passphrase(body)                       # widening what the agent may touch asks for the passphrase; narrowing does not
+    return review.set_agent_mode(mode)
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a: Any) -> None:  # quiet: also keeps the token (in the first request's URL) out of any log
         pass
@@ -1143,11 +1346,9 @@ class Handler(BaseHTTPRequestHandler):
     def send(self, code: int, body: bytes, ctype: str = "text/html; charset=utf-8", headers: dict[str, str] | None = None) -> None:
         self.send_response(code)
         self.send_header("Content-Type", ctype)
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        for k, v in (headers or {}).items():
+        fixed = {"Cache-Control": "no-store", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff",
+                 "Referrer-Policy": "no-referrer"} | (headers or {})          # a caller may replace a default (a PDF the page frames)
+        for k, v in fixed.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
@@ -1190,7 +1391,8 @@ class Handler(BaseHTTPRequestHandler):
         return is_local_client(self.client_address[0], self.connection.getsockname()[0])
 
     def page_data(self, slug: str) -> dict[str, Any]:
-        return data(slug) | {"local": self.local_client(), "lan": LAN, "remote": self.is_remote()}
+        return data(slug) | {"local": self.local_client(), "lan": LAN, "remote": self.is_remote(),
+                             "local_actions": self.can_decide_approvals()}
 
     def remote_gate(self, path: str) -> bool:
         """--remote, remote request, GET. True when it may go on. The login form and a favicon 404 are the only open paths."""
@@ -1269,6 +1471,52 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def can_decide_approvals(self) -> bool:
+        return (not LAN and not REMOTE and self.client_address[0] == "127.0.0.1"
+                and not any(self.headers.get(h) is not None for h in PROXY_HEADERS))
+
+    def post_approval(self, slug: str, body: dict[str, Any]) -> None:
+        import gates
+
+        gid = body.get("id")
+        signing = self.path == "/sign"
+        value = body.get("passphrase") if signing else body.get("note", "")
+        if not isinstance(gid, str) or not gid or not isinstance(value, str):
+            return self.json({"ok": False, "reason": "input", "error": "Invalid approval input."}, 400)
+        try:
+            with WRITE:
+                if signing:
+                    gates.sign_with_passphrase(slug, gid, value, "panel")
+                else:
+                    gates.reject(slug, gid, value, pending_only=True)
+        except credentials.Refused as e:
+            return self.json({"ok": False, "reason": e.reason, "error": str(e)},
+                             {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
+        except SystemExit as e:
+            return self.json({"ok": False, "reason": "changed", "error": str(e)}, 409)
+        return self.json({"ok": True})
+
+    def get_document(self, slug: str, q: dict[str, list[str]]) -> None:
+        """GET /doc?slug=&target=[&version=]: a reviewable document (a master or a tailored CV or letter) or one of its earlier
+        versions, so the page can show the PDF next to its text. Same rules as /files: nothing outside `docs/` of the candidate
+        and the daily package folder. A PDF may be framed by this page (and only by it)."""
+        try:
+            path = review.resolve(slug, q.get("target", [""])[0])
+            version = q.get("version", [""])[0]
+            if version:
+                path = next((p for p in review.versions(path) if p.name == version), None)       # type: ignore[assignment]
+                if path is None:
+                    raise BadInput("That version does not exist.")
+        except BadInput as e:
+            return self.json({"ok": False, "error": str(e)}, 400)
+        except SystemExit as e:
+            return self.json({"ok": False, "error": str(e)}, 404)
+        kind = q.get("target", [""])[0]
+        headers = {"Content-Security-Policy": "sandbox"} if Path(kind).suffix.lower() in ACTIVE_SUFFIXES else {}
+        if Path(kind).suffix.lower() == ".pdf":
+            headers["X-Frame-Options"] = "SAMEORIGIN"
+        self.send(200, path.read_bytes(), text_type(Path(kind)), headers)
+
     def do_GET(self) -> None:
         u = urllib.parse.urlparse(self.path)
         if self.is_remote():
@@ -1290,8 +1538,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(404, b"not found")
             return self.send(200, f.read_bytes(), text_type(f),
                              {"Content-Security-Policy": "sandbox"} if f.suffix.lower() in ACTIVE_SUFFIXES else None)
+        if u.path == "/api/contract":
+            return self.json(review.contract())
         if slug not in cands:
             return self.send(404, b"unknown candidate")
+        if u.path == "/doc":
+            return self.get_document(slug, q)
+        if u.path in REVIEW_GETS:
+            try:
+                return self.json(review_get(u.path, slug, q))
+            except BadInput as e:
+                return self.json({"ok": False, "error": str(e)}, 400)
+            except SystemExit as e:                   # a file that is no longer there
+                return self.json({"ok": False, "error": str(e)}, 404)
+            except Exception as e:                    # never a stack trace to the page
+                return self.json({"ok": False, "error": f"Could not load it ({e.__class__.__name__})."}, 500)
         if u.path == "/":
             page = PAGE.read_text(encoding="utf-8").replace("__DATA__", json.dumps(self.page_data(slug), ensure_ascii=False).replace("</", "<\\/"))
             return self.send(200, page.replace("__TOKEN__", TOKEN).encode())
@@ -1299,9 +1560,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(self.page_data(slug))
         if u.path == "/api/job":
             return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
+        if u.path == "/api/approvals":
+            return self.json(approvals_data(slug, self.can_decide_approvals(), q.get("summary") == ["1"]))
+        if u.path == "/api/status":
+            return self.json(panel_status(slug))
         if u.path == "/api/profile":
             from candidate_profile import profile
-            return self.json(profile(slug, ui_lang(slug, q.get("lang", [""])[0])))
+            with CHECKS_LOCK:
+                SETUP_CHECKS[slug] = SETUP_CHECKS.get(slug, 0) + 1
+            try:
+                info = profile(slug, ui_lang(slug, q.get("lang", [""])[0])) | {"sending": sending_settings(slug)}
+            finally:
+                with CHECKS_LOCK:
+                    SETUP_CHECKS[slug] -= 1
+                    if not SETUP_CHECKS[slug]:
+                        del SETUP_CHECKS[slug]
+            return self.json(info)
         if u.path == "/api/gaps":
             try:
                 return self.json(gaps_get(slug, q))
@@ -1328,6 +1602,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.post_login()
         length = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(length) if 0 < length <= MAX_BODY else b""      # read it before any answer: a refusal must not reset the connection
+        if urllib.parse.urlparse(self.path).path in LOCAL_ACTIONS and not self.can_decide_approvals():
+            return self.json({"ok": False, "reason": "local",
+                              "error": "Open the panel on 127.0.0.1 without --lan or --remote to use this action."}, 403)
         if remote:
             if not self.session_ok():
                 return self.json({"ok": False, "error": "Login required."}, 401)
@@ -1353,7 +1630,21 @@ class Handler(BaseHTTPRequestHandler):
         slug, key = body.get("slug"), body.get("key")
         if slug not in list_candidates():
             return self.send(404, b"unknown candidate")
+        if self.path in ("/sign", "/reject"):
+            return self.post_approval(slug, body)
         try:
+            if self.path == "/login-seek":
+                import apply
+                apply.login(slug, "seek")
+                return self.json({"ok": True})
+            if self.path in ("/tracks-order", "/mode"):
+                with WRITE:
+                    result = (save_track_order if self.path == "/tracks-order" else set_panel_mode)(slug, body)
+                return self.json(result, 200 if result["ok"] else 409)
+            if self.path in REVIEW_POSTS:
+                with WRITE:
+                    result = review_post(self.path, slug, body)
+                return self.json(result, 200 if result.get("ok", True) else 409)
             if self.path == "/status":
                 status = DROP_STATUS.get(body.get("column"), body.get("status"))
                 with WRITE:
@@ -1396,6 +1687,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.local_client():             # it would open a folder on the computer, not on the phone
                     return self.json({"ok": False, "error": "Opening the folder only works on the computer that runs the panel."}, 403)
                 return self.json(open_folder(slug, key))
+        except BadInput as e:
+            return self.json({"ok": False, "reason": "input", "error": str(e)}, 400)
+        except credentials.Refused as e:
+            return self.json({"ok": False, "reason": e.reason, "error": str(e)},
+                             {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
         except SystemExit as e:                       # tracker refusals (limits, unknown key) come back as text
             return self.json({"ok": False, "error": str(e)}, 409)
         self.send(404, b"not found")

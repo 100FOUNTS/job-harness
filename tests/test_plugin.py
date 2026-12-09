@@ -60,7 +60,7 @@ class TestManifests(unittest.TestCase):
 class Env(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp()).resolve()
-        keys = ("JOB_DATA_DIR", "JOB_CANDIDATES_DIR", "JOB_PACKAGE_DIR")
+        keys = ("JOB_DATA_DIR", "JOB_CANDIDATES_DIR", "JOB_PACKAGE_DIR", "JOB_PRIVATE_DIR")
         self.env = unittest.mock.patch.dict(os.environ, {k: v for k, v in os.environ.items() if k not in keys}, clear=True)
         self.env.start()
 
@@ -77,11 +77,12 @@ class Env(unittest.TestCase):
 
 
 class TestDataLocation(Env):
-    def test_clone_paths_are_unchanged(self):
+    def test_clone_data_and_private_paths(self):
         self.assertFalse(common.plugin_mode())
         self.assertEqual(common.data_dir(), ROOT)
         self.assertEqual(common.candidates_dir(), ROOT / "candidates")
-        self.assertEqual(common.browser_dir("ana"), ROOT / ".browser" / "ana")
+        with self.home():
+            self.assertEqual(common.browser_dir("ana"), self.tmp / ".config/job-harness/browser/ana")
         self.assertEqual(common.stop_file(), ROOT / "STOP")
         self.assertEqual(common.sponsors_file(), ROOT / "data" / "sponsors.json")
         os.environ["JOB_CANDIDATES_DIR"] = str(self.tmp)
@@ -92,7 +93,7 @@ class TestDataLocation(Env):
             self.assertTrue(common.plugin_mode())
             self.assertEqual(common.data_dir(), self.tmp / "job-harness-data")
             self.assertEqual(common.candidates_dir(), self.tmp / "job-harness-data" / "candidates")
-            self.assertEqual(common.browser_dir("ana"), self.tmp / "job-harness-data" / ".browser" / "ana")
+            self.assertEqual(common.browser_dir("ana"), self.tmp / ".config/job-harness/browser/ana")
             self.assertEqual(common.stop_file(), self.tmp / "job-harness-data" / "STOP")
             self.assertEqual(common.learn_dir(), self.tmp / "job-harness-data" / "learn")
             os.environ["CLAUDE_PLUGIN_DATA"] = str(self.tmp / "ignored")   # Bash cannot see it: never part of the layout

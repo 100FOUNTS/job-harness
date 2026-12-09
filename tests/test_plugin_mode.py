@@ -29,7 +29,7 @@ def fwd(s):
     return re.sub(r"\\+", "/", str(s))
 
 
-HOME_KEYS = ("JOB_DATA_DIR", "JOB_CANDIDATES_DIR", "JOB_PACKAGE_DIR", "NODE_PATH", "JOB_NODE_MODULES")
+HOME_KEYS = ("JOB_DATA_DIR", "JOB_CANDIDATES_DIR", "JOB_PACKAGE_DIR", "JOB_PRIVATE_DIR", "NODE_PATH", "JOB_NODE_MODULES")
 
 
 class Base(unittest.TestCase):
@@ -57,9 +57,9 @@ class Base(unittest.TestCase):
 
 
 class TestPaths(Base):
-    def test_clone_paths_are_byte_identical_to_before(self):
+    def test_clone_data_and_private_paths(self):
         self.assertFalse(common.plugin_mode())
-        self.assertEqual(common.browser_dir("ana"), ROOT / ".browser" / "ana")
+        self.assertEqual(common.browser_dir("ana"), self.tmp / ".config/job-harness/browser/ana")
         self.assertEqual(common.stop_file(), ROOT / "STOP")
         self.assertEqual(sponsors.data_file(), ROOT / "data" / "sponsors.json")
         self.assertEqual(learn.logs(), [ROOT / "learn" / "observations.jsonl"])
@@ -67,11 +67,11 @@ class TestPaths(Base):
         self.assertEqual(common.apply_tools_dir(), ROOT / "apply")
         self.assertIsNone(common.node_env())
         with mock.patch.object(Path, "mkdir"):
-            self.assertEqual(apply.profile_dir("ana"), ROOT / ".browser" / "ana")
+            self.assertEqual(apply.profile_dir("ana"), self.tmp / ".config/job-harness/browser/ana")
 
-    def test_plugin_paths_live_in_the_data_dir(self):
+    def test_plugin_data_and_private_paths(self):
         self.plugin()
-        self.assertEqual(apply.profile_dir("ana"), self.data / ".browser" / "ana")
+        self.assertEqual(apply.profile_dir("ana"), self.tmp / ".config/job-harness/browser/ana")
         self.assertTrue(apply.profile_dir("ana").is_dir())
         self.assertEqual(sponsors.data_file(), self.data / "data" / "sponsors.json")
         self.assertEqual(common.tools_dir(), self.data / "tools")
