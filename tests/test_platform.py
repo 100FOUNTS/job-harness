@@ -253,10 +253,10 @@ class TestRunPrepare(Base):
 
 
 class TestRunDaily(unittest.TestCase):
-    def test_claude_command_keeps_flags_and_extends_allowed_tools(self):
+    def test_developer_claude_command_keeps_flags_and_extends_allowed_tools(self):
         import run_daily
         with on("linux"), mock.patch("shutil.which", side_effect={"claude": "/bin/claude"}.get), mock.patch.dict(os.environ, {"JOB_MODEL": ""}):
-            cmd = run_daily.claude_cmd("ana")
+            cmd = run_daily.claude_cmd("ana", mode="developer")
         self.assertEqual(cmd[:4], ["/bin/claude", "-p", "/job-daily ana", "--chrome"])
         self.assertEqual(cmd[cmd.index("--model") + 1], "sonnet")
         self.assertEqual(cmd[cmd.index("--permission-mode") + 1], "acceptEdits")

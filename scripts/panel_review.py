@@ -28,7 +28,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from common import HARNESS_VERSION, ROOT, cand_dir, data_dir, now_iso, read_json, setting
+from common import HARNESS_VERSION, ROOT, agent_mode, cand_dir, data_dir, now_iso, read_json, setting
 
 SCHEMA = "job-harness.panel/v1"
 CAPABILITIES = ["board", "status-light", "approvals", "passphrase-signature", "tracks-editor", "mode-switch",
@@ -603,9 +603,12 @@ def read_settings() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def write_setting(key: str, value: Any) -> None:
+def write_setting(key: str, value: Any, *, only_if_missing: bool = False) -> None:
     """Change one key of settings.json and keep every other (env, agent_mode, ai_app...)."""
-    write_json(settings_file(), read_settings() | {key: value})
+    settings = read_settings()
+    if not only_if_missing or key not in settings:
+        settings[key] = value
+        write_json(settings_file(), settings)
 
 
 def registration(register_app: str | None) -> dict[str, Any] | None:
@@ -628,11 +631,9 @@ def registration(register_app: str | None) -> dict[str, Any] | None:
 
 
 def agent_mode_state() -> dict[str, str]:
-    """`unset`: the daily run treats it as developer (run_daily.agent_mode) while `job mcp` and its registration treat it
-    as guided (mcp_server.agent_mode, the safer default for apps registered later). The panel says so and asks to choose."""
+    """Report the saved selection and the shared effective mode."""
     mode = str(read_settings().get("agent_mode") or "").lower()
-    return {"agent_mode": mode if mode in ("guided", "developer") else "unset",
-            "effective": "guided" if mode == "guided" else "developer"}
+    return {"agent_mode": mode if mode in ("guided", "developer") else "unset", "effective": agent_mode()}
 
 
 def ai_state(with_registration: bool = True) -> dict[str, Any]:

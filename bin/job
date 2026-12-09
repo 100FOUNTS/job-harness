@@ -29,6 +29,7 @@
   job review <slug> <job key> [--engine claude|codex] [--dry]   independent review of a tailored application: a fresh read-only session of the engine, saved to tailored/review-<engine>.md
   job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
   job passphrase set|status                   set your signing passphrase in your terminal or check its status
+  job settings set agent_mode guided|developer   set the agent mode (default: guided)
   job schedule install|uninstall|status <slug> [--hour 9 --minute 0]
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
@@ -67,7 +68,7 @@ ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
 DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
           "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py",
-          "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py"}
+          "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py"}
 
 
 def replace_with(argv):

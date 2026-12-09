@@ -5,9 +5,10 @@
 - lock: never two runs at once; STOP file: kill switch; logs per day
 - discovery and triage are scripts (no LLM); the agent only judges, writes and applies
 - the engine is JOB_ENGINE: `claude` (default) or `codex`; the agent mode is `agent_mode` in <data dir>/settings.json:
-    developer or unset: today's behaviour (Claude: Bash scripts, edits, Claude in Chrome; Codex: workspace-write sandbox)
-    guided: the agent reaches the harness only through the `job mcp` tools (Claude: mcp__job__* plus Read/Glob/Grep, no
+    developer (explicit opt-in) (Claude: Bash scripts, edits, Claude in Chrome; Codex: workspace-write sandbox)
+    guided (default): the agent reaches the harness only through the `job mcp` tools (Claude: mcp__job__* plus Read/Glob/Grep, no
             Bash, no edits, no Chrome; Codex: read-only sandbox). Register the tools first: `job mcp register`.
+  Set developer mode with `job settings set agent_mode developer`.
   Never a bypass or yolo flag, for either engine. A missing engine fails that one step; the run goes on.
 """
 from __future__ import annotations
@@ -20,19 +21,14 @@ import time
 from typing import TextIO
 
 import osutil
-from common import ROOT, data_dir, plugin_mode, read_json, setting
+from common import ROOT, agent_mode, data_dir, plugin_mode, setting
+from panel_review import read_settings, write_setting
 from run_prepare import guarded, py, say, setup_env, step
 
 TOOLS = ("Agent Bash(python3 scripts/*) Bash(python scripts/*) Bash(py -3 scripts/*) Bash(bin/job *) Bash(./bin/job *) "
          "Bash(pdftoppm *) Read Write Edit Glob Grep mcp__claude-in-chrome__*")
 GUIDED_TOOLS = "mcp__job__* mcp__plugin_job-harness_job__* Read Glob Grep"     # the plugin's server carries the plugin's prefix
 GUIDED_DENY = "Bash Write Edit MultiEdit NotebookEdit"
-
-
-def agent_mode() -> str:
-    """`guided` only when the person's settings.json says so; unset (or anything else) is developer mode: today's behaviour."""
-    mode = read_json(data_dir() / "settings.json", {}).get("agent_mode", "")
-    return "guided" if str(mode).lower() == "guided" else "developer"
 
 
 def engine() -> str:
@@ -91,6 +87,9 @@ def agent_run(slug: str, out: TextIO) -> None:
 
 def daily(slug: str, out: TextIO) -> None:
     step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
+    if "agent_mode" not in read_settings():
+        say(out, "WARNING: agent_mode is unset. Using guided mode. To enable developer mode, run: job settings set agent_mode developer")
+        write_setting("agent_mode", "guided", only_if_missing=True)
     if os.environ.get("JOB_NO_DELAY") != "1":
         time.sleep(random.randrange(1200))
     step(out, "discover", py("discover", slug))

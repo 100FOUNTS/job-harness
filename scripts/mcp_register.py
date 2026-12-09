@@ -12,8 +12,7 @@ import sys
 import tempfile
 import time
 
-from common import private_dir, read_json
-from mcp_server import agent_mode
+from common import agent_mode, private_dir, read_json
 
 START = "# >>> job-harness (managed by job mcp register) >>>"
 END = "# <<< job-harness <<<"

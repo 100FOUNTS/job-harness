@@ -46,7 +46,7 @@ JOB_LIVE_ENGINE_TESTS=1 python3 -m unittest tests.test_engine_scenario -v
 
 ## Guided and developer modes
 
-The panel owns the mode selection (Profile → Your AI; developer mode asks for the passphrase, and an unset mode counts as developer for the daily run). The server reads `agent_mode` from the harness data directory's `settings.json`, with `guided` as the default. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
+The MCP server and daily runner read `agent_mode` from the harness data directory's `settings.json` and default to guided. To opt in to developer mode, run `job settings set agent_mode developer` locally or use Profile → Your AI in the panel, which asks for your passphrase. In guided mode, registration sets OpenCode's Bash and edit permissions to deny when the owner has no permission configuration. Codex, Claude, Gemini and Cursor use their own tool and sandbox settings. In developer mode, registration leaves those tools available according to the client's settings and removes the OpenCode denial it previously added if the owner has left it intact. Both modes offer the same MCP tools. The person signs approvals in the panel.
 
 ## Tools
 

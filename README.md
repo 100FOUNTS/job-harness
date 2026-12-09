@@ -189,7 +189,7 @@ The hook is pattern-based: it stops mistakes and casual workarounds, not deliber
 ## Costs
 - **The daily run costs nothing**: discover, triage, prepare and the report are plain scripts. No AI, no paid API, no browser.
 - Onboarding, `/job-tailor` (writer + reviewer for the top jobs), `/job-interview` and `/job-inbox` use **your Claude plan**, like any Claude Code session.
-- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run, or your Codex plan with `JOB_ENGINE=codex` (read-only sandbox when `agent_mode` is `guided` in `settings.json`, workspace-write otherwise; never a bypass flag). The default does not.
+- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run, or your Codex plan with `JOB_ENGINE=codex` (read-only sandbox by default, workspace-write in developer mode). The default runner uses no AI plan. To opt in to developer mode, run `job settings set agent_mode developer` locally.
 - Nothing in the harness uses a paid service.
 
 ## Layout

@@ -408,9 +408,9 @@ class AiAndModeTests(ReviewBase):
         self.assertEqual(self.call("/api/guide?slug=ana&app=other")[0], 400)
         self.assertEqual(self.call("/api/guide?slug=ana&app=../../README")[0], 400)
 
-    def test_unset_mode_shows_as_developer(self):
+    def test_unset_mode_shows_as_guided(self):
         got = self.call("/api/ai?slug=ana&registration=0")[1]
-        self.assertEqual((got["agent_mode"], got["effective"]), ("unset", "developer"))
+        self.assertEqual((got["agent_mode"], got["effective"]), ("unset", "guided"))
 
     def test_developer_needs_the_passphrase_and_this_computer(self):
         (self.tmp / "data").mkdir()

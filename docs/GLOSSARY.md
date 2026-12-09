@@ -18,7 +18,7 @@ Words used in this project, in plain language.
 
 **Go-live.** The approval that allows the harness to *submit* applications for you (only in the optional modes `easy`, `full` and `live`). Without it nothing is ever submitted. Only you can sign it, unless the owner changed that setting.
 
-**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode it can also run commands, as before. When nothing is set, the daily run works as before and AI apps registered from then on get the guided rules. The code rules hold in both. You switch in Profile → Your AI, on the computer itself; developer mode asks for your passphrase.
+**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode it can also run commands, as before. Guided is the default for daily runs and AI app registration. The first daily run with no mode set logs a warning and saves guided mode. You can opt in locally with `job settings set agent_mode developer` or in Profile → Your AI, where developer mode asks for your passphrase.
 
 **Hook.** A small safety program that Claude Code runs before every action Claude takes. The harness's hook (`hooks/gate.py`) blocks dangerous actions (for example signing as you, deleting your data, or clicking submit without a valid go-live) and asks you first before Claude changes the harness's own rules.
 
