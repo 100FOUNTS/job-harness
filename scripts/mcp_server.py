@@ -19,7 +19,7 @@ import gates
 import lint
 import status as job_status
 import tracker
-from common import (HARNESS_VERSION, cand_dir, candidates_dir, data_dir, list_candidates,
+from common import (HARNESS_VERSION, agent_mode, cand_dir, candidates_dir, list_candidates,
                     now_iso, private_dir, read_json, save_json, setting)
 
 VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
@@ -50,11 +50,6 @@ def tool(help_text, required="", *, write=False, **properties):
         })
         return function
     return register
-
-
-def agent_mode():
-    mode = read_json(data_dir() / "settings.json", {}).get("agent_mode")
-    return "developer" if mode == "developer" else "guided"
 
 
 def inside(slug, path):

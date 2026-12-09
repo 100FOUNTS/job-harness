@@ -40,6 +40,16 @@ def data_dir() -> Path:
     return Path.home() / "job-harness-data" if plugin_mode() else ROOT
 
 
+def agent_mode() -> str:
+    """Use developer mode only when settings.json explicitly selects it."""
+    try:
+        settings = read_json(data_dir() / "settings.json", {})
+    except ValueError:
+        return "guided"
+    mode = settings.get("agent_mode") if isinstance(settings, dict) else None
+    return "developer" if isinstance(mode, str) and mode.lower() == "developer" else "guided"
+
+
 def setting(name: str, default: str) -> str:
     """A JOB_* setting: the environment first, then <data dir>/settings.json `env` (plugin users), then the repo's
     .claude/settings.local.json `env` (so a run started from another folder or a schedule installed from a plain

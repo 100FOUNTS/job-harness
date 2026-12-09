@@ -95,6 +95,14 @@ class TestMCPServer(unittest.TestCase):
             self.assertNotIn("sign", tool["name"])
         self.call("sign", expect_error=True)
 
+    def test_status_defaults_to_guided_and_honours_developer_opt_in(self):
+        self.assertEqual(self.call("status")["agent_mode"], "guided")
+        settings = self.home / "settings.json"
+        for mode, effective in (("", "guided"), ("DEVELOPER", "developer")):
+            with self.subTest(mode=mode):
+                settings.write_text(json.dumps({"agent_mode": mode}), encoding="utf-8")
+                self.assertEqual(self.call("status")["agent_mode"], effective)
+
     def test_reads(self):
         bare = self.rpc("tools/call", {"name": "status"})["result"]["content"][0]["text"]
         self.assertEqual(json.loads(bare)["candidates"], ["ana"])
