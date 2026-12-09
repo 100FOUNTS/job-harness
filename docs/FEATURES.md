@@ -1,0 +1,134 @@
+# Features in detail
+
+The [README](../README.md) gives the short version. This page has the details of each feature.
+
+- [The daily run](#the-daily-run)
+- [Finding jobs](#finding-jobs)
+- [Ranking and filters](#ranking-and-filters)
+- [After you apply](#after-you-apply)
+- [Improving your profile](#improving-your-profile)
+- [Employers and visits](#employers-and-visits)
+- [The panel](#the-panel)
+- [Your AI and its mode](#your-ai-and-its-mode)
+- [Backups, launcher and updates](#backups-launcher-and-updates)
+
+## The daily run
+Every day, at the hour you choose, the harness:
+1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs). It uses no browser, no login and no AI.
+2. **filters** them by your rules: target titles, seniority, years asked, citizenship or clearance requirements and location. Titles match with small variations ("web developer" also finds "Web/UI Developer"). When a title is too generic, it reads the ad and keeps it if it names your core skills.
+3. **ranks** them by **fit** (your keywords found in the ad) plus **odds** (title level, years asked, fields you are not in, credentials or licences you lack, preferred places). You can move a whole track, or some titles, down or up.
+4. **prepares** up to 15 jobs: a CV and cover letter for each (docx and PDF), checked for invented figures and rule breaks.
+5. writes a **daily package** (`~/job-packages/<slug>/<date>/`, or `JOB_PACKAGE_DIR`). It has a summary per job: what it is, why it fits, the odds, what to watch and how to apply ([see a sample](sample-package.md)).
+
+The run then marks quiet applications as no-response, writes follow-up drafts and cleans old packages:
+- **Cleanup** removes the documents of jobs you did not apply to after 15 days.
+- **What it keeps:** summaries, the folders of applications you sent (or that have an outcome) and every `interview.md`.
+
+Ads it dropped stay visible in the panel, with the reason. The best near misses of the week are listed under *Maybe worth a look*, and rescuing one teaches the filter a new title.
+
+## Finding jobs
+- **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters, with an entry like `{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`. You can also add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [ADDING-A-SOURCE.md](ADDING-A-SOURCE.md).
+- **Paste a link.** Found an ad yourself? Paste its link in the panel, or its text when the page can't be read, or run `job addlink <slug> <url>`. It is scored, gets a CV and cover letter and lands in *To apply*. If your rules would have dropped it, you are told why.
+
+## Ranking and filters
+- **Checking your filters.** `job targets check <slug>` lints `targets.json`. It reports:
+  - phrases an exclusion makes useless;
+  - phrases an earlier track always takes;
+  - titles you accept but always penalise;
+  - missing CV files;
+  - phrases no recent ad matched.
+
+  `job nearmiss <slug>` lists the ads the pre-filter only just rejected: a year over the limit, part of a phrase, or the exclusions doing the most work. The top lines appear in Monday's report.
+- **Priority as a list.** In `targets.json`, `"priority": ["ai", "data", "software"]` (highest first) sets each track's weight in the ranking, instead of a `rank_adjust` per track. Each step is worth +5 by default (`priority_step`). The order of `tracks` still decides which track takes an ad. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) changes the seniority points for one person; 0 turns one off.
+- **Red flags.** Each prepared ad is checked (`job flags`) for:
+  - pay below your minimum or the legal minimum wage;
+  - unpaid trials and commission-only work;
+  - upfront fees and other scam patterns;
+  - a hidden employer;
+  - constant reposts.
+
+  These are warnings only: nothing is dropped or re-ranked.
+- **Companies to skip.** `job block <slug> add "Acme" --note "why"` drops that employer's ads in triage. They show in the panel's dropped list as `company excluded`. `remove` and `list` manage the list.
+  - The whole name must match, ignoring case, "Pty Ltd", "Inc", "The" and punctuation.
+  - It is not a sealed approval, so it needs no re-signing.
+
+## After you apply
+- **Follow-ups.** An application with no news for 10 days gets a short, polite follow-up draft in its folder (`job followup`). It is never sent for you.
+- **No response.** After 30 days with no news, `job track <slug> stale` records the application as no-response. The daily run does this for you; `--dry` only lists them. A later reply can still move it to interview or offer.
+- **Replies in your mailbox.** `/job-inbox <slug>` reads employer replies in your Gmail through a read-only connector and proposes status changes. Nothing changes until you approve.
+- **What leads to interviews.** After 10 applications with an answer, the panel's *Funnel* shows interview rates by score band, track and source. When something stands out, it adds one plain suggestion.
+- **Does the score predict interviews?** `job eval <slug>` answers this (AUC, overall and per track). It needs 5 interviews and 20 rejections or silences. Your targets never change by themselves.
+- **Interview prep.** `/job-interview <slug> <key>` builds a prep pack: likely questions, STAR answers from your real history, questions to ask. It can also run a mock interview.
+
+## Improving your profile
+- **What the market asks for.** `job gaps <slug>` reads the last 30 days of relevant ads (shortlisted, tracked and near misses) and adds up what they ask for that your CV lacks.
+  - **Kinds:** licences, certificates, checks and clearances, memberships, tools and software, and knowledge.
+  - **Have it:** you have it but the CV does not say so. Add it where true.
+  - **Gap:** something to consider getting, like a course, licence or project.
+  - **For each one:** how many ads ask for it, how many *require* it, and how to get it (how, duration, indicative cost, official link). The details come from the catalogue `reference/catalogue.json`.
+  - **Employer checks:** pre-employment medicals, drug and alcohol screens and reference checks are run by the employer when hiring. They get one line, not a to-do.
+  - **Unknown phrases:** phrases that look like credentials but are not in the catalogue are listed at the bottom.
+  - **Not keyword stuffing:** nothing goes into the CV until it is true.
+- **Panel and plan.** The panel's *Improve profile* tab shows the same data. `/job-improve <slug>` has Claude turn it into a ranked plan (`improve.md`), ask about things you have but never wrote down, and propose catalogue additions. On Mondays the daily report shows the top three of each kind.
+
+## Employers and visits
+- **Favourite companies.** Star an employer to keep your own list of companies to apply to or follow closely. You can star it on a board card, in the *Companies* tab or in *Visits* (in the list or the map pop-up, where its pin gets a ★). You can also type its name there, even if it has no ads yet.
+  - **What each one shows:** what you have with it on the board (to apply, applied, interviews), a note, and a link to find a contact.
+  - **Filter:** *Favourites* narrows the board, the companies table and the Visits map to them.
+  - **Terminal:** `job fav <slug> add|remove|list` does the same.
+  - **No effect on search:** favourites change nothing in the search or the scores.
+- **Employer directory.** Companies and Visits show reported headcount, external hires as a share of staff and matches on historical visa sponsor lists. *Probably small* means no WGEA match was found; a trading name or a gap in coverage can also explain a miss. See [sources and attribution](../reference/README.md).
+- **Filters.** Companies and Visits share one filter bar. Combine filters such as city, size and sponsor list, and open **More filters** for options such as industry, favourites and visit stage.
+- **Visit employers in person.** The *Visits* tab ranks the employers whose ads qualified in a city, by number of ads and best score. That covers Perth, Adelaide or any city named in your ads.
+  - **Map:** it puts them on an OpenStreetMap map (free).
+  - **Marking a visit:** *visited*, *someone received me* or *nobody did*, *interview*, *offer*, with a note and a contact. A funnel counts how far your visits got.
+  - **Addresses:** `job visits <slug> locate` gives approximate ones from OpenStreetMap. You or Claude can also type them in; `/job-visits <slug> <city>` looks up official addresses and proposes a route.
+  - **Shared addresses:** `job visits <slug> share --city <city>` adds verified company addresses to a shared file that holds company addresses only.
+  - **On the phone:** *Near me* sorts them by distance.
+
+## The panel
+`job panel` opens a local board at `http://127.0.0.1:8765`, reachable only from your computer.
+- **Status.** The header shows whether the harness is working, checking, ready, or waiting for a decision. Pending approvals and questions open from the header.
+- **Application settings.** In **Profile → Application settings** you can:
+  - log in to SEEK;
+  - reorder tracks;
+  - switch between **Prepare only** and **Apply on its own**.
+
+  Saving the track order needs your signing passphrase. If it changes a file sealed by a valid go-live, you can renew and sign that approval in the same step. **Apply on its own** needs a valid go-live approval and your passphrase.
+- **Review (`R`).** This tab is where you decide on what your AI proposes.
+  - **Questions:** what the daily run could not answer, and what your AI asked with `ask_person`. They appear as forms with a choice or free text. Your answer is saved as `person via panel` with its date, and the question leaves the list.
+  - **Proposals:** changes to your profile details or target tracks open as a field-by-field diff. CV proposals open as a section-by-section diff against your master CV.
+    - **Approve** on an intake or targets proposal writes the change through code and asks for the matching approval. The panel never signs for you: you sign with your passphrase in Profile → Approvals. If a valid go-live seals that file, you are told that sending pauses until you sign it again.
+    - **Approve** on a CV proposal only marks it accepted and tells your AI. Building the documents stays with the harness.
+    - **Ask for changes** needs a comment.
+  - **Documents:** master and tailored CVs and letters open as a PDF next to their text. A version picker appears when earlier copies exist, with the changes against the previous version. Click a paragraph, or select words in it, to leave a comment. Comments are saved in `comments.json`, and your AI reads them with `read_comments`.
+- **On your phone, at home.** `job panel --lan` serves the board on your wifi and prints a link with a one-time token. Anyone on that wifi with the link can see your board, and the local network is not encrypted. Use it at home and don't share the link.
+- **Away from home.** Set a password once with `job panel --set-password` in your own terminal. Then `job panel --remote` opens the panel through a free Cloudflare tunnel (`brew install cloudflared`, no account) at a `https://….trycloudflare.com` address that asks for that password.
+  - **Limits:** logins are limited to 5 failures per 15 minutes, and sessions last 14 days.
+  - **Your computer** must stay on, awake and online. The address changes every time you start it.
+  - **Who can see it:** anyone with the address and the password sees your whole board.
+  - **Nothing is hosted anywhere:** the data never leaves your computer except to your own browser.
+  - **What works from the phone:** comments, change requests and answers. Approving a proposal and switching modes only work on the computer itself.
+- **Language.** The panel starts in English. **ES/EN** in the header switches it and remembers your choice.
+
+## Your AI and its mode
+- **Pick your app.** *Profile → Your AI* lets you pick the app you use: Claude Desktop, Claude Code, Codex app or CLI, OpenCode, Gemini CLI, Cursor or other.
+- **What it shows:**
+  - the app's support level (Full, Compatible, Unguarded) and what that means for safety, in plain words;
+  - whether `job mcp` is registered and signed in there;
+  - the command to run (`job mcp register --app <app>`). The panel shows it; it does not run it;
+  - that app's guide.
+- **Guided or developer.**
+  - **Guided**, the default, lets the AI use only the job-harness tools.
+  - **Developer** also lets it use a shell and edit files. The signature, limits and truth checks still hold.
+  - **Switching:** both can only be set on the computer itself, and developer asks for your passphrase. From your terminal: `job settings set agent_mode developer`.
+- `GET /api/contract` names the panel contract (`job-harness.panel/v1`) and its capabilities.
+
+## Backups, launcher and updates
+- **Backups.** The agent-driven daily runner backs up the candidates folder before writing its daily log.
+  - **Commands:** `job backup` makes a snapshot on demand, `job backup list` shows the saved archives, and `job backup restore NAME --to DIR` recovers one into a new folder outside the candidates folder.
+  - **Where:** the last five changed snapshots are kept in `~/.config/job-harness/backups`. Set `JOB_BACKUP_DIR` to move them somewhere outside the repository and the data folder.
+  - **What they hold:** `jobs.db` is included; browser profiles and Python caches are not.
+- **Browser profiles.** Playwright profiles live in `~/.config/job-harness/browser/<slug>`. If a legacy profile is locked and the move is deferred, close Chrome.
+- **Launcher.** `job launcher` creates a double-click shortcut for the local panel; `job launcher --remove` removes it.
+- **Updates.** The panel checks GitHub's public release at most every six hours and shows the update command when a newer release exists. `JOB_UPDATE_CHECK=0` turns the check off.
