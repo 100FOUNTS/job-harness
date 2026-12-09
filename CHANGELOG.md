@@ -21,6 +21,8 @@ Old packages of applications you sent are kept, quiet applications close on thei
 - **Guided is the default agent mode** for the daily run and for AI apps you register. Before, an unset mode meant developer for the daily run. If none is set, the first daily run says so and saves guided. To let the AI use a shell again: `job settings set agent_mode developer` (or *Profile → Your AI*).
 - **`job cleanup` keeps what you may still need.** The documents of applications you sent (and of those with an outcome) and every `interview.md` are no longer deleted; summaries were already kept. Other old packages are cleaned as before.
 
+- CI runs ruff with a small bug-focused rule set (`ruff.toml`): undefined names, unused imports and variables, mutable defaults.
+
 ### Security
 - `guard.py` catches more hidden text and notes aimed at an AI in ads, and `job facts verify` checks every money and percentage figure.
 
