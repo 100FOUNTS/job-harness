@@ -12,9 +12,13 @@ Words used in this project, in plain language.
 
 **Employer directory.** Public data on Australian employers, including headcount, external hires and past visa sponsor lists. *Probably small* is a guess based on finding no WGEA match. See [sources and attribution](../reference/README.md).
 
+**Engine.** The AI program that runs an agent step on its own: `claude` or `codex` (setting `JOB_ENGINE`). Used by the agent-driven daily cycle and by `job review`. It always signs in with its own login, never through job-harness.
+
 **Facts** (`facts.json`). The list of numbers and claims a CV or letter may use, each with its source ("managed 12 staff", "reduced costs by 8%"). `job facts verify` rejects any figure that is not in the list, so nothing can be invented.
 
 **Go-live.** The approval that allows the harness to *submit* applications for you (only in the optional modes `easy`, `full` and `live`). Without it nothing is ever submitted. Only you can sign it, unless the owner changed that setting.
+
+**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode, or when nothing is set, it can also run commands, as before. The code rules hold in both.
 
 **Hook.** A small safety program that Claude Code runs before every action Claude takes. The harness's hook (`hooks/gate.py`) blocks dangerous actions (for example signing as you, deleting your data, or clicking submit without a valid go-live) and asks you first before Claude changes the harness's own rules.
 
@@ -36,7 +40,11 @@ Words used in this project, in plain language.
 
 **Quota** (limits). The maximum number of applications per platform, per day and per week. `job track <slug> quota` shows what is left; the tracker refuses to record more.
 
+**Review (independent).** A second reading of a tailored CV and letter by an AI that did not write them. With Claude it is a helper agent. With any engine, `job review <slug> <job key> --engine claude|codex` starts a fresh read-only session with only the ad, the two documents and the reviewer's brief, and saves its answer in `tailored/review-<engine>.md`. (`job review <slug> <approval id>` is the older command that shows what you are about to sign.)
+
 **Seal.** The fingerprint (sha256) of the files an approval covers. If one of those files changes after you approved it, the seal breaks: the approval stops counting, and submissions stop until you sign again.
+
+**Skill.** A short instruction sheet for one step (onboarding, tailoring, the inbox...). It lives in `.claude/skills/<name>/SKILL.md`. `job skills install` links the skills where Codex, OpenCode and Gemini CLI look for them and `job skills status` shows whether they are up to date; `AGENTS.md` lists them for any other agent.
 
 **Sign.** To make an approval official. Claude signs the ordinary approvals with `job sign ... --by-agent` after your OK in the chat, and writes your words in the note. Set your passphrase once with `job passphrase set` in your terminal. Use it to sign `go-live` in the local panel under **Profile → Approvals** or with `job sign <slug> <id>` in your terminal. A new go-live approval seals the submission code and candidate files.
 

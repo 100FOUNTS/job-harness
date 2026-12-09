@@ -43,9 +43,12 @@ Code, keys and internal notes in English. Answer the user in their language. Can
 - **Browser:** the steps that need the person's own logged-in Chrome (SEEK/LinkedIn profiles, application forms) are made for Claude Code users, who have a browser extension for it. Without one, do not try to drive a browser or log in anywhere: tell the person exactly which step they must do themselves, wait, then record what happened (`job track`, `job ask`, `job state`).
 <!-- /only -->
 <!-- only:agents -->
+- **`job mcp` first:** If the `job` MCP tools are available (`status`, `list_jobs`, `get_job`, `read_file`, `db_query`, `gaps`, `coverage`, `pending_questions`, `approvals`, `read_comments`, `save_answer`, `ask_person`, `add_document`, `propose_intake`, `propose_targets`, `propose_cv`, `request_approval`, `track_set`), use them first and call `status` before anything else. The shell commands in this file are for developer mode. The tools can request an approval but never sign one, and nothing they do submits an application. Each skill names the tool for a step and then the shell command; a step with no tool needs a shell (developer mode), so with only the tools, tell the person what is needed.
+<!-- /only -->
+<!-- only:agents -->
 
 ## Skills
-The steps of the harness are skills. Each one is a folder `.claude/skills/<name>/SKILL.md`; when the person asks for that step, open the file and follow it from top to bottom. The skill text is the procedure; the rules in this file always win over it. Where a skill says to use a sub-agent (writer, reviewer, form-filler, auditor) or a Claude-only tool, do the step yourself in sequence and say plainly that the independent review did not happen.
+The steps of the harness are skills. Each one is a folder `.claude/skills/<name>/SKILL.md`; when the person asks for that step, open the file and follow it from top to bottom. The skill text is the procedure; the rules in this file always win over it. Where a skill says to use a sub-agent (writer, reviewer, form-filler, auditor) or a Claude-only tool, do the step yourself in sequence and say plainly that the independent review did not happen, and offer `job review <slug> <key> --engine claude|codex`, which runs it as a fresh read-only session.
 
 {{skills}}
 <!-- /only -->

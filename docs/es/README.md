@@ -95,6 +95,9 @@ Los documentos de postulación se escriben en inglés australiano (`docs_languag
 ## Versión lite (Cowork y claude.ai)
 ¿No quieres instalar Claude Code? La carpeta [`lite/`](../../lite/README.md) trae tres habilidades (skills) independientes que subes a claude.ai o a Cowork: revisar un aviso contra tu CV, adaptar tu CV y escribir la carta, y prepararte para una entrevista. No incluyen la búsqueda diaria, el panel ni las verificaciones automáticas de cifras: lee siempre el resultado antes de enviarlo. Las instrucciones para subirlas están en [lite/README.md](../../lite/README.md) (en inglés).
 
+## Otras aplicaciones de IA
+Hay una guía por aplicación (en inglés) con su nivel de soporte, instalación, inicio de sesión y una nota de seguridad: [Claude Desktop](../apps/claude-desktop.md), [Claude Code](../apps/claude-code.md), [Codex app](../apps/codex-app.md), [Codex CLI](../apps/codex-cli.md), [OpenCode](../apps/opencode.md), [Gemini CLI](../apps/gemini-cli.md) y [Cursor](../apps/cursor.md). Para las demás: `job setup`, luego `job mcp register --app <app>` y `job skills install --app <app>`. `job review <nombre> <clave> --engine claude|codex` hace una revisión independiente de una postulación adaptada con una sesión nueva de solo lectura.
+
 ## Contribuir
 Los reportes de errores, los sitios que dejaron de funcionar, las nuevas fuentes de avisos y los nuevos países son bienvenidos. Empieza por [CONTRIBUTING.md](../../CONTRIBUTING.md) (en inglés) y el [Código de Conducta](../../CODE_OF_CONDUCT.md). Para problemas de seguridad: [SECURITY.md](../../SECURITY.md). Los cambios de cada versión están en el [CHANGELOG](../../CHANGELOG.md).
 

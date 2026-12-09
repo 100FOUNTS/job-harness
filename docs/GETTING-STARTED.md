@@ -2,6 +2,8 @@
 
 This guide takes you from nothing to your first daily package using only the **Claude desktop app**. You never have to type a command yourself: you type short requests to Claude, and Claude runs the commands.
 
+**Using another AI app?** There is a guide for each one, with its own install steps, sign-in, what works and a note on safety: [Claude Desktop](apps/claude-desktop.md) · [Claude Code](apps/claude-code.md) · [Codex app](apps/codex-app.md) · [Codex CLI](apps/codex-cli.md) · [OpenCode](apps/opencode.md) · [Gemini CLI](apps/gemini-cli.md) · [Cursor](apps/cursor.md). The rest of this page is the Claude desktop route.
+
 Steps marked **(not confirmed)** are things the official Claude documentation does not spell out. If one does not work the way it is written here, the note under it says what to do instead.
 
 ## What you need

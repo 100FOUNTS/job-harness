@@ -123,6 +123,9 @@ cd job-harness
 bin/job setup               # Windows: bin\job.cmd setup
 claude                      # open Claude Code in this folder (the hooks only load inside it)
 ```
+### D. Other AI apps (Codex, OpenCode, Gemini CLI, Cursor)
+One guide per app, with its support level (Full, Compatible or Unguarded), install steps, sign-in and a plain-words safety note: [docs/apps/](docs/apps/codex-cli.md) ([Claude Desktop](docs/apps/claude-desktop.md), [Claude Code](docs/apps/claude-code.md), [Codex app](docs/apps/codex-app.md), [Codex CLI](docs/apps/codex-cli.md), [OpenCode](docs/apps/opencode.md), [Gemini CLI](docs/apps/gemini-cli.md), [Cursor](docs/apps/cursor.md)). In short: `job setup`, then `job mcp register --app <app>` (gives the app the safe `job mcp` tools) and `job skills install --app <app>` (links the skills where that app looks for them; it only removes what it created). Signing in is always the app's own login: the harness never reads or stores tokens. For a review of a tailored application by an engine without Claude's sub-agents: `job review <name> <job key> --engine claude|codex [--dry]` starts a fresh read-only session and saves its answer to `tailored/review-<engine>.md`.
+
 `job setup` checks Python and Node.js, installs the document tools, puts `job` on your PATH (a link in `~/.local/bin` on macOS and Linux; on Windows it tells you how to add `bin\` to PATH) and creates the package folder. Safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, and so on.
 
 ## First steps
@@ -181,7 +184,7 @@ The hook is pattern-based: it stops mistakes and casual workarounds, not deliber
 ## Costs
 - **The daily run costs nothing**: discover, triage, prepare and the report are plain scripts. No AI, no paid API, no browser.
 - Onboarding, `/job-tailor` (writer + reviewer for the top jobs), `/job-interview` and `/job-inbox` use **your Claude plan**, like any Claude Code session.
-- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run. The default does not.
+- The agent-driven daily cycle (`job schedule install <name> --runner agent`, modes `dry-run`/`live`) also uses your Claude plan every run, or your Codex plan with `JOB_ENGINE=codex` (read-only sandbox when `agent_mode` is `guided` in `settings.json`, workspace-write otherwise; never a bypass flag). The default does not.
 - Nothing in the harness uses a paid service.
 
 ## Layout
