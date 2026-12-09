@@ -18,7 +18,6 @@ import argparse
 import html
 import random
 import time
-import os
 import json
 import re
 import shutil

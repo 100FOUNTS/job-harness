@@ -1,0 +1,79 @@
+{
+  "cv": {
+    "name": "Sam Taylor",
+    "title": "Flood Modeller",
+    "contact": "Brisbane, QLD | 0400 000 000 | sam.taylor@example.com | linkedin.com/in/example",
+    "summary": "Water Resources Engineer with 10 years of experience who cut design costs by 30% across $2M of projects.",
+    "skills": [
+      [
+        "Modelling",
+        "TUFLOW, HEC-RAS, DRAINS, flood modelling, hydrology"
+      ],
+      [
+        "Design",
+        "Stormwater and drainage design, Civil 3D"
+      ],
+      [
+        "Data",
+        "QGIS, Python, water quality data"
+      ]
+    ],
+    "experience": [
+      {
+        "role": "Water Resources Engineer",
+        "org": "Example Consulting, Brisbane",
+        "dates": "Feb 2023 \u2013 Present",
+        "bullets": [
+          "Delivered flood studies across 40 sites for local councils and private developers.",
+          "Built TUFLOW and HEC-RAS models and wrote the technical reports for approvals."
+        ]
+      },
+      {
+        "role": "Graduate Civil Engineer",
+        "org": "Sample Engineering, Brisbane",
+        "dates": "Jan 2022 \u2013 Jan 2023",
+        "bullets": [
+          "Designed stormwater networks in DRAINS and Civil 3D under senior review."
+        ]
+      }
+    ],
+    "other_employment": [],
+    "education": [
+      [
+        "Bachelor of Engineering (Civil)",
+        "Example University, 2021"
+      ]
+    ],
+    "publications": [],
+    "certificates": [
+      "Provide First Aid (HLTAID011)"
+    ],
+    "languages": "English (native)",
+    "referees": "Available upon request"
+  },
+  "letter": {
+    "sender": [
+      "Sam Taylor",
+      "Brisbane, QLD",
+      "0400 000 000",
+      "sam.taylor@example.com",
+      "linkedin.com/in/example"
+    ],
+    "date": "9 December 2026",
+    "recipient": [
+      "Hiring Manager",
+      "Moreton Water Consulting"
+    ],
+    "salutation": "Dear Hiring Manager",
+    "re": "Re: Flood Modeller",
+    "paragraphs": {
+      "purpose": "I am writing to apply for the Flood Modeller role at Moreton Water Consulting, as advertised on SEEK. As a Water Resources Engineer with more than three years of experience in flood modelling and stormwater design, I would welcome the opportunity to contribute to your flood studies for South East Queensland councils.",
+      "why_company": "Your firm delivers flood studies and stormwater designs for South East Queensland councils, which is the work I do every day.",
+      "technical": "At Example Consulting I have delivered flood studies across 40 sites, building TUFLOW and HEC-RAS models and writing the reports that support development approvals.",
+      "closing": "I am an Australian citizen with full work rights and no visa restrictions. I would welcome the chance to discuss the role."
+    },
+    "sign_off": "Yours faithfully",
+    "name": "Sam Taylor",
+    "enclosure": "Enclosure: Resume"
+  }
+}

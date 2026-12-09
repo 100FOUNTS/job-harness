@@ -19,7 +19,7 @@ for _s in (sys.stdout, sys.stderr):      # Windows defaults to cp1252 and crashe
         _s.reconfigure(encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parent.parent
-HARNESS_VERSION = "0.11.0"
+HARNESS_VERSION = "0.12.0"
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 
@@ -38,6 +38,16 @@ def data_dir() -> Path:
     if os.environ.get("JOB_DATA_DIR"):
         return Path(os.environ["JOB_DATA_DIR"]).expanduser()
     return Path.home() / "job-harness-data" if plugin_mode() else ROOT
+
+
+def agent_mode() -> str:
+    """Use developer mode only when settings.json explicitly selects it."""
+    try:
+        settings = read_json(data_dir() / "settings.json", {})
+    except ValueError:
+        return "guided"
+    mode = settings.get("agent_mode") if isinstance(settings, dict) else None
+    return "developer" if isinstance(mode, str) and mode.lower() == "developer" else "guided"
 
 
 def setting(name: str, default: str) -> str:

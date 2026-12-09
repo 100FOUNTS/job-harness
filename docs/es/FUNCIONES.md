@@ -1,0 +1,134 @@
+# Funciones en detalle
+
+El [README](README.md) es la versión corta. Esta página detalla cada función. Versión en inglés: [docs/FEATURES.md](../FEATURES.md).
+
+- [La corrida diaria](#la-corrida-diaria)
+- [Encontrar ofertas](#encontrar-ofertas)
+- [Ranking y filtros](#ranking-y-filtros)
+- [Después de postular](#después-de-postular)
+- [Mejorar tu perfil](#mejorar-tu-perfil)
+- [Empresas y visitas](#empresas-y-visitas)
+- [El panel](#el-panel)
+- [Tu IA y su modo](#tu-ia-y-su-modo)
+- [Copias, acceso directo y actualizaciones](#copias-acceso-directo-y-actualizaciones)
+
+## La corrida diaria
+Todos los días, a la hora que elijas, el harness:
+1. **busca** ofertas nuevas en tus búsquedas guardadas (el JSON de búsqueda de SEEK, las páginas públicas de LinkedIn, WA Government Jobs). Lo hace sin navegador, sin iniciar sesión y sin IA.
+2. **filtra** según tus reglas: títulos objetivo, nivel, años pedidos, requisitos de ciudadanía o habilitación y ubicación. Los títulos calzan con pequeñas variaciones ("web developer" también encuentra "Web/UI Developer"). Si un título es demasiado genérico, lee el aviso y lo deja si nombra tus habilidades principales.
+3. **ordena** por **calce** (tus palabras clave en el aviso) más **probabilidad** (nivel del título, años pedidos, áreas que no son la tuya, credenciales o licencias que te faltan, lugares preferidos). Puedes subir o bajar una línea completa o algunos títulos.
+4. **prepara** hasta 15 ofertas: un CV y una carta para cada una (docx y PDF), revisados para que no tengan cifras inventadas ni rompan tus reglas.
+5. escribe una **carpeta del día** (`~/job-packages/<slug>/<fecha>/`, o `JOB_PACKAGE_DIR`). Tiene un resumen por oferta: qué es, por qué calza, la probabilidad, qué mirar y cómo postular ([ver un ejemplo](../sample-package.md), en inglés).
+
+Después la corrida marca como sin respuesta las postulaciones sin noticias, escribe borradores de seguimiento y limpia las carpetas viejas:
+- **Limpieza:** pasados 15 días borra los documentos de las ofertas a las que no postulaste.
+- **Qué conserva:** los resúmenes, las carpetas de las postulaciones enviadas (o con resultado) y cualquier `interview.md`.
+
+Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi calzaron en la semana aparecen en *Maybe worth a look*, y rescatar una le enseña un título nuevo al filtro.
+
+## Encontrar ofertas
+- **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
+- **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
+
+## Ranking y filtros
+- **Revisar tus filtros.** `job targets check <slug>` revisa `targets.json` y avisa de:
+  - frases que una exclusión deja inútiles;
+  - frases que un track anterior siempre se lleva;
+  - títulos aceptados pero siempre castigados;
+  - CVs que faltan;
+  - frases que ningún aviso reciente usó.
+
+  `job nearmiss <slug>` lista los avisos que el filtro descartó por poco: un año sobre el límite, parte de una frase o las exclusiones que más descartan. Lo principal sale en el reporte de los lunes.
+- **Prioridad como lista.** En `targets.json`, `"priority": ["ai", "data", "software"]` (de mayor a menor) da el peso de cada línea en el ranking, en vez de un `rank_adjust` por línea. Cada puesto vale +5 por defecto (`priority_step`). El orden de `tracks` sigue decidiendo qué línea se queda con un aviso. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) cambia los puntos por nivel para una persona; 0 lo apaga.
+- **Alertas rojas.** Cada aviso preparado se revisa (`job flags`) en busca de:
+  - sueldo bajo tu mínimo o bajo el mínimo legal;
+  - pruebas sin pago y trabajo solo a comisión;
+  - cobros por adelantado y otras señales de estafa;
+  - empleador oculto;
+  - avisos que se republican sin parar.
+
+  Solo avisan: no descartan ni reordenan nada.
+- **Empresas que no quieres.** `job block <slug> add "Acme" --note "motivo"` descarta sus ofertas en el filtro. Aparecen en la lista de descartadas como `company excluded`. `remove` y `list` administran la lista.
+  - Tiene que coincidir el nombre completo, sin importar mayúsculas, "Pty Ltd", "Inc", "The" ni la puntuación.
+  - No es una aprobación sellada, así que no hay que volver a firmar.
+
+## Después de postular
+- **Seguimientos.** Una postulación sin noticias en 10 días recibe un borrador de email de seguimiento en su carpeta (`job followup`). Nunca se envía por ti.
+- **Sin respuesta.** A los 30 días sin noticias, `job track <slug> stale` marca la postulación como sin respuesta. La corrida diaria lo hace sola; `--dry` solo las lista. Una respuesta posterior igual puede pasarla a entrevista u oferta.
+- **Respuestas en tu correo.** `/job-inbox <slug>` lee las respuestas de las empresas en tu Gmail, con un conector de solo lectura, y propone cambios de estado. Nada cambia hasta que apruebas.
+- **Qué lleva a entrevistas.** Con 10 postulaciones con respuesta, la vista *Funnel* del panel muestra la tasa de entrevistas por rango de puntaje, línea y fuente. Si algo destaca, agrega una sugerencia simple.
+- **¿El puntaje predice entrevistas?** `job eval <slug>` lo responde (AUC, en total y por línea). Necesita 5 entrevistas y 20 rechazos o silencios. Tus objetivos nunca cambian solos.
+- **Preparar entrevistas.** `/job-interview <slug> <clave>` arma un paquete de preparación: preguntas probables, respuestas STAR con tu historia real y preguntas para hacer. También puede hacer una entrevista de práctica.
+
+## Mejorar tu perfil
+- **Qué pide el mercado.** `job gaps <slug>` revisa los avisos relevantes de los últimos 30 días (preseleccionados, en seguimiento y casi calzados) y suma qué piden que tu CV no muestra.
+  - **Tipos:** licencias, certificados, chequeos y habilitaciones, membresías, herramientas y conocimientos.
+  - **Have it:** lo tienes, pero el CV no lo dice. Agrégalo donde sea verdad.
+  - **Gap:** algo que podrías conseguir, como un curso, una licencia o un proyecto.
+  - **Para cada uno:** en cuántos avisos aparece, en cuántos es *obligatorio* y cómo conseguirlo (cómo, duración, costo aproximado, enlace oficial). Los datos salen del catálogo `reference/catalogue.json`.
+  - **Chequeos del empleador:** el examen médico previo, el control de drogas y alcohol y las referencias los organiza el empleador al contratar. Salen en una sola línea, no como tarea.
+  - **Frases desconocidas:** las que parecen una credencial pero no están en el catálogo aparecen al final.
+  - **No es para rellenar palabras clave:** nada entra al CV hasta que sea verdad.
+- **Panel y plan.** La pestaña *Improve profile* del panel muestra lo mismo. `/job-improve <slug>` hace que Claude lo convierta en un plan ordenado (`improve.md`), te pregunte por lo que tienes y nunca anotaste y proponga agregar cosas al catálogo. Los lunes el reporte diario muestra las tres principales de cada tipo.
+
+## Empresas y visitas
+- **Empresas favoritas.** Marca una empresa con estrella para armar tu propia lista de empresas a las que postular o seguir de cerca. Puedes hacerlo en una tarjeta del tablero, en la pestaña *Companies* o en *Visits* (en la lista o en la ventana del mapa, donde su pin lleva una ★). También puedes escribir su nombre ahí, aunque no tenga avisos todavía.
+  - **Qué muestra cada una:** lo que tienes con ella en el tablero (por postular, postuladas, entrevistas), una nota y un link para buscar un contacto.
+  - **Filtro:** *Favourites* limita el tablero, la tabla de empresas y el mapa de Visits a esas empresas.
+  - **Terminal:** `job fav <slug> add|remove|list` hace lo mismo.
+  - **No afecta la búsqueda:** las favoritas no cambian nada en la búsqueda ni en los puntajes.
+- **Directorio de empresas.** Companies y Visits muestran la dotación informada, las contrataciones externas como parte del personal y las coincidencias con listas históricas de patrocinadores de visas. *Probably small* significa que no se encontró coincidencia en WGEA; un nombre comercial o un hueco en la cobertura también pueden explicarlo. Ver [fuentes y atribuciones](../../reference/README.md).
+- **Filtros.** Companies y Visits comparten una barra de filtros. Combina filtros como ciudad, tamaño y lista de patrocinadores, y abre **More filters** para opciones como sector, favoritas y etapa de visita.
+- **Visitar empresas en persona.** La pestaña *Visits* ordena las empresas cuyos avisos calificaron en una ciudad, por cantidad de avisos y mejor puntaje. Sirve para Perth, Adelaide o cualquier ciudad que nombren tus avisos.
+  - **Mapa:** las pone en un mapa de OpenStreetMap (gratis).
+  - **Marcar una visita:** *fui*, *me recibieron* o *no me recibieron*, *entrevista*, *oferta*, con una nota y un contacto. Un embudo cuenta hasta dónde llegaron tus visitas.
+  - **Direcciones:** `job visits <slug> locate` da direcciones aproximadas de OpenStreetMap. También puedes escribirlas tú o Claude; `/job-visits <slug> <ciudad>` busca las direcciones oficiales y propone una ruta.
+  - **Direcciones compartidas:** `job visits <slug> share --city <ciudad>` agrega direcciones verificadas a un archivo compartido, que solo guarda direcciones de empresas.
+  - **En el celular:** *Near me* las ordena por distancia.
+
+## El panel
+`job panel` abre un tablero local en `http://127.0.0.1:8765`, que solo tu computador puede ver.
+- **Estado.** La cabecera indica si el harness está trabajando, comprobando, listo o esperando una decisión. Desde ahí se abren las aprobaciones y preguntas pendientes.
+- **Configuración de postulaciones.** En **Profile → Application settings** puedes:
+  - iniciar sesión en SEEK;
+  - ordenar las líneas;
+  - cambiar entre **Prepare only** y **Apply on its own**.
+
+  Guardar el orden de las líneas pide tu frase secreta. Si cambia un archivo sellado por un go-live vigente, puedes renovar y firmar esa aprobación en el mismo paso. **Apply on its own** pide una aprobación go-live vigente y tu frase secreta.
+- **Review (`R`).** En esta pestaña decides sobre lo que propone tu IA.
+  - **Preguntas:** lo que la corrida diaria no supo responder y lo que tu IA preguntó con `ask_person`. Aparecen como formularios, con una opción o texto libre. Tu respuesta queda como `person via panel` con su fecha, y la pregunta sale de la lista.
+  - **Propuestas:** los cambios a tus datos de perfil o a tus líneas objetivo se abren como una comparación campo por campo. Las de CV se abren como una comparación por secciones contra tu CV base.
+    - **Approve** en una propuesta de perfil o de líneas escribe el cambio por código y pide la aprobación que corresponde. El panel nunca firma por ti: firmas tú con tu frase en Profile → Approvals. Si un go-live vigente sella ese archivo, se te avisa que los envíos se pausan hasta que lo firmes de nuevo.
+    - **Approve** en una propuesta de CV solo la marca como aceptada y le avisa a tu IA. Los documentos los sigue generando el harness.
+    - **Ask for changes** exige un comentario.
+  - **Documentos:** los CV y cartas (base y a medida) se abren como PDF junto a su texto. Cuando hay copias anteriores aparece un selector de versión, con los cambios respecto de la versión previa. Haz clic en un párrafo, o selecciona palabras, para comentarlo. Los comentarios quedan en `comments.json` y tu IA los lee con `read_comments`.
+- **En el celular, en casa.** `job panel --lan` abre el tablero en tu wifi e imprime un link con un token de un solo uso. Quien esté en esa red con el link puede ver tu tablero, y la red local no está cifrada. Úsalo en casa y no compartas el link.
+- **Fuera de casa.** Configura una contraseña una vez con `job panel --set-password`, en tu propia terminal. Después, `job panel --remote` abre el panel por un túnel gratis de Cloudflare (`brew install cloudflared`, sin cuenta) en una dirección `https://….trycloudflare.com` que pide esa contraseña.
+  - **Límites:** se permiten 5 intentos fallidos cada 15 minutos, y la sesión dura 14 días.
+  - **Tu computador** debe quedar prendido, sin dormir y con internet. La dirección cambia cada vez que lo inicias.
+  - **Quién puede verlo:** cualquiera con la dirección y la contraseña ve todo tu tablero.
+  - **Nada se aloja en otro lado:** los datos solo salen de tu computador hacia tu propio navegador.
+  - **Qué funciona desde el celular:** comentar, pedir cambios y responder preguntas. Aprobar una propuesta y cambiar de modo solo se puede en el propio computador.
+- **Idioma.** El panel se abre en inglés. **ES/EN** en la cabecera lo cambia y recuerda tu elección.
+
+## Tu IA y su modo
+- **Elige tu app.** *Profile → Your AI* te deja elegir la app que usas: Claude Desktop, Claude Code, Codex app o CLI, OpenCode, Gemini CLI, Cursor u otra.
+- **Qué muestra:**
+  - el nivel de soporte de la app (Full, Compatible, Unguarded) y qué significa para la seguridad, en palabras simples;
+  - si `job mcp` está registrado y con sesión iniciada ahí;
+  - el comando para registrarlo (`job mcp register --app <app>`). El panel lo muestra; no lo ejecuta;
+  - la guía de esa app.
+- **Guiado o desarrollador.**
+  - **Guiado**, el predeterminado, deja que la IA use solo las herramientas de job-harness.
+  - **Desarrollador** también le permite usar una terminal y editar archivos. La firma, los límites y las revisiones de veracidad siguen igual.
+  - **Cambiar de modo:** los dos solo se eligen en el propio computador, y desarrollador pide tu frase secreta. Desde tu terminal: `job settings set agent_mode developer`.
+- `GET /api/contract` indica el contrato del panel (`job-harness.panel/v1`) y sus capacidades.
+
+## Copias, acceso directo y actualizaciones
+- **Copias de seguridad.** La corrida diaria con agente guarda una copia de la carpeta de candidatos antes de escribir su registro.
+  - **Comandos:** `job backup` crea una copia cuando quieras, `job backup list` muestra las copias guardadas y `job backup restore NAME --to DIR` restaura una en una carpeta nueva, fuera de la carpeta de candidatos.
+  - **Dónde quedan:** se conservan las cinco copias más recientes en `~/.config/job-harness/backups`. Define `JOB_BACKUP_DIR` para guardarlas en otro lugar, fuera del repositorio y de la carpeta de datos.
+  - **Qué incluyen:** `jobs.db` sí; los perfiles del navegador y las cachés de Python, no.
+- **Perfiles del navegador.** Los perfiles de Playwright se guardan en `~/.config/job-harness/browser/<slug>`. Si un perfil anterior está bloqueado y el traslado queda pendiente, cierra Chrome.
+- **Acceso directo.** `job launcher` crea un acceso directo al panel local; `job launcher --remove` lo quita.
+- **Actualizaciones.** El panel consulta la última versión pública en GitHub como máximo cada seis horas y muestra el comando para actualizar si hay una más nueva. `JOB_UPDATE_CHECK=0` desactiva la consulta.

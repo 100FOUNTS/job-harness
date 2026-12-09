@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_core import ROOT, Base  # noqa: E402
+from test_core import Base  # noqa: E402
 
 
 class State(Base):

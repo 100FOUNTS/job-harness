@@ -183,12 +183,14 @@ class TestRunPrepare(Base):
 
     def test_steps_run_in_order_and_failures_do_not_stop_the_run(self):
         calls, log = self.run_it({"discover": 1, "prepare": 2})
-        self.assertEqual([c[0] for c in calls], ["discover", "triage", "prepare", "tracker", "followup", "cleanup", "report"])
+        self.assertEqual([c[0] for c in calls],
+                         ["discover", "triage", "prepare", "tracker", "tracker", "followup", "cleanup", "report"])
         self.assertEqual(calls[2], ["prepare", "ana", "--max", "7"])
         self.assertEqual(calls[1], ["triage", "ana", "--max", "40"])
         self.assertEqual(calls[3], ["tracker", "ana", "sweep"])
-        self.assertEqual(calls[4], ["followup", "ana", "draft-all"])
-        self.assertEqual(calls[6], ["report", "ana", "--notify"])
+        self.assertEqual(calls[4], ["tracker", "ana", "stale"])
+        self.assertEqual(calls[5], ["followup", "ana", "draft-all"])
+        self.assertEqual(calls[7], ["report", "ana", "--notify"])
         self.assertIn("discover failed", log)
         self.assertIn("prepare failed", log)
         self.assertNotIn("triage failed", log)
@@ -198,7 +200,7 @@ class TestRunPrepare(Base):
         (self.d / "state.json").write_text(json.dumps({"mode": "easy"}), encoding="utf-8")
         calls, _ = self.run_it({"apply": 1})
         self.assertEqual([c[0] for c in calls][3], "apply")
-        self.assertEqual(len(calls), 8)
+        self.assertEqual(len(calls), 9)
         (self.d / "state.json").write_text(json.dumps({"mode": "dry-run"}), encoding="utf-8")
         calls, _ = self.run_it()
         self.assertNotIn("apply", [c[0] for c in calls])
@@ -253,10 +255,10 @@ class TestRunPrepare(Base):
 
 
 class TestRunDaily(unittest.TestCase):
-    def test_claude_command_keeps_flags_and_extends_allowed_tools(self):
+    def test_developer_claude_command_keeps_flags_and_extends_allowed_tools(self):
         import run_daily
         with on("linux"), mock.patch("shutil.which", side_effect={"claude": "/bin/claude"}.get), mock.patch.dict(os.environ, {"JOB_MODEL": ""}):
-            cmd = run_daily.claude_cmd("ana")
+            cmd = run_daily.claude_cmd("ana", mode="developer")
         self.assertEqual(cmd[:4], ["/bin/claude", "-p", "/job-daily ana", "--chrome"])
         self.assertEqual(cmd[cmd.index("--model") + 1], "sonnet")
         self.assertEqual(cmd[cmd.index("--permission-mode") + 1], "acceptEdits")

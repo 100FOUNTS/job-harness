@@ -17,7 +17,6 @@ import hashlib
 import json
 import re
 import sqlite3
-from pathlib import Path
 from typing import Any, Iterable
 
 from common import cand_dir, read_json

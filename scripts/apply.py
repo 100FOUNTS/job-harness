@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 
 import osutil
-from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, private_dir, read_json, run_dir, save_json, today
+from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, private_dir, read_json, run_dir, save_json
 from gates import human_floor, valid_approval
 from passphrase import atomic_file
 from state import load_state

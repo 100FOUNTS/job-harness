@@ -11,7 +11,7 @@ This is the agent-driven cycle (modes `dry-run`/`live`, with Claude in Chrome). 
 
 **Reaching the harness.** If the `job` MCP tools are available (in Claude Code: `mcp__job__*`; the server is `job mcp`), use them first: each step below names the tool, then the shell command for developer mode / Claude Code. A step with no tool says so: run the command only if you have a shell, otherwise tell the person what is needed and carry on with the rest.
 
-The engine that runs this cycle is the person's choice (`JOB_ENGINE`: `claude` or `codex`; `job schedule` and `scripts/run_daily.py` launch it). Codex, and Claude in guided mode, have only the `job mcp` tools: no shell, no sub-agents, no browser. There, do steps 0, 1b, 2 and 5 yourself, write drafts with `propose_cv`, record outcomes with `track_set`, and put every step that needs a shell or a browser in the report as `manual-review`/"for the person", never skipped silently.
+The engine that runs this cycle is the person's choice (`JOB_ENGINE`: `claude` or `codex`; `job schedule` and `scripts/run_daily.py` launch it). The agent mode defaults to guided. The owner can opt in locally with `job settings set agent_mode developer`. Codex, and Claude in guided mode, have only the `job mcp` tools: no shell, no sub-agents, no browser. There, do steps 0, 1b, 2 and 5 yourself, write drafts with `propose_cv`, record outcomes with `track_set`, and put every step that needs a shell or a browser in the report as `manual-review`/"for the person", never skipped silently.
 
 Run unattended. No questions to the user: anything uncertain becomes `manual-review` with a reason. Stay cheap: scripts do data, you only judge and write.
 

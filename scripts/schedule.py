@@ -143,7 +143,6 @@ def crontab_line(slug: str, hour: int, minute: int, runner: str) -> str:
 def plan_install(slug: str, hour: int, minute: int, runner: str, name: str) -> dict:
     """What install would do on this OS: files to write, commands to run ((argv, ignore failure)), where it lives, a note."""
     if name == "mac":
-        script = ROOT / ("scripts/run_prepare.sh" if runner == "prepare" else "scripts/run_daily.sh")
         uid = str(os.getuid())
         p = plist_path(slug)
         return {"files": {p: plist(slug, hour, minute, runner)}, "where": str(p), "note": "",

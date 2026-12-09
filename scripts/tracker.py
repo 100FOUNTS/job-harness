@@ -16,6 +16,7 @@ Statuses: shortlisted → prepared → dry-run (filled, not sent) | submitted | 
   (red_flags: warnings about the ad, written by scripts/flags.py; followup_draft: the email draft, by scripts/followup.py)
   job track <slug> calibrate                    does the fit score predict interviews? (needs outcomes)
   job track <slug> sweep [--dry]                not yet applied and the ad has closed → closed (one request per ad)
+  job track <slug> stale [--days 30] [--dry]    sent and quiet for more than N days → no-response
 
 Every status change records who made it (history "by"): panel (the person's board), script (`job apply`), agent (a
 command run by an AI agent: Claude Code or Codex set their own environment variables) or terminal. It lets the panel
@@ -27,7 +28,6 @@ import argparse
 import csv
 import json
 import os
-import sys
 from datetime import date, timedelta
 from typing import Any
 
@@ -73,6 +73,15 @@ def origin() -> str:
     return "agent" if os.environ.get("CLAUDECODE") or any(k.startswith("CODEX_") for k in os.environ) else "terminal"
 
 
+def _record_status(app: dict[str, Any], status: str, by: str, **fields: Any) -> None:
+    app["status"] = status
+    app.update({k: v for k, v in fields.items() if v not in (None, "")})
+    app.setdefault("history", []).append(
+        {"date": now_iso(), "status": status, "note": fields.get("note") or "", "by": by})
+    if status in SENT:
+        app["submitted"] = app.get("submitted") or today()
+
+
 def set_status(slug: str, key: str, status: str, by: str | None = None, **fields: Any) -> dict[str, Any]:
     if status not in STATUSES:
         raise SystemExit(f"status must be one of {STATUSES}")
@@ -83,11 +92,7 @@ def set_status(slug: str, key: str, status: str, by: str | None = None, **fields
                 q = quota(slug, a.get("platform"))
                 if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
                     raise SystemExit(f"Limit reached, not marking as submitted: {q}")
-            a["status"] = status
-            a.update({k: v for k, v in fields.items() if v not in (None, "")})
-            a["history"].append({"date": now_iso(), "status": status, "note": fields.get("note") or "", "by": by or origin()})
-            if status in SENT:
-                a["submitted"] = a.get("submitted") or today()
+            _record_status(a, status, by or origin(), **fields)
             save(slug, apps)
             return a
     raise SystemExit(f"{key} not tracked")
@@ -145,7 +150,41 @@ def quota(slug: str, platform: str | None = None) -> dict[str, Any]:
 
 
 def sent_date(a: dict[str, Any]) -> str:
-    return a.get("submitted") or next((h["date"][:10] for h in a["history"] if h["status"] in SENT), "")
+    return a.get("submitted") or next((h["date"][:10] for h in a.get("history", []) if h["status"] in SENT), "")
+
+
+def stale(slug: str, days: int = NO_REPLY_DAYS, dry: bool = False) -> list[dict[str, Any]]:
+    """Record no-response for old sent applications with no subsequent change of status."""
+    current = date.today()
+    if not 0 <= days < current.toordinal():
+        raise SystemExit("--days must be a non-negative number within the calendar range")
+    cutoff = current - timedelta(days=days)
+    apps = load(slug)
+    out = []
+    for a in apps:
+        if a["status"] not in SENT:
+            continue
+        try:
+            sent = date.fromisoformat(sent_date(a))
+        except ValueError:
+            continue
+        if sent >= cutoff:
+            continue
+        history = a.get("history", [])
+        # Check position as well as date so a same-day change after sending still counts.
+        first_sent = next((i for i, h in enumerate(history) if h["status"] in SENT), None)
+        if first_sent is None:
+            changed = any(h["date"][:10] >= sent.isoformat() for h in history)
+        else:
+            changed = any(h["status"] != history[first_sent]["status"] for h in history[first_sent + 1:])
+        if changed:
+            continue
+        out.append({"key": a["key"], "sent": sent.isoformat(), "was": a["status"]})
+        if not dry:
+            _record_status(a, "no-response", "harness", note=f"no reply in {days} days (automatic)")
+    if out and not dry:
+        save(slug, apps)
+    return out
 
 
 def followups(slug: str, days: int = 10) -> list[dict[str, Any]]:
@@ -228,6 +267,8 @@ def main() -> None:
     p = sub.add_parser("followups"); p.add_argument("--days", type=int, default=10)
     sub.add_parser("calibrate")
     p = sub.add_parser("sweep"); p.add_argument("--dry", action="store_true")
+    p = sub.add_parser("stale"); p.add_argument("--days", type=int, default=NO_REPLY_DAYS)
+    p.add_argument("--dry", action="store_true")
     a = ap.parse_args()
 
     if a.cmd == "add":
@@ -250,6 +291,8 @@ def main() -> None:
         print(json.dumps(calibrate(a.slug), ensure_ascii=False, indent=2))
     elif a.cmd == "sweep":
         print(json.dumps(sweep(a.slug, a.dry), ensure_ascii=False, indent=2))
+    elif a.cmd == "stale":
+        print(json.dumps(stale(a.slug, a.days, a.dry), ensure_ascii=False, indent=2))
     else:
         out = cand_dir(a.slug) / "tracker.csv"
         cols = ["date", "status", "platform", "company", "title", "track", "fit", "url", "submitted", "summary", "reason"]

@@ -13,7 +13,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import targets_check  # noqa: E402
 from targets_check import check_targets  # noqa: E402
 
 

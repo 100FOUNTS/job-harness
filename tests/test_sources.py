@@ -2,7 +2,6 @@
 
 The JSON fixtures in tests/fixtures are real responses from public company feeds (Anthropic on Greenhouse, Palantir on
 Lever, Rokt on Workable, SmartRecruiters on SmartRecruiters, Linear on Ashby), trimmed and without personal data."""
-import copy
 import json
 import os
 import shutil

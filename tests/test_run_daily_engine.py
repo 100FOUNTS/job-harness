@@ -1,9 +1,10 @@
 """The agent step of the daily run (roadmap #9): the configured engine, per agent mode. Nothing is launched: `step` is mocked,
-the data folder is a temp dir, and the unset-mode Claude command must stay exactly what it was before."""
+and the data folder is a temp dir."""
 import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,8 +14,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import run_daily  # noqa: E402
+from common import agent_mode  # noqa: E402
 
-TODAY_CLAUDE = ["/bin/claude", "-p", "/job-daily ana", "--chrome", "--model", "sonnet", "--permission-mode", "acceptEdits",
+DEVELOPER_CLAUDE = ["/bin/claude", "-p", "/job-daily ana", "--chrome", "--model", "sonnet", "--permission-mode", "acceptEdits",
                 "--allowedTools", run_daily.TOOLS, "--output-format", "text"]
 
 
@@ -41,15 +43,41 @@ class Base(unittest.TestCase):
         (self.data / "settings.json").write_text(json.dumps({"agent_mode": value}), encoding="utf-8")
 
 
-class TestClaude(Base):
-    def test_unset_mode_keeps_todays_command_byte_for_byte(self):
-        self.assertEqual(run_daily.agent_mode(), "developer")
-        self.assertEqual(run_daily.claude_cmd("ana"), TODAY_CLAUDE)
-        self.assertEqual(run_daily.agent_cmd("ana"), TODAY_CLAUDE)
+class TestAgentMode(Base):
+    def test_only_explicit_developer_values_enable_developer_mode(self):
+        self.assertEqual(agent_mode(), "guided")
+        settings = self.data / "settings.json"
+        for document in ("{}", "[]", "{"):
+            with self.subTest(document=document):
+                settings.write_text(document, encoding="utf-8")
+                self.assertEqual(agent_mode(), "guided")
+        for value in ("", None, "guided", "unknown", " developer ", False):
+            with self.subTest(value=value):
+                self.mode(value)
+                self.assertEqual(agent_mode(), "guided")
+        for value in ("developer", "DeVeLoPeR"):
+            with self.subTest(value=value):
+                self.mode(value)
+                self.assertEqual(agent_mode(), "developer")
 
-    def test_developer_mode_is_the_same_as_unset(self):
+    def test_settings_command_preserves_other_keys(self):
+        settings = self.data / "settings.json"
+        settings.write_text('{"ai_app": "codex-cli"}', encoding="utf-8")
+        command = [sys.executable, str(ROOT / "bin/job"), "settings", "set", "agent_mode"]
+        subprocess.run([*command, "developer"], check=True, capture_output=True)
+        self.assertEqual(json.loads(settings.read_text()), {"ai_app": "codex-cli", "agent_mode": "developer"})
+        invalid = subprocess.run([*command, "invalid"], capture_output=True)
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertEqual(agent_mode(), "developer")
+
+
+class TestClaude(Base):
+    def test_unset_mode_uses_guided_command(self):
+        self.assertEqual(run_daily.agent_cmd("ana"), run_daily.claude_cmd("ana", mode="guided"))
+
+    def test_developer_mode_keeps_existing_command(self):
         self.mode("developer")
-        self.assertEqual(run_daily.agent_cmd("ana"), TODAY_CLAUDE)
+        self.assertEqual(run_daily.agent_cmd("ana"), DEVELOPER_CLAUDE)
 
     def test_guided_mode_allows_only_job_tools_and_reads(self):
         self.mode("guided")
@@ -63,6 +91,7 @@ class TestClaude(Base):
         self.assertEqual(cmd[2], "/job-daily ana")
 
     def test_plugin_install_keeps_the_namespaced_skill_and_job_shell_rule(self):
+        self.mode("developer")
         with patch("run_daily.plugin_mode", return_value=True):
             cmd = run_daily.agent_cmd("ana")
             self.assertEqual(cmd[2], "/job-harness:job-daily ana")
@@ -79,14 +108,14 @@ class TestCodex(Base):
         os.environ["JOB_ENGINE"] = "codex"
 
     def test_developer_mode_is_workspace_write_in_the_data_folder(self):
+        self.mode("developer")
         cmd = run_daily.agent_cmd("ana")
         self.assertEqual(cmd[:2], ["/bin/codex", "exec"])
         self.assertEqual(cmd[cmd.index("--sandbox") + 1], "workspace-write")
         self.assertIn("--skip-git-repo-check", cmd)
         self.assertEqual(Path(cmd[cmd.index("-C") + 1]), self.data)
 
-    def test_guided_mode_is_read_only(self):
-        self.mode("guided")
+    def test_unset_mode_is_read_only(self):
         cmd = run_daily.agent_cmd("ana")
         self.assertEqual(cmd[cmd.index("--sandbox") + 1], "read-only")
 
@@ -118,6 +147,32 @@ class TestAgentStep(Base):
         seen, _ = self.run_step()
         (label, cmd, kw), = seen
         self.assertEqual((label, cmd[0], Path(kw["cwd"])), ("agent run", "/bin/claude", self.data))
+
+    def test_missing_mode_warns_once_and_saves_guided(self):
+        settings = self.data / "settings.json"
+        settings.write_text('{"ai_app": "claude-code"}', encoding="utf-8")
+        first, second = io.StringIO(), io.StringIO()
+        with patch("run_daily.step") as step:
+            run_daily.daily("ana", first)
+            run_daily.daily("ana", second)
+        warning, = first.getvalue().splitlines()
+        self.assertIn("agent_mode is unset. Using guided mode", warning)
+        self.assertIn("job settings set agent_mode developer", warning)
+        self.assertEqual(second.getvalue(), "")
+        self.assertEqual(json.loads(settings.read_text()), {"ai_app": "claude-code", "agent_mode": "guided"})
+        for call in step.call_args_list:
+            if call.args[1] == "agent run":
+                self.assertIn("dontAsk", call.args[2])
+
+    def test_present_modes_do_not_trigger_migration(self):
+        for value in ("developer", "guided", "", None):
+            with self.subTest(value=value), patch("run_daily.step"):
+                self.mode(value)
+                out = io.StringIO()
+                run_daily.daily("ana", out)
+                self.assertEqual(out.getvalue(), "")
+                settings = self.data / "settings.json"
+                self.assertEqual(json.loads(settings.read_text()), {"agent_mode": value})
 
     def test_daily_order_keeps_the_other_steps(self):
         labels = []

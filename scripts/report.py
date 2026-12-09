@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import argparse
-from typing import Any
 
 import osutil
 from common import cand_dir, read_json, run_dir, today

@@ -18,7 +18,7 @@ Words used in this project, in plain language.
 
 **Go-live.** The approval that allows the harness to *submit* applications for you (only in the optional modes `easy`, `full` and `live`). Without it nothing is ever submitted. Only you can sign it, unless the owner changed that setting.
 
-**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode it can also run commands, as before. When nothing is set, the daily run works as before and AI apps registered from then on get the guided rules. The code rules hold in both. You switch in Profile → Your AI, on the computer itself; developer mode asks for your passphrase.
+**Guided mode and developer mode.** Two ways to let an AI work. In guided mode (`agent_mode` is `guided` in `settings.json`) the AI uses only the `job mcp` tools (and, for the daily run, read access): no shell, no file editing. In developer mode it can also run commands, as before. Guided is the default for daily runs and AI app registration. The first daily run with no mode set logs a warning and saves guided mode. You can opt in locally with `job settings set agent_mode developer` or in Profile → Your AI, where developer mode asks for your passphrase.
 
 **Hook.** A small safety program that Claude Code runs before every action Claude takes. The harness's hook (`hooks/gate.py`) blocks dangerous actions (for example signing as you, deleting your data, or clicking submit without a valid go-live) and asks you first before Claude changes the harness's own rules.
 
@@ -30,7 +30,7 @@ Words used in this project, in plain language.
 
 **Modes.** How far the daily run goes. `prepare`: scripts find and rank jobs and build your package; you apply. `easy`: also submits SEEK Quick Apply applications with a script. `full`: easy plus simple company forms. `dry-run` and `live`: the older agent-driven cycle where Claude fills forms in Chrome and stops before the last click (`dry-run`) or clicks submit (`live`). Anything that submits needs a valid go-live.
 
-**Package** (daily package). The folder for one day: `~/job-packages/<slug>/<date>/`, with `SUMMARY.md`, `index.html` and one subfolder per job holding the tailored CV and cover letter (PDF and docx) and a short summary of the job.
+**Package** (daily package). The folder for one day: `~/job-packages/<slug>/<date>/`, with `SUMMARY.md`, `index.html` and one subfolder per job holding the tailored CV and cover letter (PDF and docx) and a short summary of the job. After 15 days `job cleanup` removes the documents of jobs you did not apply to; summaries, the folders of applications you sent and `interview.md` files are kept.
 
 **Improve profile.** The panel's tab (and `job gaps`, and the `/job-improve` skill) that shows what the relevant ads ask for that your CV lacks, by kind: licences, certificates, checks, memberships, tools, knowledge. *Have it* = your profile says you have it but the CV does not; *gap* = you do not have it yet. Checks the employer runs when hiring are listed on one line, not as gaps.
 

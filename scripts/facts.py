@@ -20,7 +20,12 @@ from typing import Any
 import pdftext
 from common import cand_dir, now_iso, read_json, save_json
 
-NUM = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?\s?[KkMm]?|\d+(?:\.\d+)?\s?%|\b\d[\d,]*(?:\.\d+)?\b")
+AMOUNT = r"(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)"
+NUM = re.compile(
+    rf"(?P<money>(?:\bAUD\s*\$?|\$)\s*{AMOUNT}(?:[^\S\n]*[km]\b)?|"
+    rf"(?<![\w.]){AMOUNT}(?:[km]\b(?:[^\S\n]+AUD\b)?|[^\S\n]+AUD\b))|"
+    rf"(?P<percent>(?<![\w.]){AMOUNT}[^\S\n]*(?:%|per[ ]?cent\b))|"
+    rf"(?P<plain>\b{AMOUNT}\b)", re.I)
 YEAR = re.compile(r"^(19[5-9]\d|20[0-4]\d)$")
 MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
 DATE = re.compile(rf"\b\d{{1,2}}(st|nd|rd|th)?\s+({MONTHS})[a-z]*\.?\s+\d{{4}}\b|\b\d{{1,2}}/\d{{1,2}}/\d{{2,4}}\b"
@@ -32,8 +37,14 @@ def load(slug: str) -> dict[str, Any]:
 
 
 def norm(tok: str) -> str:
-    t = tok.replace(" ", "").replace(",", "").lower()
-    return t.rstrip(".")
+    t = "".join(tok.split()).replace(",", "").lower().rstrip(".")
+    if t.startswith("aud"):
+        t = "$" + t[3:].lstrip("$")
+    elif t.endswith("aud"):
+        t = "$" + t[:-3]
+    elif re.fullmatch(rf"{AMOUNT}[km]", t):
+        t = "$" + t
+    return t.removesuffix("percent") + "%" if t.endswith("percent") else t
 
 
 def extract_text(path: Path) -> str:
@@ -71,10 +82,10 @@ def verify(slug: str, path: Path) -> dict[str, Any]:
     unknown = []
     for m in NUM.finditer(DATE.sub(" ", extract_text(path))):     # dates and reference numbers are not claims
         n = norm(m.group())
-        bare = n.lstrip("$").rstrip("%km")
-        if YEAR.match(bare) or len(bare.replace(".", "")) < 2:
-            continue                       # years and single digits (bullet counts, "3 options") are not claims
-        if n in known or bare in known:
+        if m.lastgroup == "plain" and (YEAR.fullmatch(n) or len(n.replace(".", "")) < 2):
+            continue                       # years and plain single digits are not claims
+        # A bare amount can record a dollar value (e.g. the example salary).
+        if n in known or (m.lastgroup == "money" and n.startswith("$") and n[1:] in known):
             continue
         unknown.append(m.group().strip())
     return {"file": str(path), "ok": not unknown, "unknown_figures": sorted(set(unknown))}
