@@ -87,7 +87,7 @@ import suggest
 import passphrase as credentials
 from passphrase import PBKDF2_ITERATIONS, hash_password, verify_password
 from common import cand_dir, list_candidates, read_json, setting
-from status import summary
+from status import running
 from tracker import OUTCOMES, PENDING, SENT, calibrate, followups, load, sent_date, set_note, set_status
 
 TOKEN = secrets.token_urlsafe(24)         # new on every run
@@ -509,7 +509,7 @@ def data(slug: str) -> dict[str, Any]:
     comps = companies(slug)
     favs = favorites_of(slug, apps, comps)
     return {"slug": slug, "name": read_json(cand_dir(slug) / "intake.json")["name"], "apps": apps,
-            "state": summary(slug)["state"],
+            "state": panel_status(slug),
             "today": {"to_apply": sum(a["col"] == "todo" for a in apps), "new": sum(a["new"] for a in apps),
                       "closing_soon": [a["key"] for a in apps if a["col"] == "todo" and a["closes"]
                                        and today <= a["closes"] <= soon],
@@ -1105,6 +1105,167 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
+LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode")
+CHECKS_LOCK = threading.Lock()
+SETUP_CHECKS: dict[str, int] = {}
+
+
+def pending_questions(slug: str) -> list[str]:
+    records = read_json(cand_dir(slug) / "pending_questions.json", {"questions": []})
+    return [q.get("question", "") for q in records["questions"] if q.get("status", "to-confirm") == "to-confirm"]
+
+
+def lost_seek_session(slug: str) -> bool:
+    latest = max((cand_dir(slug) / "data").glob("????-??-??/apply.json"), default=None)
+    results = read_json(latest, {"results": []})["results"] if latest else []
+    return any(result.get("outcome") == "needs-login" for result in results)
+
+
+def panel_status(slug: str) -> dict[str, Any]:
+    import blocks
+    import gates
+    import update_check
+    from state import load_state
+
+    update = update_check.status()
+    with CHECKS_LOCK:
+        setup = SETUP_CHECKS.get(slug, 0)
+    causes = []
+    if running(slug):
+        label, code = "Working", "working"
+        causes.append({"code": "run"})
+    elif setup or update.get("checking"):
+        label, code = "Checking", "checking"
+        if setup:
+            causes.append({"code": "setup"})
+        if update.get("checking"):
+            causes.append({"code": "update"})
+    else:
+        if any(g["status"] == "pending" for g in gates.load_all(slug)):
+            causes.append({"code": "approval", "fix": "approvals"})
+        if pending_questions(slug):
+            causes.append({"code": "questions", "fix": "questions"})
+        if lost_seek_session(slug):
+            causes.append({"code": "seek", "fix": "login-seek"})
+        if load_state(slug)["mode"] in ("easy", "full", "live"):
+            valid, reason = gates.valid_approval(slug, "go-live")
+            if not valid:
+                causes.append({"code": "go-live", "detail": reason, "fix": "approvals"})
+        if blocks.recent(days=1, limit=1):
+            causes.append({"code": "blocks", "fix": "blocks"})
+        label, code = ("Needs your decision", "needs") if causes else ("Ready", "ready")
+        if not causes:
+            causes.append({"code": "ready"})
+    return {"label": label, "code": code, "causes": causes, "update": update}
+
+
+def track_ids(targets: dict[str, Any]) -> list[str]:
+    return [t["id"] for t in targets.get("tracks", [])]
+
+
+def sending_settings(slug: str) -> dict[str, Any]:
+    import gates
+    from state import load_state
+
+    valid, reason = gates.valid_approval(slug, "go-live")
+    sealed = valid and "targets.json" in gates.find(slug, reason)["files"]
+    targets = read_json(cand_dir(slug) / "targets.json", {})
+    ids = track_ids(targets)
+    priority = targets.get("priority")
+    ordered = [i for i in priority if i in ids] if isinstance(priority, list) else []
+    return {"mode": load_state(slug)["mode"], "go_live": valid, "go_live_reason": "" if valid else reason,
+            "tracks": list(dict.fromkeys(ordered + ids)), "track_seal": reason if sealed else "",
+            "questions": pending_questions(slug)}
+
+
+def priority_json(raw: str, order: list[str]) -> str:
+    """Replace the top-level value in place, with the JSON style used by save_json."""
+    decoder = json.JSONDecoder()
+    space = re.compile(r"[ \t\r\n]*")
+
+    def skip(i: int) -> int:
+        return space.match(raw, i).end()
+
+    start = skip(skip(0) + 1)
+    value = json.dumps(order, ensure_ascii=False, indent=2).replace("\n", "\n  ")
+    while raw[start] != "}":
+        name, end = decoder.raw_decode(raw, start)
+        pos = skip(skip(end) + 1)
+        _, end = decoder.raw_decode(raw, pos)
+        if name == "priority":
+            return raw[:pos] + value + raw[end:]
+        start = skip(end)
+        if raw[start] == ",":
+            start = skip(start + 1)
+        else:
+            return raw[:end] + ',\n  "priority": ' + value + raw[end:]
+    return raw[:start] + '"priority": ' + value + raw[start:]
+
+
+def require_passphrase(body: dict[str, Any]) -> str:
+    password = body.get("passphrase", "")
+    if not isinstance(password, str):
+        raise BadInput("Invalid passphrase input.")
+    if not credentials.verify(password):
+        raise credentials.Refused("incorrect", "Incorrect passphrase.")
+    return password
+
+
+def save_track_order(slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    import gates
+
+    path = cand_dir(slug) / "targets.json"
+    order = body.get("order")
+    if not isinstance(order, list) or not all(isinstance(i, str) for i in order) or not path.is_file():
+        raise BadInput("Supply all track ids exactly once.")
+    raw = path.read_bytes().decode("utf-8")
+    targets = json.loads(raw)
+    ids = track_ids(targets)
+    if not ids or sorted(order) != sorted(ids) or len(set(ids)) != len(ids):
+        raise BadInput("Supply all track ids exactly once.")
+    password = require_passphrase(body)
+    valid, gid = gates.valid_approval(slug, "go-live")
+    approval = gates.find(slug, gid) if valid else None
+    reseal = bool(approval and "targets.json" in approval["files"] and targets.get("priority") != order)
+    if reseal and body.get("track_seal") != gid:
+        return {"ok": False, "reason": "track-seal", "track_seal": gid,
+                "error": "Changing track order pauses sending until go-live is signed again."}
+    changed = targets.get("priority") != order
+    updated = (priority_json(raw, order) if changed else raw).encode("utf-8")
+    expected = hashlib.sha256(updated).hexdigest()
+    if changed:
+        credentials.atomic_file(path, updated)
+    target_id = gates.request(slug, "targets", ["targets.json"], "Track order from the panel: " + ", ".join(order))
+    if gates.find(slug, target_id)["files"]["targets.json"] != expected:
+        raise SystemExit("Targets changed during the save. Review and sign the new targets approval.")
+    gates.sign_with_passphrase(slug, target_id, password, "panel")
+    if reseal and body.get("resign_go_live") is True:
+        live_id = gates.request(slug, "go-live", list(approval["files"]), "Go-live renewed after changing track order.")
+        renewed = gates.find(slug, live_id)
+        expected_files = approval["files"] | {"targets.json": expected}
+        if (renewed["files"] != expected_files
+                or ("code" in approval and renewed["code"] != approval["code"])):
+            raise SystemExit("Track order saved. Another sealed file changed. Review and sign the new go-live approval.")
+        gates.sign_with_passphrase(slug, live_id, password, "panel")
+    return {"ok": True}
+
+
+def set_panel_mode(slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    import gates
+    from state import set_mode
+
+    mode = body.get("mode")
+    if mode not in ("dry-run", "easy"):
+        raise BadInput("Choose dry-run or easy.")
+    if mode == "easy":
+        valid, reason = gates.valid_approval(slug, "go-live")
+        if not valid:
+            return {"ok": False, "reason": "go-live", "error": reason}
+        require_passphrase(body)
+    set_mode(slug, mode)
+    return {"ok": True}
+
+
 def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[str, Any]:
     import gates
 
@@ -1182,7 +1343,8 @@ class Handler(BaseHTTPRequestHandler):
         return is_local_client(self.client_address[0], self.connection.getsockname()[0])
 
     def page_data(self, slug: str) -> dict[str, Any]:
-        return data(slug) | {"local": self.local_client(), "lan": LAN, "remote": self.is_remote()}
+        return data(slug) | {"local": self.local_client(), "lan": LAN, "remote": self.is_remote(),
+                             "local_actions": self.can_decide_approvals()}
 
     def remote_gate(self, path: str) -> bool:
         """--remote, remote request, GET. True when it may go on. The login form and a favicon 404 are the only open paths."""
@@ -1318,9 +1480,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
         if u.path == "/api/approvals":
             return self.json(approvals_data(slug, self.can_decide_approvals(), q.get("summary") == ["1"]))
+        if u.path == "/api/status":
+            return self.json(panel_status(slug))
         if u.path == "/api/profile":
             from candidate_profile import profile
-            return self.json(profile(slug, ui_lang(slug, q.get("lang", [""])[0])))
+            with CHECKS_LOCK:
+                SETUP_CHECKS[slug] = SETUP_CHECKS.get(slug, 0) + 1
+            try:
+                info = profile(slug, ui_lang(slug, q.get("lang", [""])[0])) | {"sending": sending_settings(slug)}
+            finally:
+                with CHECKS_LOCK:
+                    SETUP_CHECKS[slug] -= 1
+                    if not SETUP_CHECKS[slug]:
+                        del SETUP_CHECKS[slug]
+            return self.json(info)
         if u.path == "/api/gaps":
             try:
                 return self.json(gaps_get(slug, q))
@@ -1347,9 +1520,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.post_login()
         length = int(self.headers.get("Content-Length", 0) or 0)
         raw = self.rfile.read(length) if 0 < length <= MAX_BODY else b""      # read it before any answer: a refusal must not reset the connection
-        if urllib.parse.urlparse(self.path).path in ("/sign", "/reject") and not self.can_decide_approvals():
+        if urllib.parse.urlparse(self.path).path in LOCAL_ACTIONS and not self.can_decide_approvals():
             return self.json({"ok": False, "reason": "local",
-                              "error": "Open the panel on 127.0.0.1 without --lan or --remote to decide approvals."}, 403)
+                              "error": "Open the panel on 127.0.0.1 without --lan or --remote to use this action."}, 403)
         if remote:
             if not self.session_ok():
                 return self.json({"ok": False, "error": "Login required."}, 401)
@@ -1378,6 +1551,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/sign", "/reject"):
             return self.post_approval(slug, body)
         try:
+            if self.path == "/login-seek":
+                import apply
+                apply.login(slug, "seek")
+                return self.json({"ok": True})
+            if self.path in ("/tracks-order", "/mode"):
+                with WRITE:
+                    result = (save_track_order if self.path == "/tracks-order" else set_panel_mode)(slug, body)
+                return self.json(result, 200 if result["ok"] else 409)
             if self.path == "/status":
                 status = DROP_STATUS.get(body.get("column"), body.get("status"))
                 with WRITE:
@@ -1420,6 +1601,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not self.local_client():             # it would open a folder on the computer, not on the phone
                     return self.json({"ok": False, "error": "Opening the folder only works on the computer that runs the panel."}, 403)
                 return self.json(open_folder(slug, key))
+        except BadInput as e:
+            return self.json({"ok": False, "reason": "input", "error": str(e)}, 400)
+        except credentials.Refused as e:
+            return self.json({"ok": False, "reason": e.reason, "error": str(e)},
+                             {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
         except SystemExit as e:                       # tracker refusals (limits, unknown key) come back as text
             return self.json({"ok": False, "error": str(e)}, 409)
         self.send(404, b"not found")

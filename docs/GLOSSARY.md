@@ -46,6 +46,12 @@ Words used in this project, in plain language.
 
 **Skill.** A short instruction sheet for one step (onboarding, tailoring, the inbox...). It lives in `.claude/skills/<name>/SKILL.md`. `job skills install` links the skills where Codex, OpenCode and Gemini CLI look for them and `job skills status` shows whether they are up to date; `AGENTS.md` lists them for any other agent.
 
+**Status light.** The panel header shows what the harness is doing and links to approvals, pending questions, SEEK login, or recent blocks when they require your attention.
+
+**Launcher.** A double-click shortcut to the local panel. Install it with `job launcher` and remove it with `job launcher --remove`.
+
+**Track priority.** The order you save in **Profile → Application settings**. The first track gets the highest ranking adjustment. Saving changes may require you to renew go-live if it seals your target tracks.
+
 **Sign.** To make an approval official. Claude signs the ordinary approvals with `job sign ... --by-agent` after your OK in the chat, and writes your words in the note. Set your passphrase once with `job passphrase set` in your terminal. Use it to sign `go-live` in the local panel under **Profile → Approvals** or with `job sign <slug> <id>` in your terminal. A new go-live approval seals the submission code and candidate files.
 
 **Candidate backup.** A compressed snapshot of the candidates folder, including `jobs.db`. `job backup list` shows up to five snapshots and `job backup restore NAME --to DIR` extracts one into a new folder outside the candidates folder.

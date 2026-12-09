@@ -60,7 +60,7 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 select, .input { padding: 7px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid var(--line-strong); background: var(--sunken); color: var(--muted); cursor: help; }
 .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.pill[data-state="working"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.pill[data-state="checking"], .pill[data-state="working"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 .pill[data-state="needs"] { background: var(--urgent-bg); color: var(--urgent-ink); border-color: var(--urgent-line); }
 .pill[data-state="ready"] { background: color-mix(in srgb, var(--have) 16%, var(--surface)); color: var(--have); border-color: var(--have); }
 .pill[data-state="uptodate"] { background: var(--surface); color: var(--muted); }
@@ -512,6 +512,11 @@ td.r, th.r { text-align: right; }
   .fmore .range input, .fgroup .range input { width: min(220px, 60vw); }
   .vpage #fbar-root, .panel #fbar-root { padding: 10px; }
 }
+.status-details { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 4px 16px; font-size: 13px; }
+.status-details > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.status-details:empty { display: none; }
+#track-order li { padding: 4px; }
+#track-order li[draggable="true"] { cursor: grab; }
 </style>
 </head>
 <body>
@@ -538,6 +543,7 @@ td.r, th.r { text-align: right; }
 </header>
 
 <div class="filters" id="filters" data-i18n-attr="aria-label:flt.aria"></div>
+<div class="status-details" id="status-details"></div>
 <section class="today" id="today" data-i18n-attr="aria-label:tile.aria"></section>
 <section class="addbar" id="addbar" data-i18n-attr="aria-label:add.aria">
   <form id="addform" autocomplete="off">
@@ -890,6 +896,39 @@ const TR = {
   "prof.answers.stop": ["A missing answer pauses any form that asks for it.", "Cada pregunta sin respuesta detiene un formulario que la haga."],
   "prof.sensitive.tip": ["Sensitive: only used in a field that asks, and only you can word it.", "Sensible: solo se usa en un campo que la pida, y solo tú puedes redactarla."], "prof.unanswered.tip": ["Not answered yet", "Aún sin respuesta"],
   "prof.answers.hint": ["Highlighted = sensitive. List them in the terminal with <code>job answer {slug} gaps</code>.", "Resaltadas = sensibles. Lístalas en la terminal con <code>job answer {slug} gaps</code>."],
+  "state.checking": ["Checking", "Comprobando"],
+  "phase.run": ["The daily run is in progress. It finishes on its own.", "La ejecución diaria está en curso y termina por sí sola."],
+  "phase.setup": ["Checking your setup.", "Comprobando tu configuración."],
+  "phase.update": ["Checking for a harness update.", "Buscando una actualización del sistema."],
+  "phase.approval": ["An approval is waiting for you.", "Hay una aprobación pendiente."],
+  "phase.questions": ["Questions need your answer.", "Hay preguntas que requieren tu respuesta."],
+  "phase.seek": ["The last run lost the SEEK session.", "La última ejecución perdió la sesión de SEEK."],
+  "phase.go-live": ["Go-live requires attention. {reason}", "La autorización de envíos requiere atención. {reason}"],
+  "phase.blocks": ["A safeguard blocked an action in the last 24 hours.", "Una protección bloqueó una acción en las últimas 24 horas."],
+  "phase.ready": ["The panel is ready.", "El panel está listo."],
+  "phase.fix.approvals": ["Open approvals", "Abrir aprobaciones"],
+  "phase.fix.questions": ["Open questions", "Abrir preguntas"],
+  "phase.fix.blocks": ["View blocks", "Ver bloqueos"],
+  "phase.fix.login-seek": ["Log in to SEEK", "Iniciar sesión en SEEK"],
+  "phase.seek.opened": ["Chrome opened. Sign in to SEEK there, then close the window.", "Se abrió Chrome. Inicia sesión en SEEK y cierra la ventana."],
+  "phase.seek.remote": ["Log in to SEEK from the computer running the local panel.", "Inicia sesión en SEEK desde el equipo que ejecuta el panel local."],
+  "phase.release": ["Version {version} is available. Update with", "La versión {version} está disponible. Actualiza con"],
+  "phase.controls": ["Application settings", "Configuración de postulaciones"],
+  "phase.tracks": ["Track order", "Orden de las líneas"],
+  "phase.track.help": ["Drag the tracks or use the up and down buttons.", "Arrastra las líneas o usa los botones para subir y bajar."],
+  "phase.up": ["Move {id} up", "Subir {id}"],
+  "phase.down": ["Move {id} down", "Bajar {id}"],
+  "phase.seal": ["Changing track order pauses sending until you sign go-live again.", "Cambiar el orden pausa los envíos hasta que vuelvas a firmar go-live."],
+  "phase.resign": ["Renew and sign go-live with this passphrase", "Renovar y firmar go-live con esta frase de contraseña"],
+  "phase.save.tracks": ["Save track order", "Guardar el orden"],
+  "phase.mode": ["Application mode", "Modo de postulación"],
+  "phase.dry-run": ["Prepare only", "Solo preparar"],
+  "phase.easy": ["Apply on its own", "Postular automáticamente"],
+  "phase.current": ["Current mode: {mode}", "Modo actual: {mode}"],
+  "phase.save.mode": ["Save mode", "Guardar el modo"],
+  "phase.saved": ["Saved.", "Guardado."],
+  "phase.questions.title": ["Pending questions", "Preguntas pendientes"],
+  "phase.questions.hint": ["Confirm answers in your guided session or list them with", "Confirma las respuestas en tu sesión guiada o consúltalas con"],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
   "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
   "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
@@ -1351,16 +1390,43 @@ function header() {
   applyStatic(); searchPlaceholder();
   $("#sub").textContent = t("hdr.sub", {name: D.name, time: D.generated});
   $("#cand").innerHTML = D.candidates.map(c => `<option ${c === D.slug ? "selected" : ""}>${esc(c)}</option>`).join("");
-  const st = stateInfo(D.state);
+  renderStatus();
+  $("#dropcount").textContent = D.dropped.length;
+  document.querySelectorAll(".tab").forEach(b => { b.setAttribute("aria-selected", b.dataset.view === S.view); b.tabIndex = b.dataset.view === S.view ? 0 : -1; });
+  keepActiveTabVisible();
+}
+function renderStatus() {
+  const status = D.state, causes = status?.causes;
+  const st = causes ? {group: status.code, label: t("state." + status.code),
+    tip: causes.map(c => t("phase." + c.code, {reason: c.detail})).join(" ")} : stateInfo(status);
   $("#state").hidden = !st.label;
   $("#state").dataset.state = st.group;
   $("#state").textContent = st.label;
   $("#state").title = $("#state").dataset.tip = st.tip;
   $("#state").setAttribute("aria-label", t("hdr.state", {x: st.label, why: st.tip}));
-  $("#dropcount").textContent = D.dropped.length;
-  document.querySelectorAll(".tab").forEach(b => { b.setAttribute("aria-selected", b.dataset.view === S.view); b.tabIndex = b.dataset.view === S.view ? 0 : -1; });
-  keepActiveTabVisible();
+  const details = $("#status-details");
+  const content = (causes || []).map(c => {
+    const remoteSeek = c.fix === "login-seek" && !D.local_actions;
+    const label = t(remoteSeek ? "phase.seek.remote" : "phase." + c.code, {reason: c.detail});
+    const button = c.fix && !remoteSeek ? '<button class="btn" type="button" data-phase-action="' + c.fix +
+      '">' + esc(t("phase.fix." + c.fix)) + '</button>' : "";
+    return "<span>" + esc(label) + button + "</span>";
+  }).join("");
+  const update = status?.update;
+  const note = update?.version ? "<span>" + esc(t("phase.release", update)) + " <code>" + esc(update.command) + "</code></span>" : "";
+  if (details.dataset.content !== content + note) details.innerHTML = details.dataset.content = content + note;
 }
+async function pollStatus() {
+  const slug = D.slug;
+  try {
+    const response = await fetch("/api/status?slug=" + encodeURIComponent(slug));
+    if (!response.ok) return;
+    const status = await response.json();
+    if (D.slug === slug) { D.state = status; renderStatus(); }
+  } catch (err) { /* keep the last known state */ }
+}
+setInterval(pollStatus, 3000);
+
 function todayTiles() {
   const T = D.today, soon = T.closing_soon.map(k => D.apps.find(a => a.key === k)).filter(Boolean);
   const f = T.followups[0];
@@ -1377,7 +1443,7 @@ function todayTiles() {
 function blocksTile(B) {
   if (!B.length) return "";
   const tip = t("tile.blocks.tip") + "\n\n" + B.map(b => `${fmt(b.date.slice(0, 10))} · ${b.reason}${b.what ? "\n   " + b.what : ""}`).join("\n");
-  return `<div class="tile urgent" style="cursor:default" title="${esc(tip)}"><span class="k">${esc(t("tile.blocks"))}</span><span class="v num">${B.length}</span><span class="d">${esc(B[0].reason.split(/[.:](?:\s|$)/)[0])}</span></div>`;
+  return `<div class="tile urgent" id="recent-blocks" tabindex="-1" style="cursor:default" title="${esc(tip)}"><span class="k">${esc(t("tile.blocks"))}</span><span class="v num">${B.length}</span><span class="d">${esc(B[0].reason.split(/[.:](?:\s|$)/)[0])}</span></div>`;
 }
 
 /* ---------- board ---------- */
@@ -2064,6 +2130,7 @@ document.addEventListener("submit", async e => {
   buttons.forEach(b => { b.disabled = true; });
   try {
     await post(sign ? "/sign" : "/reject", {id: form.dataset.approval, ...body});
+    pollStatus();
     if (slug === D.slug && S.view === "profile") { approvalFocus = true; render(); }
   } catch (err) {
     form.querySelector("[role=status]").textContent = t("appr." + (err.data?.reason || "error"));
@@ -2073,11 +2140,131 @@ document.addEventListener("submit", async e => {
   }
 });
 
+let questionsFocus = false;
+function sendingSection(P, A) {
+  const {tracks, track_seal, mode, go_live, go_live_reason, questions} = P;
+  const pass = `<label class="field">${esc(t("appr.passphrase"))}
+    <input name="passphrase" type="password" autocomplete="current-password"></label>`;
+  const order = `<ol id="track-order">${tracks.map(id => `<li data-track-id="${esc(id)}" draggable="${A.can_decide && A.passphrase_set}">
+    <span>${esc(id)}</span>
+    <button class="btn" type="button" data-track-step="-1" aria-label="${esc(t("phase.up", {id}))}">↑</button>
+    <button class="btn" type="button" data-track-step="1" aria-label="${esc(t("phase.down", {id}))}">↓</button></li>`).join("")}</ol>`;
+  const trackEditor = tracks.length ? `<form data-panel-setting="tracks-order" data-seal="${esc(track_seal)}">
+    <h3>${esc(t("phase.tracks"))}</h3>
+    <fieldset ${A.can_decide && A.passphrase_set ? "" : "disabled"}>
+      <p>${esc(t("phase.track.help"))}</p>${order}
+      <div data-seal-warning ${track_seal ? "" : "hidden"}><p>${esc(t("phase.seal"))}</p>
+      <label><input name="resign" type="checkbox"> ${esc(t("phase.resign"))}</label></div>
+      ${pass} <button class="btn" type="submit">${esc(t("phase.save.tracks"))}</button>
+    </fieldset><p role="status"></p></form>` : "";
+  const modeText = I18N.en["phase." + mode] ? t("phase." + mode) : mode;
+  return `<section class="panel"><h2>${esc(t("phase.controls"))}</h2>
+    ${A.can_decide ? `<button class="btn" type="button" data-phase-action="login-seek">${esc(t("phase.fix.login-seek"))}</button>` : `<p>${esc(t("appr.local"))}</p>`}
+    ${A.can_decide && !A.passphrase_set ? `<p>${esc(t("appr.setup"))}</p>` : ""}
+    ${trackEditor}
+    <form data-panel-setting="mode"><h3>${esc(t("phase.mode"))}</h3>
+      <p>${esc(t("phase.current", {mode: modeText}))}</p>
+      ${!go_live ? `<p>${esc(t("phase.go-live", {reason: go_live_reason}))}</p>` : ""}
+      <fieldset ${A.can_decide ? "" : "disabled"}>
+        <label class="field">${esc(t("phase.mode"))} <select name="mode">
+          <option value="dry-run">${esc(t("phase.dry-run"))}</option>
+          <option value="easy" ${mode === "easy" && go_live && A.passphrase_set ? "selected" : ""} ${go_live && A.passphrase_set ? "" : "disabled"}>${esc(t("phase.easy"))}</option>
+        </select></label>
+        <span data-mode-pass ${mode === "easy" && go_live && A.passphrase_set ? "" : "hidden"}>${pass}</span>
+        <button class="btn" type="submit">${esc(t("phase.save.mode"))}</button>
+      </fieldset><p role="status"></p></form></section>
+    ${questions.length ? `<section class="panel" id="pending-questions" tabindex="-1"><h2>${esc(t("phase.questions.title"))}</h2>
+      <ul>${questions.map(q => `<li>${esc(q)}</li>`).join("")}</ul>
+      <p>${esc(t("phase.questions.hint"))} <code>job answer ${esc(D.slug)} pending</code>.</p></section>` : ""}`;
+}
+document.addEventListener("change", e => {
+  if (e.target.matches('[data-panel-setting="mode"] select')) {
+    e.target.form.querySelector("[data-mode-pass]").hidden = e.target.value !== "easy";
+  }
+});
+document.addEventListener("click", async e => {
+  const action = e.target.closest("[data-phase-action]");
+  if (action) {
+    const kind = action.dataset.phaseAction;
+    if (kind === "approvals" || kind === "questions") {
+      approvalFocus = kind === "approvals"; questionsFocus = kind === "questions";
+      S.view = "profile"; save(); render();
+    } else if (kind === "blocks") {
+      try { await refreshData(); }
+      catch (err) { toast(err.message); return; }
+      S.view = "board"; save(); render();
+      $("#recent-blocks")?.focus();
+    } else {
+      action.disabled = true;
+      try { await post("/login-seek", {}); toast(t("phase.seek.opened")); }
+      catch (err) { toast(err.message); }
+      finally { action.disabled = false; }
+    }
+  }
+  const button = e.target.closest("[data-track-step]");
+  if (!button) return;
+  const row = button.closest("[data-track-id]");
+  const up = button.dataset.trackStep === "-1";
+  const neighbor = up ? row.previousElementSibling : row.nextElementSibling;
+  if (neighbor) {
+    neighbor.insertAdjacentElement(up ? "beforebegin" : "afterend", row);
+    button.focus();
+  }
+});
+document.addEventListener("dragstart", e => {
+  const row = e.target.closest("#track-order li");
+  if (row?.draggable) e.dataTransfer.setData("application/x-job-track", row.dataset.trackId);
+});
+document.addEventListener("dragover", e => {
+  if (e.target.closest("#track-order li") && e.dataTransfer.types.includes("application/x-job-track")) e.preventDefault();
+});
+document.addEventListener("drop", e => {
+  const row = e.target.closest("#track-order li");
+  if (!row) return;
+  const id = e.dataTransfer.getData("application/x-job-track");
+  const from = [...row.parentElement.children].find(li => li.dataset.trackId === id);
+  if (from && from !== row) {
+    e.preventDefault();
+    row.insertAdjacentElement(from.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING ? "afterend" : "beforebegin", from);
+  }
+});
+document.addEventListener("submit", async e => {
+  const form = e.target;
+  const kind = form.dataset.panelSetting;
+  if (!kind) return;
+  e.preventDefault();
+  const slug = D.slug, fields = form.elements;
+  const body = kind === "mode" ? {mode: fields.mode.value} : {
+    order: [...form.querySelectorAll("[data-track-id]")].map(row => row.dataset.trackId),
+    track_seal: form.dataset.seal, resign_go_live: fields.resign.checked
+  };
+  if (kind !== "mode" || body.mode === "easy") body.passphrase = fields.passphrase.value;
+  fields.passphrase.value = "";
+  const button = form.querySelector('button[type="submit"]');
+  const message = form.querySelector("[role=status]");
+  button.disabled = true;
+  try {
+    await post("/" + kind, body);
+    toast(t("phase.saved"));
+    if (D.slug === slug) { pollStatus(); if (S.view === "profile") render(); }
+  } catch (err) {
+    const reason = err.data?.reason;
+    if (reason === "track-seal") {
+      form.dataset.seal = err.data.track_seal;
+      form.querySelector("[data-seal-warning]").hidden = false;
+      fields.resign.checked = false;
+    }
+    message.textContent = reason === "track-seal" ? t("phase.seal") :
+      ["incorrect", "locked", "setup"].includes(reason) ? t("appr." + reason) : err.message;
+  } finally { button.disabled = false; }
+});
+
 async function profileView() {
   $("#main").innerHTML = `<div class="page"><section class="panel"><div class="skeleton" style="width:40%"></div><div class="skeleton"></div><div class="skeleton" style="width:70%"></div></section></div>`;
   $("#keys").innerHTML = "";
   const slug = D.slug;
   const approvals = fetchApprovals(slug).catch(() => null);
+  pollStatus();
   let P;
   try {
     const r = await fetch(`/api/profile?slug=${encodeURIComponent(slug)}&lang=${LANG}`);
@@ -2130,8 +2317,10 @@ async function profileView() {
       <span>${esc(t("prof.packages"))}</span><span><span class="path">${esc(F.packages)}</span></span><span>${esc(t("prof.masters"))}</span><span>${D_.master_pdfs.length ? tags(D_.master_pdfs) : esc(t("prof.nonebuilt"))}</span>
       ${D_.missing.length ? `<span>${esc(t("prof.missing"))}</span><span>${tags(D_.missing)}</span>` : ""}</div>
     <p style="margin:0;color:var(--muted);font-size:12px">${esc(t("prof.private"))}</p></section>`;
-  $("#main").innerHTML = `<div class="page">${head}${approvalSection(A_)}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
+  $("#main").innerHTML = `<div class="page">${head}${P.sending && A_ ? sendingSection(P.sending, A_) : ""}${approvalSection(A_)}${check}${search}<div class="two">${rules}${answers}</div><div class="two">${appr}${stages}</div>${folders}</div>`;
   if (approvalFocus) { approvalFocus = false; $("#approvals").focus(); }
+  if (questionsFocus) { questionsFocus = false; $("#pending-questions")?.focus(); }
+  pollStatus();
 }
 
 /* ---------- improve profile ---------- */

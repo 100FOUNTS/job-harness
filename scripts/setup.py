@@ -170,6 +170,7 @@ def main() -> None:
     if not bad:
         print(f"\nNext: open Claude Code in {data_dir()} and type /job-harness:job-start" if plugin_mode()
               else "\nNext: open Claude Code in this folder and type /job-onboard 0 <your-name>")
+    print("Create a double-click shortcut for the panel with `job launcher`.")
     sys.exit(1 if bad else 0)
 
 

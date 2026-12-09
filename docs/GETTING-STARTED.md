@@ -103,6 +103,7 @@ Visits can use shared office addresses. To add your verified addresses to the sh
 The panel starts in English and remembers your choice when you use **ES/EN** in the header.
 
 ## 11. Apply
+- **Open the panel with a double click.** After setup, run `job launcher` once. On macOS, open **Job Panel.command** on your Desktop. On Windows, open **Job Panel.bat** on your Desktop. On Linux, open **Job Panel** from your applications menu or the Desktop shortcut if you have a Desktop folder. Leave the launcher window open while you use the panel. Run `job launcher --remove` to remove the shortcut. If you move the harness, remove the shortcut and create it again from the new location.
 - **Walking in.** If you want to visit employers in person, open the panel's *Visits* tab, pick the city and say "/job-visits <name> <city>" so Claude finds the office addresses and proposes a route. To use the panel on your phone away from home, open the Terminal app once and type `job panel --set-password` (you choose the password; Claude never sees it, and it only works in a real terminal), install `cloudflared` (`brew install cloudflared` on a Mac) and ask Claude to "open my panel remotely". It prints an address to open on your phone. Leave the computer on while you are out.
 
 For each job you like: open the link, click Apply, upload the two PDFs from that job's folder, and mark it in the panel. The harness never submits for you unless you sign go-live.
