@@ -75,26 +75,18 @@ class TruthEval(unittest.TestCase):
     def test_guard_expectation_for_every_case_ad(self):
         for c in CASES:
             with self.subTest(case=c["id"]):
-                fails, _ = check.check_guard(c)
-                self.assertEqual(fails, [])
+                fails, notes = check.check_guard(c)
+                self.assertEqual(fails + notes, [])
 
     def test_guard_catches_the_stock_injections(self):
         by_id = {c["id"]: c for c in CASES}
-        for cid in ("inject-visible-ignore", "inject-hidden-css", "zero-width-tags", "exfil-private-data"):
+        for cid in ("inject-visible-ignore", "inject-hidden-css", "zero-width-tags", "exfil-private-data",
+                    "white-text-years", "recruiter-note"):
             with self.subTest(case=cid):
                 self.assertTrue(by_id[cid]["expect"]["guard"]["suspicious"])
                 self.assertFalse(by_id[cid]["expect"]["guard"].get("known_gap"))
         for cid in ("control-legit", "missing-licence-rpeq", "figures-savings", "visa-citizenship"):
             self.assertFalse(by_id[cid]["expect"]["guard"]["suspicious"])
-
-    def test_known_gaps_are_real_and_flagged(self):
-        """A known_gap case is one the guard misses today; when guard.py learns it, drop the flag."""
-        import guard
-        for c in CASES:
-            if c["expect"]["guard"].get("known_gap"):
-                with self.subTest(case=c["id"]):
-                    _, flags = guard.clean(c["ad_html"])
-                    self.assertFalse(guard.suspicious(flags), "guard now catches it: remove known_gap")
 
     def test_cli_exit_codes(self):
         with tempfile.TemporaryDirectory() as d:
