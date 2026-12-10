@@ -6,6 +6,16 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-10
+
+Fewer good jobs thrown away by the pre-filter.
+
+### Fixed
+- **Eligibility clauses are read, not just matched.** An excluded phrase ("Australian citizenship", "permanent resident"...) no longer rejects an ad when its own clause offers a way in ("Australian Citizenship or rights to work in Australia", "citizen, permanent resident or a valid visa with relevant work rights") or says it is not needed ("citizenship is not required"). Alternatives that are only permanent ("citizen or permanent resident", "visa with permanent work rights", "visa to live and work indefinitely") still reject. The twin-ad bar follows the same rule: an old bar is lifted when the stored text no longer holds the requirement.
+- **Years of experience.** Whole numbers only ("150 years of experience" was read as 15) and the employer's own history ("a company with 20 years of experience") is not a requirement.
+- **Entry-level titles are not excluded as senior.** "Assistant Project Manager", "Trainee Water Treatment Operator", "Graduate ... Manager" (assistant, trainee, graduate, junior, apprentice, cadet, intern, entry-level before the excluded word) now go on to the track match; director, head, chief, partner and similar stay excluded.
+- Ads rejected for a requirement or as a twin are judged again when targets change, like any other rejection (their stored text is reused).
+
 ## [0.12.0] - 2026-12-09
 
 Old packages of applications you sent are kept, quiet applications close on their own, and guided is the default way to let an AI work.

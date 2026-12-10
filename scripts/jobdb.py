@@ -109,11 +109,12 @@ def settled(slug: str, targets: dict[str, Any]) -> set[str]:
 
 
 def rejudge_candidates(slug: str, targets: dict[str, Any], days: int) -> list[dict[str, Any]]:
-    """Ads last seen in the last `days` days, rejected under other targets (any reason but a hard requirement, a twin or
-    a blocked employer), rebuilt as triage input. Judged again, they are recorded under today's targets: once only."""
+    """Ads last seen in the last `days` days, rejected under other targets (any reason but a blocked employer), rebuilt as
+    triage input. A requirement or twin rejection is judged again too: the clause rules can change, the stored text stays.
+    Judged again, they are recorded under today's targets: once only."""
     from datetime import date, timedelta
     since = (date.today() - timedelta(days=days)).isoformat()
-    keep = ("requirement excluded", "twin ad", "company excluded")
+    keep = ("company excluded",)
     with connect(slug) as con:
         rows = con.execute("SELECT * FROM jobs WHERE verdict='rejected' AND judged_with IS NOT ? AND last_seen >= ?",
                            (targets_hash(targets), since)).fetchall()
@@ -127,6 +128,14 @@ def rejudge_candidates(slug: str, targets: dict[str, Any], days: int) -> list[di
         j.update(application_fields(r))
         out.append(j)
     return out
+
+
+def requirement_rejects(slug: str) -> list[dict[str, str]]:
+    """Ads stored as rejected for a requirement (their text is kept): the evidence behind the twin-ad bar."""
+    with connect(slug) as con:
+        rows = con.execute("SELECT key, title, company, teaser, description, reason FROM jobs "
+                           "WHERE verdict='rejected' AND reason LIKE 'requirement excluded%'").fetchall()
+    return [{f: r[f] or "" for f in r.keys()} for r in rows]
 
 
 def descriptions(slug: str, keys: Iterable[str]) -> dict[str, str]:

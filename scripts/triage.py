@@ -27,7 +27,7 @@ import time
 from typing import Any
 
 from common import cand_dir, keep_previous, read_json, run_dir, save_json
-from jobdb import descriptions, record_triage, rejudge_candidates
+from jobdb import descriptions, record_triage, rejudge_candidates, requirement_rejects
 
 
 def rx(words: list[str]) -> re.Pattern[str] | None:
@@ -77,24 +77,115 @@ def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> st
     mentions the track's words at least `min` times."""
     for t in tracks:
         r, ex = prx(t.get("title_include", [])), xrx(t.get("exclude_title", []))
-        if r and r.search(title) and not (ex and ex.search(title)):
+        if r and r.search(title) and not title_excluded(ex, title):
             return t["id"]
     for t in tracks:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
-        if not di or (ex and ex.search(title)) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
+        if not di or title_excluded(ex, title) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
             continue
         if len(rx(di["words"]).findall(text)) >= di.get("min", 3):
             return t["id"]
     return None
 
 
-YEARS_REQ = re.compile(r"(?:minimum|min\.?|at least|over|more than)?\s*(\d{1,2})\s*(?:\+|-|–|to)?\s*(\d{1,2})?\s*\+?\s*years?(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience", re.I)
+YEARS_REQ = re.compile(r"(?:minimum|min\.?|at least|over|more than)?\s*(?<![\w.,$])(\d{1,2})(?![\d.,]\d)\s*(?:\+|-|–|to)?\s*(?:(?<![\w.,$])(\d{1,2})(?![\d.,]\d))?\s*\+?\s*years?(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience", re.I)
+# A "N years" figure that describes the employer, not the candidate: "our 150 years of experience", "established over 20 years ago"
+COMPANY_TENURE = re.compile(r"\b(?:our|company|firm|business(?:es)?|organi[sz]ation|group|history|heritage|established|founded|since\s+\d{4}|"
+                            r"in\s+business|family[- ](?:owned|run)|combined|collective|(?:operating|trading|operated|serving|delivering|providing)\s+(?:for|since))\b", re.I)
+CANDIDATE_ASK = re.compile(r"\b(?:you|your|candidates?|applicants?|successful|must|requires?|required|requirements?|essential|minimum|"
+                           r"desirable|ideally|proven|demonstrated|should|seeking|looking\s+for)\b", re.I)
+
+
+SENT_END = re.compile(r"(?<![A-Za-z]\.[A-Za-z])[.!?;](?:\s|$)|[\n•]")           # not inside "e.g." or "a.m."
+
+
+def sentence_span(text: str, pos: int) -> tuple[int, int]:
+    """Start and end of the sentence or bullet around a position: bounded by a full stop, ; ! ? or a line break."""
+    start = max((m.end() for m in SENT_END.finditer(text[:pos])), default=0)
+    end = SENT_END.search(text, pos)
+    return start, end.start() if end else len(text)
+
+
+def sentence_at(text: str, pos: int) -> str:
+    return text[slice(*sentence_span(text, pos))]
 
 
 def min_years_required(text: str) -> int | None:
-    """Smallest 'N years experience' requirement in the ad (for '3-5 years' → 3). None if not stated."""
-    vals = [int(m.group(1)) for m in YEARS_REQ.finditer(text) if 0 < int(m.group(1)) < 30]
+    """Smallest 'N years experience' requirement in the ad (for '3-5 years' → 3). None if not stated.
+    Whole numbers only ("150 years" is not 15) and not the employer's own history ("our 20 years in business")."""
+    vals = []
+    for m in YEARS_REQ.finditer(text):
+        if not 0 < int(m.group(1)) < 30:
+            continue
+        sentence = sentence_at(text, m.start(1))
+        if COMPANY_TENURE.search(sentence) and not CANDIDATE_ASK.search(sentence):
+            continue
+        vals.append(int(m.group(1)))
     return min(vals) if vals else None
+
+
+# --- Eligibility clauses: an excluded phrase that sits in a clause offering a way in for a temporary visa holder is not a barrier
+PERMANENT = re.compile(r"\b(?:permanent(?:ly)?|PR|residen\w+|citizen\w*|indefinite(?:ly)?|settled|ongoing)\b", re.I)
+ALTERNATIVE = re.compile(
+    r"(?:(?:full|valid|unrestricted|appropriate|current|relevant|existing|ongoing|working|legal|a|an|the)\s+){0,3}"
+    r"(?:work(?:ing)?\s+(?:rights?|visas?|entitlements?|authori[sz]ation)"
+    r"|(?:the\s+)?rights?\s+to\s+work|visas?(?:\s+holders?)?|(?:eligible|eligibility|entitled|authori[sz]ed|permitted|able)\s+to\s+work"
+    r"|(?:legally\s+)?entitled\s+to\s+work|permission\s+to\s+work)", re.I)
+CONNECTOR = re.compile(r"\b(?:or|and\s*/\s*or)\b|/", re.I)
+NOT_PERMANENT_AFTER = re.compile(r"^\W*(?:\w+\W+){0,5}?(?:permanent(?:ly)?|indefinite(?:ly)?|ongoing)\b", re.I)
+NEGATED = re.compile(r"\b(?:not\s+(?:be\s+)?(?:a\s+)?(?:required|essential|necessary|mandatory|requirement|needed)|no\s+need|"
+                     r"(?:does|do|did)\s*n['’]?o?t\s+need|need\s+not|(?:is|are)n['’]t\s+(?:required|essential|necessary)|without\s+the\s+need)\b", re.I)
+
+
+def offers_alternative(clause: str) -> bool:
+    """True if the clause lets someone without the excluded status in: 'citizen or have the right to work in Australia',
+    'citizenship or valid work rights', 'visa holders welcome'. Not when the only other option is also permanent
+    ('citizen or permanent resident', 'visa with permanent work rights', 'visa to live and work indefinitely')."""
+    for c in CONNECTOR.finditer(clause):
+        after = clause[c.end():c.end() + 140]
+        for a in ALTERNATIVE.finditer(after):
+            between = after[:a.start()]
+            if len(between.split()) > 6 or PERMANENT.search(between) or NOT_PERMANENT_AFTER.match(after[a.end():a.end() + 60]):
+                continue
+            return True
+        before = clause[max(0, c.start() - 70):c.start()]                    # "valid work rights or Australian citizenship"
+        for a in ALTERNATIVE.finditer(before):
+            if len(before[a.end():].split()) <= 6 and not PERMANENT.search(before[max(0, a.start() - 30):a.start()]):
+                return True
+    return False
+
+
+def requirement_hit(text: str, ex_text: re.Pattern[str]) -> re.Match[str] | None:
+    """First excluded phrase in the ad that really is a barrier: not negated ('citizenship is not required') and not
+    offered with a way in for a temporary visa holder ('Australian citizenship or rights to work in Australia').
+    Judged on the clause around the phrase (ads often lose their punctuation), never on the whole ad."""
+    for m in ex_text.finditer(text):
+        start, end = sentence_span(text, m.start())
+        sentence, p = text[start:end], m.start() - start
+        if NEGATED.search(sentence[max(0, p - 60):p + len(m.group()) + 80]) or offers_alternative(sentence[max(0, p - 90):p + len(m.group()) + 140]):
+            continue
+        return m
+    return None
+
+
+# --- Title exclusions: "Assistant Project Manager", "Trainee Water Treatment Operator" are entry level, not the excluded seniority
+ENTRY_WORD = re.compile(r"(?:assistant|trainee|graduate|junior|jr|apprentice|cadet|intern|entry[- ]level)", re.I)
+NEVER_ENTRY = re.compile(r"(?:director|head|chief|partner|president|principal|executive|vp)\b", re.I)
+
+
+def title_excluded(ex: re.Pattern[str] | None, title: str) -> re.Match[str] | None:
+    """First excluded word in the title, unless an entry-level qualifier (assistant, trainee, graduate, junior, apprentice,
+    cadet, intern) stands up to 2 words before it in the same segment ("Assistant Project Manager", "Graduate Environmental
+    Project Manager"). Top-level words (director, head, chief, partner...) stay excluded whatever the prefix."""
+    if not ex:
+        return None
+    for m in ex.finditer(title):
+        before = re.split(r"\s[-–]\s|[|,:/(]", title[:m.start()])[-1]
+        near = " ".join(before.split()[-3:])
+        if not NEVER_ENTRY.match(m.group()) and any(ENTRY_WORD.fullmatch(w.strip(".")) for w in re.findall(r"entry[- ]level|[\w.]+", near, re.I)):
+            continue
+        return m
+    return None
 
 
 def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str]:
@@ -107,9 +198,9 @@ def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str
     ex_title, ex_text, loc = xrx(targets.get("exclude_title", [])), rx(targets.get("exclude_text", [])), rx(targets.get("locations_include", []))
     # "Scientist to Associate Director": a seniority range is judged by its entry point, not its ceiling
     lead = re.split(r"\s+to\s+", title, maxsplit=1, flags=re.I)[0]
-    if ex_title and (m := ex_title.search(lead)):
+    if m := title_excluded(ex_title, lead):
         return None, f"seniority/title excluded ('{m.group()}')"
-    if ex_text and (m := ex_text.search(text)):
+    if ex_text and (m := requirement_hit(text, ex_text)):
         return None, f"requirement excluded ('{m.group()}')"
     my = targets.get("max_years_required")
     req = min_years_required(text)
@@ -141,11 +232,27 @@ def dedupe_key(title: str, company: str) -> str:
     return re.sub(r"[^a-z]+", " ", " ".join([head] + keep).lower()).strip() + "|" + (words or [""])[0]
 
 
+def bar_twins(barred: dict[str, str], stored: list[dict[str, str]], targets: dict[str, Any]) -> dict[str, str]:
+    """The twin-ad bar follows today's rules, not the ones in force when an ad was first rejected: an ad stored as rejected
+    for a requirement is judged on its stored text again; if the requirement no longer holds (the clause offers a way in)
+    its bar is lifted, unless another copy of the same ad still holds it."""
+    ex_text = rx(targets.get("exclude_text", []))
+    held, lifted = {}, set()
+    for r in stored:
+        key = dedupe_key(r["title"], r["company"])
+        text = " ".join([r["title"], r["teaser"], r["description"]])
+        if ex_text and (m := requirement_hit(text, ex_text)):
+            held[key] = f"requirement excluded ('{m.group()}')"
+        else:
+            lifted.add(key)
+    return {k: v for k, v in barred.items() if k not in lifted - set(held)} | held
+
+
 def by_description_possible(title: str, targets: dict[str, Any]) -> bool:
     """A title that a track's `description_include` could still claim once the full ad is read."""
     for t in targets["tracks"]:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
-        if di and not (ex and ex.search(title)) and (not di.get("titles") or prx(di["titles"]).search(title)):
+        if di and not title_excluded(ex, title) and (not di.get("titles") or prx(di["titles"]).search(title)):
             return True
     return False
 
@@ -222,7 +329,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     # a twin excluded for a requirement takes its shortlisted copy with it.
     # Remembered across days: the readable twin may not be readable tomorrow (LinkedIn 429).
     barred_file = cand_dir(slug) / "barred.json"
-    barred = read_json(barred_file, {})
+    barred = bar_twins(read_json(barred_file, {}), requirement_rejects(slug), targets)
     barred.update({dedupe_key(r["title"] or "", r["company"] or ""): r["reason"] for r in rejected
                    if r["reason"].startswith("requirement excluded")})
     save_json(barred_file, barred)

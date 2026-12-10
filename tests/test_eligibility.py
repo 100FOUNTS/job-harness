@@ -1,0 +1,181 @@
+"""Eligibility clauses, years of experience and entry-level title exceptions in the deterministic filter."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+TARGETS = {"exclude_title": ["manager", "operator", "director", "head"],
+           "exclude_text": ["australian citizen", "australian citizenship", "permanent resident", "permanent residency", "security clearance"],
+           "max_years_required": 5,
+           "tracks": [{"id": "env", "title_include": ["environmental", "project", "water treatment"]}]}
+
+
+def verdict(title: str, text: str, targets: dict | None = None) -> tuple[str | None, str]:
+    from triage import judge
+    return judge({"title": title, "description": text}, targets or TARGETS)
+
+
+class TestEligibilityClauses(unittest.TestCase):
+    # Snippets copied from real ads
+    PASS = [
+        "Australian Citizenship or rights to work in Australia.",
+        "Eligibility To work with us, you must: be an Australian or New Zealand citizen, permanent resident or have a valid visa with relevant work rights for the term of the appointment.",
+        "Applicants must be an Australian citizen/permanent resident or have a suitable visa in place in order to apply",
+        "Possess current and valid Australian working rights (e.g. Australian citizenship, permanent residency, or an appropriate working visa)",
+        "To be eligible to apply, you must be an Australian / New Zealand citizen or hold permanent residency status, or alternatively, a Visa that entitles you to work in Australia",
+        "Australian citizenship or full Australian working rights",
+        "Work rights: Australian citizenship, permanent residency or a visa with unrestricted work rights",
+        "Applicants must have a valid working visa (for fixed term appointments) or be an Australian citizen.",
+        "Australian citizenship is not required for this role.",
+        "There is no need to be an Australian citizen to apply.",
+        "The successful candidate does not need security clearance.",
+        "Visa holders are welcome: Australian citizens, permanent residents and visa holders may apply",
+    ]
+    STILL_REJECTED = [
+        "You must be an Australian citizen or hold a permanent work visa to be considered for this role.",
+        "To be eligible to work at the PTA you must be either an Australian Citizen, have Permanent Residency status or hold a current visa with permanent working rights in Australia.",
+        "For a permanent appointment, applicants must be an Australian citizen, permanent resident, or have a visa to live and work indefinitely in Australia.",
+        "Australian citizenship or permanent residency is an essential requirement.",
+        "Must hold Australian Citizenship",
+        "Australian Citizen, PR or NZ Citizen.",
+        "Permanent appointments will require Australian Citizenship or Permanent Residency or New Zealand Citizenship with unrestricted work rights",
+        "Permanent appointments may be made to individuals who hold citizenship, permanent residency, or visas that enable ongoing employment in Australia",
+        "Australian citizenship is essential for this role, security clearance is required.",
+        "Candidates who need to obtain a security clearance. Visa holders may apply for other roles.",
+    ]
+
+    def test_clauses_that_offer_a_way_in_do_not_reject(self):
+        for text in self.PASS:
+            with self.subTest(text=text):
+                self.assertEqual(verdict("Environmental Officer", "Great job. " + text + " Apply now."), ("env", "ok"))
+
+    def test_permanent_only_alternatives_still_reject(self):
+        for text in self.STILL_REJECTED:
+            with self.subTest(text=text):
+                got = verdict("Environmental Officer", "Great job. " + text + " Apply now.")
+                self.assertIsNone(got[0])
+                self.assertTrue(got[1].startswith("requirement excluded"), got)
+
+    def test_the_alternative_must_sit_in_the_same_clause(self):
+        text = ("Strong attention to detail, not essential: GIS experience desirable. Mentoring of juniors across the team and clients "
+                "and a great culture with plenty of social events for everyone at the company. Australian citizenship is essential for this role")
+        self.assertIsNone(verdict("Environmental Officer", text)[0])           # "not essential" belongs to another clause
+        self.assertIsNone(verdict("Environmental Officer", "Visa holders welcome in our team. Great culture. Must be an Australian citizen.")[0])
+
+    def test_first_hard_phrase_decides(self):
+        text = "Australian citizenship or valid work rights. A security clearance is required."
+        self.assertIn("security clearance", verdict("Environmental Officer", text)[1].lower())
+
+    def test_requirement_hit_returns_the_barrier(self):
+        from triage import requirement_hit, rx
+        ex = rx(TARGETS["exclude_text"])
+        self.assertIsNone(requirement_hit("Australian citizenship or the right to work in Australia", ex))
+        self.assertEqual(requirement_hit("Must be Australian citizen. Or something else", ex).group(), "Australian citizen")
+
+
+class TestYears(unittest.TestCase):
+    def test_numbers_are_whole(self):
+        from triage import min_years_required
+        self.assertIsNone(min_years_required("Drawing on more than 150 years of experience, we lead the way"))
+        self.assertEqual(min_years_required("Minimum 5 years experience in HSE"), 5)
+        self.assertEqual(min_years_required("3-5 years experience in water"), 3)
+        self.assertEqual(min_years_required("3 to 5 years' experience"), 3)
+        self.assertEqual(min_years_required("At least 10+ years of relevant experience"), 10)
+        self.assertEqual(min_years_required("2 - 4 years experience"), 2)
+        self.assertIsNone(min_years_required("1.5 years experience"))
+
+    def test_company_history_is_not_a_requirement(self):
+        from triage import min_years_required
+        self.assertIsNone(min_years_required("Traffic Force is a proudly Western Australian-owned traffic management company with 20 years of experience delivering safe, reliable services."))
+        self.assertIsNone(min_years_required("Our team brings a combined 40 years of experience to every project."))
+        self.assertIsNone(min_years_required("Established in 1990, the company has over 25 years of experience in the industry."))
+        self.assertEqual(min_years_required("Our company is growing. You must have 3 years of experience in compliance."), 3)
+        self.assertEqual(min_years_required("We are looking for an advisor with 8 years experience."), 8)
+        self.assertEqual(min_years_required("Our client requires 12 years of experience in mining."), 12)
+
+    def test_judge_uses_it(self):
+        self.assertEqual(verdict("Environmental Officer", "We have 150 years of experience. Join us.")[0], "env")
+        self.assertEqual(verdict("Environmental Officer", "Requires 7 years of experience")[1], "requires 7+ years (max 5)")
+
+
+class TestEntryLevelTitles(unittest.TestCase):
+    def test_entry_prefix_lifts_the_exclusion(self):
+        for title in ("Assistant Project Manager", "Trainee Water Treatment Operator", "Graduate Environmental Project Manager",
+                      "Junior Project Manager", "Apprentice Water Treatment Operator", "Cadet Project Manager", "Intern Project Manager",
+                      "Entry-Level Project Manager", "Environmental Assistant Project Manager"):
+            with self.subTest(title=title):
+                self.assertEqual(verdict(title, "")[0], "env")
+
+    def test_other_titles_stay_excluded(self):
+        for title in ("Project Manager", "Senior Project Manager", "Water Treatment Operator", "Assistant Director Environment",
+                      "Graduate Head of Environment", "Assistant Head of Environment", "Environmental Officer - Assistant, Project Manager",
+                      "Graduate Program - Project Director"):
+            with self.subTest(title=title):
+                got = verdict(title, "")
+                self.assertIsNone(got[0])
+                self.assertIn("excluded", got[1])
+
+    def test_a_track_is_still_required(self):
+        got = verdict("Assistant Manager", "")
+        self.assertEqual(got, (None, "title does not match any target track"))
+
+    def test_track_level_exclusions_use_the_same_exception(self):
+        from triage import assign_track
+        track = {"id": "gis", "title_include": ["gis"], "exclude_title": ["consultant"]}
+        self.assertEqual(assign_track("Graduate GIS Consultant", [track]), "gis")
+        self.assertIsNone(assign_track("GIS Consultant", [track]))
+
+
+class TestTwinBar(unittest.TestCase):
+    def test_bar_follows_current_rules(self):
+        from triage import bar_twins, dedupe_key
+        stored = [{"title": "Graduate Environmental Consultant", "company": "SLR Consulting", "teaser": "",
+                   "description": "Australian Citizenship or rights to work in Australia."},
+                  {"title": "Fire Planning Officer", "company": "Biodiversity", "teaser": "",
+                   "description": "Must hold Australian citizenship."}]
+        old = {dedupe_key(r["title"], r["company"]): "requirement excluded ('Australian Citizenship')" for r in stored}
+        got = bar_twins(old, stored, TARGETS)
+        self.assertNotIn(dedupe_key("Graduate Environmental Consultant", "SLR Consulting"), got)
+        self.assertIn(dedupe_key("Fire Planning Officer", "Biodiversity"), got)
+        self.assertEqual(bar_twins({"x|y": "requirement excluded ('x')"}, [], TARGETS), {"x|y": "requirement excluded ('x')"})   # unknown evidence stays
+
+    def test_a_copy_that_still_holds_keeps_the_bar(self):
+        from triage import bar_twins, dedupe_key
+        a = {"title": "Officer", "company": "Acme", "teaser": "", "description": "Citizens or have the right to work."}
+        b = a | {"description": "Must hold Australian citizenship."}
+        key = dedupe_key("Officer", "Acme")
+        self.assertIn(key, bar_twins({key: "requirement excluded"}, [a, b], TARGETS))
+        self.assertNotIn(key, bar_twins({key: "requirement excluded"}, [a | {"description": "Australian citizen or valid visa"}], TARGETS))
+
+
+class TestTriageEndToEnd(unittest.TestCase):
+    def test_twin_of_a_still_barred_ad_is_dropped_and_a_lifted_one_is_kept(self):
+        from jobdb import connect, record_seen
+        import triage
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"JOB_CANDIDATES_DIR": tmp}):
+            (Path(tmp) / "ana").mkdir()
+            (Path(tmp) / "ana" / "targets.json").write_text(json.dumps(TARGETS))
+            jobs = [{"key": "seek:1", "id": "1", "platform": "seek", "title": "Environmental Officer", "company": "Alpha Pty",
+                     "description": "Australian citizenship or valid work rights in Australia.", "listed": "2026-12-01"},
+                    {"key": "seek:2", "id": "2", "platform": "seek", "title": "Project Officer", "company": "Beta Pty",
+                     "description": "Great role", "listed": "2026-12-01"}]
+            record_seen("ana", jobs, "2026-12-01")
+            (Path(tmp) / "ana" / "barred.json").write_text(json.dumps({"environmental officer|alpha": "requirement excluded ('Australian citizenship')"}))
+            with connect("ana") as con:       # the old rejection, made under the older rules
+                con.execute("UPDATE jobs SET verdict='rejected', reason=\"requirement excluded ('Australian citizenship')\" WHERE key='seek:1'")
+            from common import run_dir, save_json
+            save_json(run_dir("ana", "2026-12-02") / "jobs.json", {"new_jobs": [jobs[0] | {"key": "seek:9"}, jobs[1]]})
+            out = triage.triage("ana", "2026-12-02", 40, rejudge_days=0)
+            self.assertEqual(sorted(j["key"] for j in out["shortlist"]), ["seek:2", "seek:9"])
+            self.assertNotIn("environmental officer|alpha", json.loads((Path(tmp) / "ana" / "barred.json").read_text()))
+
+
+if __name__ == "__main__":
+    unittest.main()

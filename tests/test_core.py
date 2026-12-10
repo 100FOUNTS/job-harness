@@ -712,7 +712,7 @@ class TestReleaseFiveOh(Base):
             con.execute("UPDATE jobs SET verdict='rejected', reason='requirement excluded (citizen)', judged_with='old' WHERE key='seek:2'")
         new = {"tracks": [{"id": "hse", "title_include": ["hse*"]}]}
         got = rejudge_candidates("ana", new, 14)
-        self.assertEqual([(j["key"], j["id"]) for j in got], [("seek:1", "1")])   # hard requirements stay rejected
+        self.assertEqual(sorted((j["key"], j["id"]) for j in got), [("seek:1", "1"), ("seek:2", "2")])   # requirement rejections too: the clause rules may have changed
         with connect("ana") as con:
-            con.execute("UPDATE jobs SET judged_with=? WHERE key='seek:1'", (targets_hash(new),))
+            con.execute("UPDATE jobs SET judged_with=? WHERE key IN ('seek:1', 'seek:2')", (targets_hash(new),))
         self.assertEqual(rejudge_candidates("ana", new, 14), [])                  # once only
