@@ -1,4 +1,6 @@
 """Eligibility clauses, years of experience and entry-level title exceptions in the deterministic filter."""
+from __future__ import annotations
+
 import json
 import os
 import sys
