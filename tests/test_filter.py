@@ -68,7 +68,7 @@ class TestBudget(unittest.TestCase):
         shutil.rmtree(self.tmp)
         os.environ.pop("JOB_CANDIDATES_DIR", None)
 
-    def run_triage(self, jobs, **extra):
+    def run_triage(self, jobs, max_n=40, **extra):
         import sources
         from triage import triage
         t = json.loads(json.dumps(T)) | extra
@@ -81,7 +81,44 @@ class TestBudget(unittest.TestCase):
             return "We use python and python daily."
         with unittest.mock.patch.object(sources.seek, "detail", fake), unittest.mock.patch.object(
                 sources.seek, "route", lambda i: ("quick", "")), unittest.mock.patch("time.sleep"):
-            return triage("ana", "2026-01-01", 40), calls
+            return triage("ana", "2026-01-01", max_n), calls
+
+    def assert_cap_winner(self, jobs, **targets):
+        out, calls = self.run_triage(jobs, max_n=1, **targets)
+        self.assertEqual(calls, ["2"])
+        self.assertEqual([j["key"] for j in out["shortlist"]], ["seek:2"])
+        self.assertEqual([(r["key"], r["reason"]) for r in out["rejected"]],
+                         [("seek:1", "over shortlist cap")])
+
+    def test_cap_prefers_higher_rank_adjust_to_recency(self):
+        self.assert_cap_winner([self.job(1, "Web Developer", "2026-01-02"), self.job(2, "Data Engineer")],
+                               tracks=[T["tracks"][0], dict(T["tracks"][1], rank_adjust=5)])
+
+    def test_cap_penalises_off_field_titles_within_a_track(self):
+        self.assert_cap_winner([self.job(1, "Embedded Web Developer", "2026-01-02"), self.job(2, "Web Developer")],
+                               ranking={"off_field": ["embed"]})
+
+    def test_cap_prefers_keywords_from_the_matched_track(self):
+        self.assert_cap_winner([self.job(1, "Web Developer", "2026-01-02", "Golang"),
+                                self.job(2, "Web Developer") | {"bullets": ["Python"]}],
+                               tracks=[T["tracks"][0], dict(T["tracks"][1], keywords={"core": ["Golang"]})])
+
+    def test_cap_lets_tracks_take_turns_so_a_low_priority_track_is_not_starved(self):
+        jobs = [self.job(1, "Data Engineer", "2026-01-04"), self.job(2, "Web Developer", "2026-01-03", "python"),
+                self.job(3, "Full Stack Developer", "2026-01-02", "java python"), self.job(4, "AI Engineer", "2026-01-01", "Great team")]
+        out, _ = self.run_triage(jobs, max_n=3, tracks=[dict(T["tracks"][0], rank_adjust=10), T["tracks"][1]])
+        self.assertEqual([j["key"] for j in out["shortlist"]], ["seek:3", "seek:1", "seek:2"])
+        self.assertEqual([(r["key"], r["reason"]) for r in out["rejected"]], [("seek:4", "over shortlist cap")])
+
+    def test_cap_scores_a_title_only_listing_at_its_track_median(self):
+        from triage import cap_order
+        jobs = [self.job(1, "Web Developer", "2026-01-04", "Great team"), self.job(2, "Web Developer", "2026-01-03"),
+                self.job(3, "Web Developer", "2026-01-02", "java python sql"), self.job(4, "Web Developer", "2026-01-01", "python")]
+        order = cap_order([(j, "sw", "") for j in jobs], T)
+        self.assertEqual([j["key"] for j, _, _ in order], ["seek:3", "seek:2", "seek:4", "seek:1"])
+
+    def test_cap_breaks_ties_by_recency(self):
+        self.assert_cap_winner([self.job(1, "Web Developer"), self.job(2, "Web Developer", "2026-01-02")])
 
     def test_the_apply_route_is_kept_on_the_shortlisted_job_and_in_jobs_db(self):
         from jobdb import record_seen

@@ -35,7 +35,7 @@ from flags import check_job
 from jobdb import REPOST_SIMILARITY, descriptions, record_outcome, similarity
 from sponsors import describe as sponsor_line
 from tracker import add, load, set_flags, set_status
-from triage import dedupe_key
+from triage import OFF_FIELD_PENALTY, dedupe_key, off_field_title_rx, words_rx
 
 # Everything about the person (keywords, fields they are not in, credentials they lack, preferred places) lives in
 # their targets.json; only rules that hold for any candidate are written here.
@@ -135,10 +135,6 @@ def labels(slug: str) -> dict[str, str]:
     return LABELS.get(lang, LABELS["en"])
 
 
-def words_rx(words: list[str]) -> str | None:
-    return r"\b(" + "|".join(re.escape(w) for w in words) + r")" if words else None
-
-
 def track_keywords(slug: str, track: dict[str, Any]) -> dict[str, list[str]]:
     """targets.json track `keywords` {core, support}; without them, the terms of the track CV's skills list."""
     if track.get("keywords"):
@@ -166,11 +162,11 @@ def score(job: dict[str, Any], targets: dict[str, Any], slug: str = "") -> tuple
     fit = min(55, 7 * len(core) + 3 * len(support))
     prob, why = 0, []
     adj = level_adj(targets)
-    if (r := words_rx(rk.get("off_field", []))):
-        adj.append((r + r"\w*\b", -18, "off_field"))
     for pat, pts, label in adj:
         if re.search(pat, title, re.I):
             prob += pts; why.append(label)
+    if (off_field := off_field_title_rx(targets)) and off_field.search(title):
+        prob -= OFF_FIELD_PENALTY; why.append("off_field")
     if rk.get("licence_required") and re.search(rk["licence_required"], text, re.I):
         prob -= 6; why.append("no_licence")
     if (r := words_rx(rk.get("missing_credentials", []))) and re.search(r + r"\b", text, re.I):

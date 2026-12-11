@@ -10,6 +10,8 @@ Rules (all from targets.json):
 - location must match `locations_include`
 After a change to targets.json, ads seen in the last 14 days (`--rejudge DAYS`, 0 = off) that were rejected under the
 older targets are judged again with today's new ads, so widening a track also reaches ads already in jobs.db.
+Before the shortlist cap, direct matches take turns by track (highest rank_adjust first), so no track is starved;
+within a track, keyword overlap in the listing first, off-field titles last, newer ads on ties.
 Shortlisted jobs get their full description (the source's detail(): LinkedIn guest page, SEEK GraphQL...; one request
 each, spaced) and are re-judged. Company feeds (greenhouse, lever, ashby) already carry it: no request.
 Generic titles that a track's `description_include` could still claim are read too, best keyword overlap first, at most
@@ -69,6 +71,66 @@ def hits(text: str, targets: dict[str, Any], words: bool = False) -> int:
 
 def ad_text(j: dict[str, Any]) -> str:
     return " ".join([j.get("title", ""), j.get("teaser", ""), " ".join(j.get("bullets", [])), j.get("description", "")])
+
+
+def words_rx(words: list[str]) -> str | None:
+    return r"\b(" + "|".join(re.escape(w) for w in words) + r")" if words else None
+
+
+OFF_FIELD_PENALTY = 18
+
+
+def off_field_title_rx(targets: dict[str, Any]) -> re.Pattern[str] | None:
+    ranking = targets.get("ranking") or {}
+    if pattern := words_rx(ranking.get("off_field", [])):
+        return re.compile(pattern + r"\w*\b", re.I)
+    return None
+
+
+def shortlist_priority(job: dict[str, Any], track: dict[str, Any],
+                       off_field: re.Pattern[str] | None) -> int:
+    """How well a direct match fits its own track, from what the listing shows before the full ad is read."""
+    title = job.get("title", "")
+    listing = " ".join([title, job.get("teaser", ""), " ".join(job.get("bullets", []))])
+    penalty = OFF_FIELD_PENALTY if off_field and off_field.search(title) else 0
+    return hits(listing, {"tracks": [track]}) - penalty
+
+
+def listing_shown(job: dict[str, Any]) -> bool:
+    return bool(job.get("teaser") or job.get("bullets"))
+
+
+def rank_of(track: dict[str, Any]) -> int:
+    try:
+        return int(track.get("rank_adjust") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def cap_order(direct: list[tuple[dict[str, Any], str | None, str]],
+              targets: dict[str, Any]) -> list[tuple[dict[str, Any], str | None, str]]:
+    """Order direct matches for the shortlist cap: tracks take turns, highest rank_adjust first (targets order breaks
+    ties), so a low-priority track still gets slots instead of being starved; within a track, best listing fit first,
+    off-field titles last, newer ads on ties (the input is newest first and the sorts are stable)."""
+    tracks = {t["id"]: t for t in targets["tracks"]}
+    off_field = off_field_title_rx(targets)
+    groups: dict[str, list[tuple[dict[str, Any], str | None, str]]] = {}
+    for row in direct:
+        if row[1]:
+            groups.setdefault(row[1], []).append(row)
+    for rows in groups.values():
+        score = {id(r): shortlist_priority(r[0], tracks[r[1]], off_field) for r in rows}
+        # A bare listing (LinkedIn search shows only the title) would always lose to one with a teaser: give it the
+        # track's median listing score instead, keeping its own off-field penalty.
+        shown = sorted(score[id(r)] for r in rows if listing_shown(r[0]))
+        median = shown[len(shown) // 2] if shown else 0
+        for r in rows:
+            if not listing_shown(r[0]):
+                score[id(r)] += median
+        rows.sort(key=lambda r: score[id(r)], reverse=True)
+    queues = [groups[t["id"]] for t in sorted(targets["tracks"], key=rank_of, reverse=True) if t["id"] in groups]
+    ordered = [q[i] for i in range(max(map(len, queues), default=0)) for q in queues if i < len(q)]
+    return ordered + [row for row in direct if not row[1]]
 
 
 def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
@@ -303,6 +365,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
             maybes.append(j)
         else:
             direct.append((j, track, why))
+    direct = cap_order(direct, targets)
     for j, track, why in direct:                                # titles that already match a track: no reading budget
         if track and len(short) < max_n:
             if not j.get("description") and j["platform"] in readers:
