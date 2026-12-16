@@ -24,20 +24,23 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import methods
 import passphrase as credentials
 from common import ROOT, HARNESS_VERSION, cand_dir, load_intake, now_iso, read_json
 
-CODE_FILES = ("scripts/gates.py", "scripts/apply.py", "apply/apply_seek.js", "scripts/browser.py", "apply/harness_browser.js")
+OLD_FILES = ("scripts/gates.py", "scripts/apply.py", "apply/apply_seek.js", "scripts/browser.py", "apply/harness_browser.js")
 
-TYPES = ("master-docs", "profile-changes", "go-live", "targets", "report")
+CODE_FILES = OLD_FILES + ("scripts/methods.py", "scripts/run_daily.py", "scripts/schedule.py", "scripts/tracker.py", "hooks/gate.py")
+RISK_TYPES = tuple(r["approval"] for r in methods.catalog() if r["approval"])
+TYPES = RISK_TYPES + ("master-docs", "profile-changes", "go-live", "targets", "report")
 AGENT_OK = {"master-docs", "profile-changes", "go-live", "targets", "report"}  # agent signs ONLY after an explicit OK in
                                                                      # chat, recording the user's exact words in --note
 
 
 def human_floor() -> set[str]:
-    """Types only a person can sign. Default: go-live. An owner who wants to approve everything from the chat sets
+    """Risk approvals always need a person. Default additional type: go-live. An owner who wants to approve everything from the chat sets
     JOB_HUMAN_SIGN="" (or a comma list) in their environment."""
-    return {t for t in os.environ.get("JOB_HUMAN_SIGN", "go-live").split(",") if t}
+    return set(RISK_TYPES) | {t for t in os.environ.get("JOB_HUMAN_SIGN", "go-live").split(",") if t}
 
 
 def adir(slug: str) -> Path:
@@ -51,7 +54,7 @@ def sha(path: Path) -> str:
 
 
 def load_all(slug: str) -> list[dict[str, Any]]:
-    return [read_json(p) | {"_path": str(p)} for p in sorted(adir(slug).glob("*.json"))]
+    return [read_json(p) | {"_path": str(p)} for p in sorted((cand_dir(slug) / "approvals").glob("*.json"))]
 
 
 def find(slug: str, gid: str) -> dict[str, Any]:
@@ -59,6 +62,41 @@ def find(slug: str, gid: str) -> dict[str, Any]:
         if g["id"] == gid:
             return g
     raise SystemExit(f"Approval '{gid}' not found. `job gate list {slug}`")
+
+
+# Historical SEEK consent only. This fingerprint never authorises current code.
+OLD_HASHES = {
+    "apply/apply_seek.js": "6519939b2db3ce96ad4ea200874a7ea5b2c59a4d4070d0aca8e90f465f76be6c",
+    "scripts/browser.py": "5aff7b260e8b31117a93b1eae2d044a4f6f3ce2d6369b6bb4fde4df0d15df1ba",
+    "apply/harness_browser.js": "fd19d5c95d6a190ffbd95dd7df9ebd615763cc9734f9d4c41821fe8c52078cf8",
+    "scripts/gates.py": "ffaebadd8e74414be4692536c938649a552cf76cd5b23801c86780eef3e6cc43",
+    "scripts/apply.py": "e438cad8b2dc400cb607b4f9e578b89b24c8c2614440cac2eaea30f755bddbe2",
+}
+
+
+def compatible_upgrade(code: dict[str, str]) -> bool:
+    """The code seal of a go-live signed under 0.12.1, before this release. That signature stays evidence of consent."""
+    return bool(code) and code == OLD_HASHES
+
+
+def risk_decision(g):
+    if g["status"] == "signed":
+        return True
+    if g["status"] != "rejected":
+        return False
+    # Older versions marked replaced requests as rejected.
+    note = g.get("rejected", {}).get("note", "")
+    return bool(g.get("signed_by") or g.get("explicit_rejection")
+                or not re.fullmatch(re.escape("superseded by " + g["type"]) + r"-\d+", note))
+
+
+def legacy_seek_consent(slug, approval):
+    records = load_all(slug)
+    if any(g["type"] == approval and risk_decision(g) for g in records):
+        return False
+    return any(g["type"] == "go-live" and g["status"] == "signed"
+               and ("code" not in g or g["code"] == OLD_HASHES)
+               and human_signature_ok(g) for g in records)
 
 
 def seals_ok(slug: str, g: dict[str, Any]) -> tuple[bool, list[str]]:
@@ -73,10 +111,15 @@ def seals_ok(slug: str, g: dict[str, Any]) -> tuple[bool, list[str]]:
     return (not broken), broken
 
 
-def valid_approval(slug: str, typ: str) -> tuple[bool, str]:
-    if typ in human_floor():
+def valid_approval(slug: str, typ: str, *, readonly: bool = False) -> tuple[bool, str]:
+    if not readonly and typ in human_floor():
         legacy_snapshot()                    # before anything new can be written: legacy signatures are frozen here
-    signed = [g for g in load_all(slug) if g["type"] == typ and g["status"] == "signed"]
+    records = [g for g in load_all(slug) if g["type"] == typ]
+    signed = [g for g in records if g["status"] == "signed"]
+    if typ in RISK_TYPES:
+        decided = [g for g in records if risk_decision(g)]
+        latest = max(decided, key=lambda g: int(g["id"].rsplit("-", 1)[1]), default=None)
+        signed = [latest] if latest and latest["status"] == "signed" and latest.get("candidate") == slug else []
     if not signed:
         return False, f"no signed '{typ}' approval"
     g = signed[-1]
@@ -94,6 +137,8 @@ def request(slug: str, typ: str, files: list[str], description: str) -> str:
     date = now_iso()
     hashes = {f: sha(base / f) for f in files}
     code = {"code": {f: sha(ROOT / f) for f in CODE_FILES}} if typ == "go-live" else {}
+    if typ in RISK_TYPES:
+        code = {"candidate": slug}
     previous = [g for g in load_all(slug) if g["type"] == typ]
     gid = f"{typ}-{len(previous) + 1:02d}"
     write({"_path": str(adir(slug) / f"{date[:10]}-{gid}.json"), "id": gid, "type": typ, "status": "pending",
@@ -101,7 +146,7 @@ def request(slug: str, typ: str, files: list[str], description: str) -> str:
            "signed_by": None} | code)
     for old in previous:
         if old["status"] == "pending":
-            old.update(status="rejected", rejected={"note": f"superseded by {gid}", "date": date})
+            old.update(status="superseded" if typ in RISK_TYPES else "rejected", rejected={"note": f"superseded by {gid}", "date": date})
             write(old)
     return gid
 
@@ -157,7 +202,11 @@ def checklist(slug: str, g: dict[str, Any]) -> str:
     for f, h in g["files"].items():
         state = "unchanged" if (base / f).is_file() and sha(base / f) == h else "CHANGED since request" if (base / f).exists() else "MISSING"
         lines.append(f"  {'✓' if state == 'unchanged' else '✗'} {f}: {state}")
-    if "code" in g:
+    if g["type"] in RISK_TYPES:
+        lines.append("Account risk: automation is not permitted and may lead to account restrictions.")
+    if compatible_upgrade(g.get("code", {})):
+        lines.append("Verified code upgrade from 0.12.1 (original signature retained).")
+    elif "code" in g:
         lines.append("Sealed harness code:")
         for f, h in g["code"].items():
             unchanged = (ROOT / f).is_file() and sha(ROOT / f) == h
@@ -173,6 +222,8 @@ def signature_mac(g: dict[str, Any], date: str, *, create: bool = False) -> str:
     fields = {k: g[k] for k in ("id", "type", "files")}
     if "code" in g:
         fields["code"] = g["code"]
+    if g["type"] in RISK_TYPES:
+        fields["candidate"] = g["candidate"]
     payload = json.dumps(fields | {"date": date}, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hmac.new(credentials.sign_key(create=create), payload, "sha256").hexdigest()
 
@@ -190,10 +241,9 @@ def legacy_trusted(g: dict[str, Any]) -> bool:
     """A human signature from before the passphrase (no mac) counts only if it existed when this version first ran.
     The list is written once into the private folder, which an agent sandboxed to the data folder cannot write; an
     approval forged later in approvals/ is not on it."""
-    f = legacy_snapshot()
     try:
-        known = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        known = json.loads(legacy_snapshot().read_text(encoding="utf-8"))
+    except (OSError, ValueError):                # also a private folder this process cannot write: fail closed
         return False
     slug = Path(g.get("_path", "")).parent.parent.name
     return known.get(f"{slug}/{g.get('id')}") == canonical(g)
@@ -222,7 +272,9 @@ def human_signature_ok(g: dict[str, Any]) -> bool:
     if signed.get("by") != "human":
         return False
     if "mac" not in signed:
-        return signed.get("method") != "passphrase" and legacy_trusted(g)
+        # Read-only callers (job methods, doctor, the panel) freeze the legacy list too, once: an old signature
+        # would otherwise show as unsigned until the first apply, and a person's SEEK consent must not flicker.
+        return g["type"] not in RISK_TYPES and signed.get("method") != "passphrase" and legacy_trusted(g)
     try:
         return hmac.compare_digest(signed["mac"], signature_mac(g, signed["date"]))
     except (OSError, KeyError, TypeError, ValueError):
@@ -238,6 +290,8 @@ def pending(slug: str, gid: str) -> dict[str, Any]:
 
 def signable(slug: str, gid: str) -> dict[str, Any]:
     g = pending(slug, gid)
+    if g["type"] in RISK_TYPES and g.get("candidate") != slug:
+        raise SystemExit("Risk approval belongs to another candidate.")
     ok, broken = seals_ok(slug, g)
     if not ok:
         raise SystemExit(f"Seal already broken ({', '.join(broken)}). Request a new approval.")
@@ -278,9 +332,20 @@ def sign(slug: str, gid: str, by_agent: bool, note: str) -> None:
     print(f"✅ {gid} signed")
 
 
-def reject(slug: str, gid: str, note: str, *, pending_only: bool = False) -> None:
+def reject(slug: str, gid: str, note: str, *, pending_only: bool = False, passphrase: str | None = None,
+           via: str = "") -> None:
+    """Declining or revoking. A risk approval (riesgo-*) is the person's own decision both ways: rejecting one
+    needs their passphrase, exactly like granting it, so an agent cannot switch a person's consent off."""
     g = pending(slug, gid) if pending_only else find(slug, gid)
-    g.update(status="rejected", rejected={"note": note, "date": now_iso()})
+    rejected = {"note": note, "date": now_iso()}
+    if g["type"] in RISK_TYPES:
+        if via not in ("terminal", "panel") or not isinstance(passphrase, str):
+            raise credentials.Refused("incorrect", "Rejecting a risk approval needs the person's passphrase "
+                                                   "(local panel or their own terminal).")
+        if not credentials.verify(passphrase):
+            raise credentials.Refused("incorrect", "Incorrect passphrase.")
+        rejected |= {"by": "human", "via": via}
+    g.update(status="rejected", explicit_rejection=True, rejected=rejected)
     write(g)
 
 
@@ -289,7 +354,7 @@ def main() -> None:
     ap.add_argument("slug")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("request"); p.add_argument("--type", required=True, choices=TYPES)
-    p.add_argument("--files", nargs="+", required=True); p.add_argument("--description", required=True)
+    p.add_argument("--files", nargs="+", default=[]); p.add_argument("--description", required=True)
     sub.add_parser("list"); sub.add_parser("verify")
     p = sub.add_parser("review"); p.add_argument("id")
     p = sub.add_parser("sign"); p.add_argument("id"); p.add_argument("--by-agent", action="store_true")
@@ -298,6 +363,8 @@ def main() -> None:
     a = ap.parse_args()
 
     if a.cmd == "request":
+        if not a.files and a.type not in RISK_TYPES:
+            ap.error("--files required for this approval")
         gid = request(a.slug, a.type, a.files, a.description)
         print(f"Requested {gid}. The person reviews with `job review {a.slug} {gid}` and signs with `job sign {a.slug} {gid}`.")
     elif a.cmd == "list":
@@ -315,7 +382,15 @@ def main() -> None:
     elif a.cmd == "sign":
         sign(a.slug, a.id, a.by_agent, a.note)
     elif a.cmd == "reject":
-        reject(a.slug, a.id, a.note); print("rejected")
+        passphrase, via = None, ""
+        if find(a.slug, a.id)["type"] in RISK_TYPES:
+            if not sys.stdin.isatty():
+                raise SystemExit("Only the person can reject a risk approval: use the local panel's Profile → Approvals "
+                                 "or run this in your own interactive terminal.")
+            if not credentials.configured():
+                raise SystemExit("Set your passphrase in your own terminal first.")
+            passphrase, via = getpass("Passphrase: "), "terminal"
+        reject(a.slug, a.id, a.note, passphrase=passphrase, via=via); print("rejected")
 
 
 if __name__ == "__main__":

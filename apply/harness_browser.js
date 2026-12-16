@@ -1,5 +1,7 @@
 // Private JSON-lines helper for scripts/browser.py. The public API never accepts selectors or code.
 const readline = require("node:readline");
+const { execFileSync } = require("node:child_process");
+const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 
@@ -17,14 +19,17 @@ let context, page, registry, folder, screenshotDir;
 let shot = 0;
 let generation = 0;
 
-function permitted(url, write = false) {
+function permitted(url, write = false, linkedinKey = null) {
   if (fixture && url === fixture) return;
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
     throw new Error("Only HTTPS page URLs without credentials are allowed.");
   }
   if (write && /(^|\.)linkedin\.com\.?$/i.test(parsed.hostname)) {
-    throw new Error("LinkedIn is read-only. Paste proposed changes yourself on LinkedIn.");
+    const job = parsed.pathname.match(/^\/jobs\/view\/(?:[\w-]+-)?([0-9]+)\/?$/);
+    if (!job || !["www.linkedin.com", "linkedin.com"].includes(parsed.host) || linkedinKey !== "linkedin:" + job[1]) {
+      throw new Error("Only tracked LinkedIn Easy Apply forms can be edited.");
+    }
   }
 }
 
@@ -92,6 +97,27 @@ async function elements() {
         .replace(/\s+/g, " ").trim().slice(0, 240);
       const visible = node => node.getClientRects().length > 0
         && getComputedStyle(node).visibility === "visible";
+      function challenge() {
+        const prompt = /captcha|anti[- ]?bot|bot (?:check|detection)|security (?:check|verification|challenge|prompt)|verify (?:your|you|that)|verification (?:code|required|prompt)|identity verification|two[- ](?:step|factor) verification|one.time (?:code|password)|please (?:sign in|log in)|prove you|are you (?:a )?(?:human|robot)|^(?:sign in|log in|login)(?: to .*)?$|inicia sesión|verifica tu identidad|código de verificación/im;
+        return /\/(?:login|checkpoint|challenge|authwall)\b/i.test(location.pathname)
+          || prompt.test(document.body.innerText)
+          || Array.from(document.querySelectorAll('input[type=password],input[autocomplete=one-time-code],iframe,[id*="captcha" i], [class*="captcha" i]'))
+            .some(item => visible(item) && (item.localName !== "iframe" || /captcha|challenge|verification|arkose|turnstile/i.test(item.src + item.title)));
+      }
+      function easyControl(node, sending) {
+        const modal = node.closest('.jobs-easy-apply-modal,.jobs-easy-apply-content,[data-test-modal-id="easy-apply-modal"]');
+        const name = label(node);
+        if (sending) return !!modal && node.matches('button,input[type=submit]') &&
+          /^(?:submit application|enviar solicitud)$/i.test(name);
+        if (!modal) return node.matches("button") &&
+          /^(?:easy apply|solicitud sencilla)(?: to .*)?$/i.test(clean(node.innerText) || name);
+        if (node.matches("a")) return false;
+        if (node.matches("button,[role=button],input[type=button]")) {
+          return /^(?:next|continue|review(?: your application)?|back|edit|previous|siguiente|continuar|revisar|atrás|editar)$/i
+            .test(clean(node.innerText) || name);
+        }
+        return !/\b(?:submit|send|finish|enviar|finalizar)\b/i.test(name);
+      }
       const id = node => {
         if (!ids.has(node)) ids.set(node, `${generation}:${++next}`);
         indexed.set(ids.get(node), node);
@@ -124,7 +150,8 @@ async function elements() {
           || Array.from(form.querySelectorAll("h1,h2,h3,legend")).some(item =>
             visible(item) && /^(?:final step|review(?: your)? application|confirm(?: your)? application)$/i.test(clean(item.innerText)))));
         const sends = /\b(?:submit|send|apply now|finish|confirm (?:your )?application)\b/i;
-        const submit = /^(submit|image)$/.test(type) || Boolean(clickable &&
+        const submit = (/(^|\.)linkedin\.com$/i.test(location.hostname) && easyControl(node, true))
+          || /^(submit|image)$/.test(type) || Boolean(clickable &&
           (sends.test(name) || sends.test(clean(node.innerText)) || sends.test(clean(node.value))
             || /\/(?:submit|send|finish)(?:\b|$)/i.test(node.href || "")
             || (lastStep && !/^(?:back|previous|cancel|edit\b.*)$/i.test(name))));
@@ -154,6 +181,8 @@ async function elements() {
         configurable: true, value: event => {
           const node = event.composedPath().find(item => item instanceof Element && item.matches(selector));
           if (!node) return false;
+          if (/(^|\.)linkedin\.com$/i.test(location.hostname) &&
+              (challenge() || !easyControl(node, node === submitter))) return true;
           return (describe(node).submit && node !== submitter) ||
             (node.localName === "a" && !/^https:/i.test(node.href) && node.href !== location.href);
         },
@@ -163,9 +192,14 @@ async function elements() {
           .map(node => clean(node.innerText || node.validationMessage)).filter(Boolean).slice(0, 40);
       }
       return {
+        challenge, easyControl,
         snapshot: () => {
           for (const [key, node] of indexed) if (!node.isConnected) indexed.delete(key);
           const nodes = Array.from(document.querySelectorAll(selector)).filter(visible);
+          if (/(^|\.)linkedin\.com$/i.test(location.hostname)) {
+            const modal = document.querySelector('.jobs-easy-apply-modal,.jobs-easy-apply-content,[data-test-modal-id="easy-apply-modal"]');
+            if (modal) nodes.sort((a, b) => Number(modal.contains(b)) - Number(modal.contains(a)));
+          }
           return {
             url: location.href, elements: nodes.slice(0, 120).map(describe), truncated: nodes.length > 120,
             headings: visibleText("h1,h2,h3,h4,h5,h6,[role=heading]"),
@@ -239,7 +273,7 @@ async function choose(node, control, option) {
   }
 }
 
-async function typeahead(node, control, value, current) {
+async function typeahead(node, control, value, current, linkedinKey) {
   await fill(node, control, value);
   if (!value.trim()) throw new Error("Enter text to search for a suggestion.");
   const bound = await node.evaluate(item => item.getAttribute("aria-controls") || item.getAttribute("aria-owns"));
@@ -253,11 +287,12 @@ async function typeahead(node, control, value, current) {
   const exact = labels.filter(label => label.toLowerCase() === needle);
   const matches = exact.length ? exact : labels.filter(label => label.toLowerCase().startsWith(needle));
   if (matches.length !== 1) return { selected: null, candidates: labels.slice(0, 40) };
-  permitted(page.url(), true);
+  permitted(page.url(), true, linkedinKey);
   if (page.url() !== current) throw new Error("The page changed. Take a new snapshot.");
   const option = lists.getByRole("option", { name: matches[0], exact: true });
   const candidate = await option.elementHandle();
   try {
+    if (linkedinKey) await checkChallenge();
     const info = await (await elements()).evaluate((api, item) => api.describe(item), candidate);
     if (!info || info.submit) throw new Error("Suggestion looks like a submit control.");
     await candidate.click();
@@ -267,48 +302,105 @@ async function typeahead(node, control, value, current) {
   return { selected: matches[0] };
 }
 
-async function hasConfirmation() {
+async function hasConfirmation(linkedinKey) {
   const text = await page.locator("body").innerText({ timeout: 1500 });
-  return text.split(/\n/).some(line => confirmation.test(line.trim()));
+  return text.split(/\n/).map(line => line.trim()).find(line => confirmation.test(line) ||
+    (linkedinKey && /^(?:your application was sent to .+|application sent to .+|solicitud enviada(?: a .+)?)[.!]?$/i.test(line)));
 }
 
-async function send(node) {
-  if (await hasConfirmation()) throw new Error("A confirmation is already visible.");
+// Last gate before a LinkedIn click, the same idea as apply_seek.js: the Python harness decides, right now, and spends
+// the one-time permit (mode, go-live, consent, scheduled run, quota). A request that reaches this helper some other
+// way, or a missing or failing verifier, never clicks. The interpreter must be the one that issued the permit (it is
+// recorded in the permit, in the private folder), so a request cannot name a different "verifier".
+function finalGate(verify, linkedinKey) {
+  try {
+    const { python, slug, key, permit, run } = verify || {};
+    const hex = /^[a-f0-9]{64}$/;
+    if (key !== linkedinKey || typeof slug !== "string" || !hex.test(permit || "") || !hex.test(run || "")) throw new Error("incomplete");
+    if (typeof python !== "string" || !path.isAbsolute(python) || !/^python(?:w|3(?:\.\d+)?)?(?:\.exe)?$/i.test(path.basename(python))) {
+      throw new Error("untrusted interpreter");
+    }
+    if (path.basename(profile) !== slug || path.basename(path.dirname(profile)) !== "browser") throw new Error("wrong profile");
+    const digest = crypto.createHash("sha256").update(permit).digest("hex").slice(0, 16);
+    const grant = JSON.parse(require("node:fs").readFileSync(path.resolve(profile, "../../permits", slug + "-" + digest + ".json"), "utf8"));
+    if (grant.python !== python || grant.key !== key) throw new Error("wrong launcher");
+    const root = path.resolve(__dirname, "..");
+    const out = execFileSync(python, ["-E", path.join(root, "scripts/apply.py"), slug, "check", "--platform", "linkedin",
+      "--key", key, "--permit=" + permit, "--consume"], {
+      cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30000,
+      env: { ...process.env, HARNESS_LINKEDIN_RUN: run },
+    });
+    const reply = JSON.parse(out.trim().split("\n").pop());
+    return reply.ok === true ? { ok: true } : { ok: false, why: String(reply.why || "refused").slice(0, 300) };
+  } catch {
+    return { ok: false, why: "the harness check could not run" };
+  }
+}
+
+async function send(node, linkedinKey, verify) {
+  if (await hasConfirmation(linkedinKey)) throw new Error("A confirmation is already visible.");
+  if (linkedinKey) {
+    await checkChallenge();
+    const gate = finalGate(verify, linkedinKey);
+    if (!gate.ok) return { refused: true, why: gate.why };      // nothing was clicked
+  }
   await node.click({ timeout: 5000 });
   for (let i = 0; i < 15; i++) {
-    if (await hasConfirmation()) return { confirmed: true, url: page.url() };
+    if (linkedinKey) {
+      await checkChallenge();
+      permitted(page.url(), true, linkedinKey);
+    }
+    const message = await hasConfirmation(linkedinKey);
+    if (message) return { confirmed: true, url: page.url(), confirmation: message.slice(0, 240) };
     await wait(300);
   }
   return { confirmed: false, url: page.url() };
 }
 
-async function act({ command, id, expected_url, value, option, on, path: file }) {
-  permitted(page.url(), true);
+async function checkChallenge() {
+  if (await (await elements()).evaluate(api => api.challenge())) {
+    throw new Error("Login, CAPTCHA or verification detected. Stop and hand back to the person.");
+  }
+}
+
+async function act({ command, id, expected_url, value, option, on, path: file, linkedin_key: linkedinKey, verify }) {
+  permitted(page.url(), true, linkedinKey);
   if (page.url() !== expected_url) throw new Error("The page changed. Take a new snapshot.");
+  if (linkedinKey) await checkChallenge();
   const { state, node } = await target(id);
   try {
     if (command !== "preflight") await pace();
-    permitted(page.url(), true);
+    permitted(page.url(), true, linkedinKey);
     if (page.url() !== expected_url) throw new Error("The page changed. Take a new snapshot.");
     const control = await state.evaluate((api, item) => api.describe(item), node);
     if (!control || control.disabled) throw new Error("Control is unavailable. Take a new snapshot.");
-    if (command === "submit" || command === "preflight") {
+    const sending = command === "submit" || command === "preflight";
+    if (linkedinKey) {
+      await checkChallenge();
+      if (!await state.evaluate((api, { item, sending }) => api.easyControl(item, sending), { item: node, sending })) {
+        throw new Error("Expected a LinkedIn Easy Apply control. Stop at review.");
+      }
+    }
+    if (sending) {
       if (!control.submit) throw new Error("This control does not look like a submit control.");
       if (command === "preflight") {
-        if (await hasConfirmation()) throw new Error("A confirmation is already visible.");
+        if (await hasConfirmation(linkedinKey)) throw new Error("A confirmation is already visible.");
         return { ok: true };
       }
       await state.evaluate((api, item) => api.allowSubmit(item), node);
-      try { return await send(node); }
+      try { return await send(node, linkedinKey, verify); }
       finally { await state.evaluate(api => api.allowSubmit(null)).catch(() => {}); }
     }
     if (control.submit) throw new Error("Submit controls require browser_submit.");
     if (command === "click" && control.tag === "a") {
       permitted(await node.evaluate(item => item.href), true);
     }
+    if (linkedinKey && command === "check" && on && /(?:headline|current employer|update my profile|titular|empleador actual)/i.test(control.label)) {
+      throw new Error("Leave LinkedIn profile changes unticked.");
+    }
     if (command === "fill") await fill(node, control, value);
     else if (command === "choose") await choose(node, control, option);
-    else if (command === "typeahead") return await typeahead(node, control, value, expected_url);
+    else if (command === "typeahead") return await typeahead(node, control, value, expected_url, linkedinKey);
     else if (command === "check" && control.type === "checkbox") await node.setChecked(on);
     else if (command === "upload" && control.type === "file") await node.setInputFiles(file);
     else if (command === "click" && control.clickable) await node.click();

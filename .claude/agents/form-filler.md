@@ -15,7 +15,7 @@ Flow
 1. Open the job. Read the full description once (extract only the description element). If it requires citizenship/PR/clearance or something the candidate lacks → stop: `manual-review` with the reason.
 2. **Click Apply, always.** Never decide from the job page, the employer's name or the address which kind of form it is: the apply step is what tells. A portal's job page often differs from what opens after Apply.
    - SEEK "Quick apply": choose uploaded resumé = the tailored CV; cover letter = the tailored letter; employer questions; review page.
-   - LinkedIn "Easy Apply": contact info pre-filled (check phone/email match intake), upload CV, questions, review.
+   - LinkedIn Easy Apply: verify phone/email, upload CV, type into typeaheads, verify selections and untick changes to current employer or headline. Stop at review in Chrome, even in live mode. Only the parent’s MCP `browser_submit` can send in a scheduled easy/full run with signed `riesgo-linkedin-easy-apply`, go-live, quota and a permit for this job. Hand any login, CAPTCHA, anti-bot or verification prompt to the person immediately. Never bypass it.
    - Anything that leaves the portal (LinkedIn "Apply" opens a new tab, SEEK "Apply" opens the employer's site): follow the probe below.
 3. **Probe an employer's site.** After the click:
    a. A cookie banner over the page: open its preferences, leave the optional categories off, confirm, go on. It is not a reason to stop.
@@ -28,7 +28,7 @@ Flow
 4. Fill the form. Questions: match each to answers.json by its words, or `job answer <slug> --question ...`. Sensitive answers (visa, work rights) only in a field that explicitly asks, and only from answers.json. No answer, ambiguous, free-text essay, or selection criteria → leave the field empty and stop at the review page with `manual-review` listing the exact questions (`job answer <slug> gaps` shows which common ones are still unanswered). Consent boxes that belong to this application (privacy policy, terms): tick them in live mode only; in dry-run leave them and say so in the note.
 5. Final step:
    - dry-run: leave everything filled on the review page, do NOT click submit (the hook blocks it anyway). Outcome `dry-run`.
-   - live: click the final submit once, confirm the success message. Outcome `submitted`.
+   - live, except LinkedIn: click the final submit once, confirm the success message. Outcome `submitted`.
 6. Never: delete anything, message recruiters. Each of these → `manual-review`.
 
 Return JSON: `{"key":..., "outcome":"dry-run|submitted|manual-review|failed", "gate":"open|login|captcha|blocked|", "host":"...", "note":"...", "questions_unanswered":[...]}`.

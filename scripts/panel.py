@@ -1118,7 +1118,7 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
-LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
+LOCAL_ACTIONS = ("/request-risk", "/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
 REVIEW_GETS = ("/api/review", "/api/proposal", "/api/document", "/api/ai", "/api/guide", "/doc")
 REVIEW_POSTS = ("/comment", "/comment-resolve", "/proposal-approve", "/proposal-changes", "/answer", "/ai-app", "/agent-mode")
 CHECKS_LOCK = threading.Lock()
@@ -1284,6 +1284,7 @@ def set_panel_mode(slug: str, body: dict[str, Any]) -> dict[str, Any]:
 def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[str, Any]:
     import gates
 
+    import methods
     records = list(reversed(gates.load_all(slug)))
     pending = [g for g in records if g["status"] == "pending"]
     if summary:
@@ -1300,7 +1301,11 @@ def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[s
                           "seal_ok": ok, "broken": broken, "rejected": g.get("rejected"),
                           "signed_by": {k: signed[k] for k in ("by", "method", "via", "date", "harness_version")
                                         if k in signed}})
-    return {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
+    try:
+        policy = {"methods": methods.effective(slug)}
+    except SystemExit as exc:
+        policy = {"methods_error": str(exc)}
+    return policy | {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
             "passphrase_set": credentials.configured()}
 
 
@@ -1496,7 +1501,9 @@ class Handler(BaseHTTPRequestHandler):
                 if signing:
                     gates.sign_with_passphrase(slug, gid, value, "panel")
                 else:
-                    gates.reject(slug, gid, value, pending_only=True)
+                    phrase = body.get("passphrase")
+                    gates.reject(slug, gid, value, pending_only=True, via="panel",
+                                 passphrase=phrase if isinstance(phrase, str) else None)
         except credentials.Refused as e:
             return self.json({"ok": False, "reason": e.reason, "error": str(e)},
                              {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
@@ -1638,6 +1645,15 @@ class Handler(BaseHTTPRequestHandler):
         slug, key = body.get("slug"), body.get("key")
         if slug not in list_candidates():
             return self.send(404, b"unknown candidate")
+        if self.path == "/request-risk":
+            import gates
+            import methods
+            typ = body.get("type")
+            if not any(r["approval"] == typ and typ and r["implemented"] for r in methods.catalog()):
+                return self.json({"ok": False, "reason": "input"}, 400)
+            with WRITE:
+                gid = gates.request(slug, typ, [], "Account risk / Riesgo de cuenta: " + typ)
+            return self.json({"ok": True, "id": gid})
         if self.path in ("/sign", "/reject"):
             return self.post_approval(slug, body)
         try:

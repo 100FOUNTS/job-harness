@@ -36,6 +36,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Optional Gumtree Jobs Australia searches and listing checks. Gumtree requires written permission for scraping. Applications stay manual through a Gumtree account.
 - Import Indeed, Jora and Jobs by Workable connector results before triage via `job import` or the `import_jobs` MCP tool. The assistant searches and the harness records sightings offline.
 
+- [LinkedIn Easy Apply](docs/METHODS.md) can submit prepared jobs through the scheduled MCP browser with personal risk consent, go-live, a job-specific permit and quota. Off by default. Login and verification prompts return to the person.
+- [Per-person access methods](docs/METHODS.md) in `job methods`, `job doctor` and the bilingual panel. Discovery skips disabled searches. Scripted SEEK Quick Apply requires personal risk consent, with compatibility for existing valid go-live approvals when settings are absent.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

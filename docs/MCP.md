@@ -93,9 +93,9 @@ Install Playwright with `job setup --apply-tools`. The browser tools use the sam
 | `browser_submit` | `key`, `id` | Send only for the job key and site bound by `browser_open`, with an intact go-live, remaining quota and an unused send permit. |
 | `browser_close` | | Close the session and release the profile. |
 
-LinkedIn supports opening and reading pages. Paste any changes yourself and leave the notification and sharing options unticked. The tools inspect the main page. Forms built inside iframes, shadow DOM or separate windows may need the person to complete them.
+LinkedIn allows edits only inside a tracked [Easy Apply](METHODS.md) flow. Open the canonical job URL with its key. Leave profile changes, sharing and notifications unticked. Stop at review unless the scheduled agent has the job permit, signed `riesgo-linkedin-easy-apply`, intact go-live, easy/full mode and quota. Hand login, CAPTCHA, anti-bot and verification prompts to the person. The tools inspect the main page. Forms built inside iframes, shadow DOM or separate windows may need the person to complete them.
 
-A normal MCP session has no send permit. The tool uses a one-time `JOB_SUBMIT_PERMIT` provided by the person's authorized run. The harness records a confirmed send as `submitted` and an uncertain send as `manual-review`. Check the employer site after an uncertain send. Treat screenshots as part of the candidate's application data, since they can show personal information.
+A normal MCP session has no send permit. SEEK uses a one-time `JOB_SUBMIT_PERMIT`. LinkedIn permits are scoped to one prepared job and expire when the agent exits or after two hours, whichever comes first. The harness records a confirmed send as `submitted` and an uncertain send as `manual-review`. Check the employer site after an uncertain send. Treat screenshots as part of the candidate's application data, since they can show personal information.
 
 ## Panel comments
 

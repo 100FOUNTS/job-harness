@@ -1025,6 +1025,23 @@ const TR = {
   "phase.questions.title": ["Pending questions", "Preguntas pendientes"],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
   "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
+  "methods.title": ["Access methods", "Métodos de acceso"],
+  "methods.method": ["Platform and method", "Plataforma y método"],
+  "methods.risk": ["Risk", "Riesgo"],
+  "methods.none": ["None", "Ninguno"],
+  "methods.account": ["Account", "Cuenta"],
+  "methods.ip": ["IP", "IP"],
+  "methods.enabled": ["Enabled", "Activo"],
+  "methods.disabled": ["Disabled", "Inactivo"],
+  "methods.public": ["No account, access not permitted", "Sin cuenta, acceso no permitido"],
+  "methods.permitted": ["Permitted", "Permitido"],
+  "methods.settings": ["Disabled in methods.json", "Desactivado en methods.json"],
+  "methods.unimplemented": ["Unavailable", "No disponible"],
+  "methods.signed": ["Risk accepted", "Riesgo aceptado"],
+  "methods.legacy": ["Existing go-live", "Go-live anterior"],
+  "methods.unsigned": ["Personal signature required", "Requiere firma personal"],
+  "methods.request": ["Request approval", "Solicitar aprobación"],
+  "methods.warning": ["Automated use is not permitted and may restrict your account.", "El uso automatizado no está permitido y puede provocar restricciones en tu cuenta."],
   "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
   "appr.intact": ["Seal intact", "Sello intacto"],
   "appr.empty": ["No approvals yet.", "Aún no hay aprobaciones."],
@@ -2266,6 +2283,36 @@ async function refreshApprovalBadge() {
   const A = await fetchApprovals(slug, true).catch(() => null);
   if (D.slug === slug) approvalBadge(A);
 }
+function methodTable(A) {
+  if (A?.methods_error) return `<p role="alert">${esc(A.methods_error)}</p>`;
+  if (!A?.methods) return "";
+  const rows = A.methods.map(m => {
+    const request = A.can_decide && m.reason === "unsigned" &&
+      !A.approvals.some(a => a.type === m.approval && a.status === "pending");
+    return `<tr><td>${esc(m.platform)}.${esc(m.capability)} · ${esc(m.label)}</td>
+      <td>${esc(t("methods." + m.risk))}</td>
+      <td>${esc(t(m.enabled ? "methods.enabled" : "methods.disabled"))} · ${esc(t("methods." + m.reason))}
+      ${m.approval ? `<br><code>${esc(m.approval)}</code>` : ""}
+      ${request ? `<button class="btn" type="button" data-risk="${esc(m.approval)}">${esc(t("methods.request"))}</button>` : ""}</td></tr>`;
+  }).join("");
+  return `<h3>${esc(t("methods.title"))}</h3><div style="overflow:auto"><table>
+    <thead><tr><th>${esc(t("methods.method"))}</th><th>${esc(t("methods.risk"))}</th>
+    <th>${esc(t("prof.th.state"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+document.addEventListener("click", async e => {
+  const button = e.target.closest("[data-risk]");
+  if (!button) return;
+  const slug = D.slug;
+  button.disabled = true;
+  try {
+    await post("/request-risk", {type: button.dataset.risk});
+    if (slug === D.slug && S.view === "profile") { approvalFocus = true; render(); }
+  } catch {
+    button.textContent = t("appr.error");
+    button.disabled = false;
+  }
+});
+
 function approvalSection(A) {
   const items = A?.approvals.map(a => {
     const signer = a.signed_by;
@@ -2280,6 +2327,7 @@ function approvalSection(A) {
       <p role="status" class="note"></p></form>` : "";
     return `<article><h3>${esc(a.id)} <span class="tag">${esc(t("appr." + a.status))}</span></h3>
       <p>${esc(a.description)}</p>
+      ${a.type.startsWith("riesgo-") ? `<p>${esc(t("methods.warning"))}</p>` : ""}
       <span class="tag ${a.seal_ok ? "on" : ""}">${esc(t(a.seal_ok ? "appr.intact" : "appr.st.broken"))}</span>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.checklist.join("\n"))}</pre>
       ${who ? `<p>${esc(who)}</p>` : ""}
@@ -2287,6 +2335,7 @@ function approvalSection(A) {
       ${actions}</article>`;
   }).join("");
   return `<section class="panel" id="approvals" tabindex="-1"><h2>${esc(t("prof.approvals"))}</h2>
+    ${methodTable(A)}
     ${A && A.pending && (!A.can_decide || !A.passphrase_set) ? `<p>${esc(t(A.can_decide ? "appr.setup" : "appr.local"))}</p>` : ""}
     ${items || `<p>${esc(t(A ? "appr.empty" : "appr.error"))}</p>`}</section>`;
 }
@@ -2301,7 +2350,8 @@ document.addEventListener("submit", async e => {
   const slug = D.slug, sign = e.submitter?.value !== "reject";
   const password = form.querySelector('input[type="password"]');
   if (sign && !password) return;
-  const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value};
+  const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value,
+    passphrase: password ? password.value : ""};      // rejecting a risk approval needs the passphrase too
   if (password) password.value = "";
   const buttons = Array.from(form.querySelectorAll("button"));
   buttons.forEach(b => { b.disabled = true; });

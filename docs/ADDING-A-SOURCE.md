@@ -22,6 +22,7 @@ scripts/sources/
 `job doctor` lists every registered source, and what is missing for those that need a key.
 
 EthicalJobs is opt-in for personal use. Its robots.txt allows access, but §9 of its terms restricts copying and distribution. Review those terms before enabling it. Use `{"platform":"ethicaljobs","keywords":"officer","locations":["Adelaide",10],"max_pages":2}`. Each of `locations`, `categories`, `workTypes`, `sectors` and `workplaces` accepts IDs or taxonomy titles and slugs. Names cost one extra lookup. The default is two pages of 30. Listings lack posting dates, so age filtering is unavailable. Applications are manual, including the on-site email form with reCAPTCHA v3.
+See [access methods / métodos de acceso](METHODS.md) for per-person settings. The registry defaults new public feeds to a permitted `read` method named `api`. Declare a module-level `METHODS` list for a different adapter, using the fields in `scripts/methods.py`. Keep one method per capability and a unique ID per platform. The central portal declarations take precedence and are sealed with the sending code.
 
 ## The interface
 

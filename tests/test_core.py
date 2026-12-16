@@ -651,6 +651,11 @@ class TestSeekSavedResumes(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+        from test_submit_guards import accept_seek_risk
+        os.environ["JOB_CANDIDATES_DIR"] = str(Path(tmp.name) / "data/candidates")
+        (Path(os.environ["JOB_CANDIDATES_DIR"]) / "x").mkdir(parents=True)
+        accept_seek_risk("x")
+
     def run_apply(self, saved, track):
         import apply
         calls, statuses = [], []
