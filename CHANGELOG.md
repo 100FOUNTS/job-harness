@@ -6,6 +6,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+
+- Optional EthicalJobs Australia discovery with taxonomy filters, closing dates and manual application routes. Terms §9 restricts copying and distribution.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

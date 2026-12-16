@@ -14,7 +14,7 @@ The [README](../README.md) gives the short version. This page has the details of
 
 ## The daily run
 Every day, at the hour you choose, the harness:
-1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs). It uses no browser, no login and no AI.
+1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs, EthicalJobs). It uses no browser, no login and no AI.
 2. **filters** them by your rules: target titles, seniority, years asked, citizenship or clearance requirements and location. Titles match with small variations ("web developer" also finds "Web/UI Developer"). When a title is too generic, it reads the ad and keeps it if it names your core skills.
 3. **ranks** them by **fit** (your keywords found in the ad) plus **odds** (title level, years asked, fields you are not in, credentials or licences you lack, preferred places). You can move a whole track, or some titles, down or up.
 4. **prepares** up to 15 jobs: a CV and cover letter for each (docx and PDF), checked for invented figures and rule breaks.
@@ -27,6 +27,7 @@ The run then marks quiet applications as no-response, writes follow-up drafts an
 Ads it dropped stay visible in the panel, with the reason. The best near misses of the week are listed under *Maybe worth a look*, and rescuing one teaches the filter a new title.
 
 ## Finding jobs
+- **EthicalJobs** For personal use, review §9 of the terms before enabling this source. It restricts copying and distribution. Button ads lead to employer sites. Email ads use a manual form with reCAPTCHA v3 and may require a CV. `{"platform":"ethicaljobs","keywords":"officer","locations":["Adelaide",10],"max_pages":2}`
 - **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters, with an entry like `{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`. You can also add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [ADDING-A-SOURCE.md](ADDING-A-SOURCE.md).
 - **Paste a link.** Found an ad yourself? Paste its link in the panel, or its text when the page can't be read, or run `job addlink <slug> <url>`. It is scored, gets a CV and cover letter and lands in *To apply*. If your rules would have dropped it, you are told why.
 
