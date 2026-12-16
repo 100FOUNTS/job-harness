@@ -204,13 +204,18 @@ def followups(slug: str, days: int = 10) -> list[dict[str, Any]]:
     return out
 
 
+def reached_interview(app: dict[str, Any]) -> bool:
+    stages = ("interview", "offer", "hired")
+    return app["status"] in stages or any(h["status"] in stages for h in app.get("history", []))
+
+
 def calibrate(slug: str) -> dict[str, Any]:
     """Interview rate by fit band, track and platform, over applications with a known outcome. Advisory only:
     under ~10 outcomes the numbers mean little, and nothing here changes targets.json by itself."""
     done = [a for a in load(slug) if a["status"] in OUTCOMES or a["status"] in SENT]
     quiet_since = (date.today() - timedelta(days=NO_REPLY_DAYS)).isoformat()
     def row(group):
-        got = [a for a in group if any(h["status"] in ("interview", "offer", "hired") for h in a["history"])]
+        got = [a for a in group if reached_interview(a)]
         known = [a for a in group if a["status"] in OUTCOMES]
         # answered = an outcome is known, or it was sent NO_REPLY_DAYS ago and nobody replied (a silent "no")
         silent = [a for a in group if a["status"] in SENT and sent_date(a) and sent_date(a) <= quiet_since]

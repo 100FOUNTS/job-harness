@@ -189,6 +189,7 @@ Los documentos de postulación se escriben en inglés australiano (`docs_languag
 | `job panel` | El tablero local (`--lan` para el celular en casa, `--remote` por un túnel con contraseña) |
 | `job addlink <nombre> <url>` | Puntúa una oferta que encontraste tú y prepara sus documentos |
 | `job track <nombre> set <clave> <estado>` | Anota qué pasó: `applied`, `interview`, `offer`, `rejected`, ... |
+| `job sources <nombre> [--days N] [--json]` | Avisos, preselecciones exclusivas y resultados de postulaciones por plataforma. `--days` filtra los avisos por la fecha en que se vieron por primera vez. Las postulaciones incluyen todo el historial. |
 | `job gaps <nombre>` | Qué pide el mercado que tu CV no muestra |
 | `job eval <nombre>` | Si el puntaje predice entrevistas |
 | `job doctor` | Revisa el computador y las fuentes |
