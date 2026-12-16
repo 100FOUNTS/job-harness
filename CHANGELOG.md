@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

@@ -28,6 +28,7 @@ Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi
 
 ## Encontrar ofertas
 - **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
+- **Empresas que contratan en Australia.** Ejecuta `job ats-boards --niche gis` y pega una búsqueda en `searches` del perfil objetivo en `targets.json`. El [catálogo](../../reference/README.md#ats_boardsjson) recoge ofertas con ubicación australiana detectadas en las API públicas el 16 de diciembre de 2026. Las búsquedas abarcan todas las ubicaciones. En esas cinco API no encontramos portales de grandes consultoras de agua e ingeniería como GHD, Aurecon, Arup, WSP, Jacobs, Stantec y AECOM. La mayoría usa Workday, PageUp o sistemas propios. Consulta esos portales o configura alertas.
 - **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
 
 ## Ranking y filtros

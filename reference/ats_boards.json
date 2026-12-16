@@ -1,0 +1,178 @@
+[
+  {
+    "company": "Nearmap",
+    "platform": "greenhouse",
+    "token": "nearmap",
+    "niche": "gis",
+    "au_postings_seen": 4,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://boards-api.greenhouse.io/v1/boards/nearmap/jobs?content=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Culture Amp",
+    "platform": "greenhouse",
+    "token": "cultureamp",
+    "niche": "tech",
+    "au_postings_seen": 6,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://boards-api.greenhouse.io/v1/boards/cultureamp/jobs?content=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Octopus Deploy",
+    "platform": "greenhouse",
+    "token": "octopusdeploy",
+    "niche": "tech",
+    "au_postings_seen": 3,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://boards-api.greenhouse.io/v1/boards/octopusdeploy/jobs?content=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Buildkite",
+    "platform": "greenhouse",
+    "token": "buildkite",
+    "niche": "tech",
+    "au_postings_seen": 7,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://boards-api.greenhouse.io/v1/boards/buildkite/jobs?content=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Appen",
+    "platform": "greenhouse",
+    "token": "appen",
+    "niche": "tech",
+    "au_postings_seen": 1,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://boards-api.greenhouse.io/v1/boards/appen/jobs?content=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Immutable",
+    "platform": "lever",
+    "token": "immutable",
+    "niche": "tech",
+    "au_postings_seen": 3,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://api.lever.co/v0/postings/immutable?mode=json",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Deputy",
+    "platform": "lever",
+    "token": "deputy",
+    "niche": "tech",
+    "au_postings_seen": 1,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://api.lever.co/v0/postings/deputy?mode=json",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Dovetail",
+    "platform": "ashby",
+    "token": "dovetail",
+    "niche": "tech",
+    "au_postings_seen": 1,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://api.ashbyhq.com/posting-api/job-board/dovetail?includeCompensation=true",
+    "checked": "2026-12-16",
+    "note": ""
+  },
+  {
+    "company": "Airwallex",
+    "platform": "ashby",
+    "token": "airwallex",
+    "niche": "tech",
+    "au_postings_seen": 40,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://api.ashbyhq.com/posting-api/job-board/airwallex?includeCompensation=true",
+    "checked": "2026-12-16",
+    "note": "Includes multi-location roles with an Australian office."
+  },
+  {
+    "company": "Propeller Aero",
+    "platform": "workable",
+    "token": "propeller",
+    "niche": "gis",
+    "au_postings_seen": 11,
+    "au_postings_confirmed": false,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/propeller?details=true",
+    "checked": "2026-12-16",
+    "note": "au count not re-verified"
+  },
+  {
+    "company": "Canva",
+    "platform": "smartrecruiters",
+    "token": "canva",
+    "niche": "tech",
+    "au_postings_seen": 15,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://api.smartrecruiters.com/v1/companies/canva/postings?limit=100&offset=0",
+    "checked": "2026-12-16",
+    "note": "First page only (up to 100 postings)."
+  },
+  {
+    "company": "Employment Hero",
+    "platform": "workable",
+    "token": "employmenthero",
+    "niche": "tech",
+    "au_postings_seen": 0,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/employmenthero?details=true",
+    "checked": "2026-12-16",
+    "note": "No open roles at check."
+  },
+  {
+    "company": "Nearmap",
+    "platform": "workable",
+    "token": "nearmap",
+    "niche": "gis",
+    "au_postings_seen": 0,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/nearmap?details=true",
+    "checked": "2026-12-16",
+    "note": "No open roles at check. See Greenhouse for active roles."
+  },
+  {
+    "company": "SafetyCulture",
+    "platform": "workable",
+    "token": "safetyculture",
+    "niche": "tech",
+    "au_postings_seen": 0,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/safetyculture?details=true",
+    "checked": "2026-12-16",
+    "note": "No open roles at check."
+  },
+  {
+    "company": "Veris",
+    "platform": "workable",
+    "token": "veris",
+    "niche": "water-eng",
+    "au_postings_seen": 0,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/veris?details=true",
+    "checked": "2026-12-16",
+    "note": "No open roles at check."
+  },
+  {
+    "company": "Alluvium",
+    "platform": "workable",
+    "token": "alluvium",
+    "niche": "water-eng",
+    "au_postings_seen": 0,
+    "au_postings_confirmed": true,
+    "evidence_url": "https://apply.workable.com/api/v1/widget/accounts/alluvium?details=true",
+    "checked": "2026-12-16",
+    "note": "No open roles at check."
+  }
+]
