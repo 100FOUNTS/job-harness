@@ -65,7 +65,7 @@ class TestAgentMode(Base):
         settings.write_text('{"ai_app": "codex-cli"}', encoding="utf-8")
         command = [sys.executable, str(ROOT / "bin/job"), "settings", "set", "agent_mode"]
         subprocess.run([*command, "developer"], check=True, capture_output=True)
-        self.assertEqual(json.loads(settings.read_text()), {"ai_app": "codex-cli", "agent_mode": "developer"})
+        self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"ai_app": "codex-cli", "agent_mode": "developer"})
         invalid = subprocess.run([*command, "invalid"], capture_output=True)
         self.assertNotEqual(invalid.returncode, 0)
         self.assertEqual(agent_mode(), "developer")
@@ -159,7 +159,7 @@ class TestAgentStep(Base):
         self.assertIn("agent_mode is unset. Using guided mode", warning)
         self.assertIn("job settings set agent_mode developer", warning)
         self.assertEqual(second.getvalue(), "")
-        self.assertEqual(json.loads(settings.read_text()), {"ai_app": "claude-code", "agent_mode": "guided"})
+        self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"ai_app": "claude-code", "agent_mode": "guided"})
         for call in step.call_args_list:
             if call.args[1] == "agent run":
                 self.assertIn("dontAsk", call.args[2])
@@ -172,7 +172,7 @@ class TestAgentStep(Base):
                 run_daily.daily("ana", out)
                 self.assertEqual(out.getvalue(), "")
                 settings = self.data / "settings.json"
-                self.assertEqual(json.loads(settings.read_text()), {"agent_mode": value})
+                self.assertEqual(json.loads(settings.read_text(encoding="utf-8")), {"agent_mode": value})
 
     def test_daily_order_keeps_the_other_steps(self):
         labels = []

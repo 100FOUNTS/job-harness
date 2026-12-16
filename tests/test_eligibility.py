@@ -161,20 +161,20 @@ class TestTriageEndToEnd(unittest.TestCase):
         import triage
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"JOB_CANDIDATES_DIR": tmp}):
             (Path(tmp) / "ana").mkdir()
-            (Path(tmp) / "ana" / "targets.json").write_text(json.dumps(TARGETS))
+            (Path(tmp) / "ana" / "targets.json").write_text(json.dumps(TARGETS), encoding="utf-8")
             jobs = [{"key": "seek:1", "id": "1", "platform": "seek", "title": "Environmental Officer", "company": "Alpha Pty",
                      "description": "Australian citizenship or valid work rights in Australia.", "listed": "2026-12-01"},
                     {"key": "seek:2", "id": "2", "platform": "seek", "title": "Project Officer", "company": "Beta Pty",
                      "description": "Great role", "listed": "2026-12-01"}]
             record_seen("ana", jobs, "2026-12-01")
-            (Path(tmp) / "ana" / "barred.json").write_text(json.dumps({"environmental officer|alpha": "requirement excluded ('Australian citizenship')"}))
+            (Path(tmp) / "ana" / "barred.json").write_text(json.dumps({"environmental officer|alpha": "requirement excluded ('Australian citizenship')"}), encoding="utf-8")
             with connect("ana") as con:       # the old rejection, made under the older rules
                 con.execute("UPDATE jobs SET verdict='rejected', reason=\"requirement excluded ('Australian citizenship')\" WHERE key='seek:1'")
             from common import run_dir, save_json
             save_json(run_dir("ana", "2026-12-02") / "jobs.json", {"new_jobs": [jobs[0] | {"key": "seek:9"}, jobs[1]]})
             out = triage.triage("ana", "2026-12-02", 40, rejudge_days=0)
             self.assertEqual(sorted(j["key"] for j in out["shortlist"]), ["seek:2", "seek:9"])
-            self.assertNotIn("environmental officer|alpha", json.loads((Path(tmp) / "ana" / "barred.json").read_text()))
+            self.assertNotIn("environmental officer|alpha", json.loads((Path(tmp) / "ana" / "barred.json").read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

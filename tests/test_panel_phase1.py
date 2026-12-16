@@ -70,8 +70,8 @@ class PhaseOneTests(PanelBase):
         self.assertEqual(panel.panel_status("ana")["label"], "Ready")
         run = self.d / "data" / "2000-01-01"
         run.mkdir(parents=True)
-        (run / "apply.json").write_text('{"results":[{"outcome":"needs-login"}]}')
-        (self.d / "pending_questions.json").write_text('{"questions":[{"question":"Start date?","status":"to-confirm"}]}')
+        (run / "apply.json").write_text('{"results":[{"outcome":"needs-login"}]}', encoding="utf-8")
+        (self.d / "pending_questions.json").write_text('{"questions":[{"question":"Start date?","status":"to-confirm"}]}', encoding="utf-8")
         gates.request("ana", "targets", ["targets.json"], "Test target approval")
         state.set_mode("ana", "easy")
         blocks.record("test", {}, "Guard refusal")
@@ -83,7 +83,7 @@ class PhaseOneTests(PanelBase):
         self.assertEqual(causes["seek"]["fix"], "login-seek")
         new = self.d / "data" / "2000-01-02"
         new.mkdir()
-        (new / "apply.json").write_text('{"results":[]}')
+        (new / "apply.json").write_text('{"results":[]}', encoding="utf-8")
         self.assertFalse(panel.lost_seek_session("ana"))
         lock = run_prepare.lock_path("ana")
         lock.parent.mkdir(exist_ok=True)

@@ -38,6 +38,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 - [LinkedIn Easy Apply](docs/METHODS.md) can submit prepared jobs through the scheduled MCP browser with personal risk consent, go-live, a job-specific permit and quota. Off by default. Login and verification prompts return to the person.
 - [Per-person access methods](docs/METHODS.md) in `job methods`, `job doctor` and the bilingual panel. Discovery skips disabled searches. Scripted SEEK Quick Apply requires personal risk consent, with compatibility for existing valid go-live approvals when settings are absent.
+### Fixed
+- Windows setup and launchers handle Python selection, npm, Playwright, Unicode paths and long package names. Doctor checks Chrome, npm and Windows long path support.
+- Panel links and read-only database access handle Windows paths and special characters. JSON and CLI tools use explicit UTF-8.
+- Windows Task Scheduler reports installation failures. Preview a task with `job schedule install ana --dry-run` (also available as `--print`).
+- The scripted application runner now passes its Python interpreter to Node. Existing go-live approvals covering the changed code need a new human signature before submission.
 
 ## [0.12.1] - 2026-12-10
 

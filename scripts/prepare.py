@@ -21,6 +21,7 @@ import time
 import json
 import re
 import shutil
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -347,7 +348,7 @@ def safe(s: str) -> str:
 def package_dir(slug: str, day: str | None = None) -> Path:
     """Daily package for the person: JOB_PACKAGE_DIR (env or .claude/settings.local.json; default ~/job-packages)/<slug>/<YYYY-MM-DD>/.
     Keep it outside ~/Documents on macOS: launchd jobs cannot write there."""
-    d = Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug / (day or today())
+    d = Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))).expanduser() / slug / (day or today())
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -363,6 +364,19 @@ def repost_of(key: str, dk: str, done: dict[str, str], texts: dict[str, str]) ->
     return None
 
 
+def job_folder_name(pkg: Path, i: int, company: str, title: str, first_last: str) -> str:
+    name = f"{i:02d}_{safe(company)}_{safe(title)}"
+    if sys.platform == "win32":
+        # Leave space for generated documents even on machines with the classic MAX_PATH limit.
+        longest = max(len(f"{first_last}_Cover_Letter.docx".encode("utf-16-le")) // 2, len("tailored/review-claude.md"))
+        available = 259 - len(str(pkg.absolute()).encode("utf-16-le")) // 2 - longest - 2
+        if available < len(name):
+            if available < len(str(i)) + 2:
+                raise SystemExit("Package path too long. Set JOB_PACKAGE_DIR to a shorter folder.")
+            name = name[:available]
+    return name
+
+
 def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, hits: list[str], odds: dict[str, Any],
               j: dict[str, Any], first_last: str, tracked: dict[str, Any], note: str = "") -> dict[str, Any]:
     """The package of ONE job: numbered folder, filled cover letter, the track's CV, tracker entry (prepared). Returns the
@@ -371,7 +385,7 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
     restore_routes(slug, [j])
     base = cand_dir(slug)
     track = {t["id"]: t for t in targets["tracks"]}[j["track"]]
-    d = pkg / f"{i:02d}_{safe(j.get('company') or 'company')}_{safe(j['title'])}"
+    d = pkg / job_folder_name(pkg, i, j.get("company") or "company", j["title"], first_last)
     d.mkdir(exist_ok=True)
     letter_json = d / "letter.json"
     save_json(letter_json, fill_letter(read_json(base / track["letter"]), j, hits, track))

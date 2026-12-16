@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import doctor
+import osutil
 from common import ROOT, apply_tools_dir, data_dir, plugin_mode, remember_root, tools_dir
 
 DOCS, APPLY = ROOT / "templates/docs", ROOT / "apply"      # where the code and package.json live
@@ -34,7 +35,7 @@ def say(ok: bool, msg: str, optional: bool = False) -> bool:
 
 
 def npm(args: list[str], cwd: Path) -> bool:
-    exe = shutil.which("npm")
+    exe = shutil.which("npm.cmd" if osutil.os_name() == "win" else "npm")
     return bool(exe) and subprocess.run([exe, *args], cwd=cwd).returncode == 0
 
 
@@ -46,7 +47,7 @@ def step_python() -> bool:
 
 def step_node() -> bool:
     v = doctor.node_version()
-    if v >= doctor.MIN_NODE and shutil.which("npm"):
+    if v >= doctor.MIN_NODE and shutil.which("npm.cmd" if osutil.os_name() == "win" else "npm"):
         return say(True, f"Node.js {v}")
     why = "not found" if not v else f"{v} is too old (need 20+)" if v < doctor.MIN_NODE else "npm is missing"
     return say(False, f"Node.js {why}. Install it, open a new terminal and run `job setup` again:\n    {doctor.install_hint('node')}")
@@ -94,9 +95,16 @@ def step_playwright(check: bool) -> bool:
         return say((dest / "node_modules/playwright").exists(), "Playwright (apply/)", optional=True)
     if not step_tools(dest, ("playwright",), "Playwright", False, src=APPLY):
         return False
-    npx = shutil.which("npx")
-    ok = bool(npx) and subprocess.run([npx, "playwright", "install", "chromium"], cwd=dest).returncode == 0
-    return say(ok, "Chromium for Playwright installed" if ok else "Chromium for Playwright failed: run `npx playwright install chromium` in apply/")
+    if osutil.os_name() == "win":
+        # Run the installed package directly, independent of npx.cmd and PowerShell execution policy.
+        node = shutil.which("node")
+        cmd = [node, str(dest.resolve() / "node_modules/playwright/cli.js")] if node else []
+    else:
+        npx = shutil.which("npx")
+        cmd = [npx, "playwright"] if npx else []
+    ok = bool(cmd) and subprocess.run([*cmd, "install", "chromium"], cwd=dest).returncode == 0
+    retry = f"`npx.cmd playwright install chromium` in {dest}" if osutil.os_name() == "win" else "`npx playwright install chromium` in apply/"
+    return say(ok, "Chromium for Playwright installed" if ok else f"Chromium for Playwright failed: run {retry}")
 
 
 def rc_hint(bin_dir: Path) -> str:
@@ -112,10 +120,10 @@ def step_path(check: bool) -> bool:
     if plugin_mode():                     # the plugin's bin/ is on Claude Code's PATH; a link into the cache would break on update
         return say(True, "`job` is available inside Claude Code (plugin)")
     job = ROOT / "bin/job"
-    if os.name == "nt":
+    if osutil.os_name() == "win":
         cmd = ROOT / "bin" / "job.cmd"
-        run = cmd if cmd.exists() else f"python {job}"
-        return say(True, f"On Windows run: {run} doctor\n    To type just `job` anywhere, add this folder to PATH (Start menu: \"environment variables\" > Path > New):\n    {ROOT / 'bin'}")
+        run = f'& "{cmd}"' if cmd.exists() else f'python "{job}"'
+        return say(True, f"In PowerShell run: {run} doctor\n    To type just `job` anywhere, add this folder to PATH (Start menu: \"environment variables\" > Path > New):\n    {ROOT / 'bin'}")
     bin_dir = Path.home() / ".local/bin"
     link = bin_dir / "job"
     if link.is_symlink() and link.resolve() == job.resolve():

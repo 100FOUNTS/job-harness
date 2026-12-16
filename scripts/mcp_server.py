@@ -549,6 +549,8 @@ def invalid_constant(value):
 
 def main():
     server = Server()
+    if sys.platform == "win32" and hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")
     output = sys.stdout
     for line in sys.stdin:
         try:

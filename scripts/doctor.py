@@ -19,6 +19,7 @@ from calendar import monthrange
 from datetime import date
 from pathlib import Path
 
+import osutil
 import pdftext
 import methods
 import sources
@@ -127,7 +128,7 @@ def package_dir() -> Path:
 
 def node_version() -> int:
     try:
-        out = subprocess.run(["node", "-v"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
+        out = subprocess.run([osutil.node(), "-v"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
         return int(re.match(r"v(\d+)", out.strip()).group(1))
     except Exception:
         return 0
@@ -161,15 +162,30 @@ def install_hint(tool: str) -> str:
 
 def chrome_flag() -> bool:
     try:
-        return "--chrome" in subprocess.run(["claude", "--help"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
+        return "--chrome" in subprocess.run([shutil.which("claude") or "claude", "--help"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
     except Exception:
         return False
+
+
+def long_paths_enabled() -> bool | None:
+    """Read the Windows policy without changing it or requiring elevation."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return winreg.QueryValueEx(key, "LongPathsEnabled")[0] == 1
+    except (ImportError, OSError):
+        return None
 
 
 def gather() -> dict:
     nv, mods = node_version(), {m: (tools_dir() / "node_modules" / m).exists() for m in ("docx", "pdfkit", "pdfjs-dist")}
     pkg = package_dir()
-    plists = sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
+    windows = os_name() == "windows"
+    plists = [] if windows else sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
+    extra = {}
+    if windows:
+        extra = {"windows_long_paths": long_paths_enabled(), "chrome": bool(osutil.chrome_path()),
+                 "npm": bool(shutil.which("npm.cmd"))}
     return {
         "python": ".".join(map(str, sys.version_info[:3])),
         "python_ok": sys.version_info[:2] >= MIN_PY,
@@ -187,6 +203,7 @@ def gather() -> dict:
         "claude --chrome flag": chrome_flag(),
         "playwright (apply/)": (apply_tools_dir() / "node_modules/playwright").exists(),
         "launchd schedules": plists,
+        **extra,
         "network: seek search": reach("https://www.seek.com.au/"),
         "cloudflared": bool(shutil.which("cloudflared")),
         "sources": sources.info(),
@@ -210,12 +227,20 @@ def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, 
         (r["claude_cli"], "Claude Code (onboarding, judgment steps)", "npm install -g @anthropic-ai/claude-code"),
         (r["claude --chrome flag"], "Claude in Chrome (profile/alerts stages, LinkedIn extraction; connect with /chrome in Claude Code)",
          "install Claude Code, then run /chrome in it"),
-        (r["playwright (apply/)"], "Playwright (only for SEEK Quick Apply)", "job setup --apply-tools"),
+        (r["playwright (apply/)"], "Playwright module (only for SEEK Quick Apply)", "job setup --apply-tools"),
         (r["network: seek search"], "Network to SEEK", "check your internet connection"),
         (r.get("cloudflared", False), "cloudflared (only for the panel away from home: job panel --remote)",
          "brew install cloudflared (macOS) or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"),
     ]
     optional.extend(r.get("reference_data", []))
+    if "windows_long_paths" in r:
+        optional.extend([
+            (r["npm"], "npm for installing document tools", node_fix),
+            (r["chrome"], "Google Chrome for Playwright (SEEK Quick Apply)", "install Google Chrome and reopen PowerShell"),
+            (r["windows_long_paths"] is True, "Windows long paths enabled" +
+             (" (could not check)" if r["windows_long_paths"] is None else ""),
+             r"Use a short folder such as C:\Jobs or ask your administrator to enable Win32 long paths."),
+        ])
     return required, optional
 
 

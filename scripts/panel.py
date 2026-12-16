@@ -145,7 +145,7 @@ def ads(slug: str, keys: list[str]) -> dict[str, dict[str, Any]]:
     db = cand_dir(slug) / "jobs.db"
     if not db.exists() or not keys:
         return {}
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     q = ",".join("?" * len(keys))
     rows = {r["key"]: dict(r) for r in con.execute(f"SELECT * FROM jobs WHERE key IN ({q})", keys)}
@@ -308,7 +308,7 @@ def dropped(slug: str, days: int = 7) -> list[dict[str, Any]]:
     if not db.exists():
         return []
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, title, company, location, url, reason, last_seen, platform FROM jobs "
                        "WHERE verdict='rejected' AND last_seen >= ? ORDER BY last_seen DESC, title LIMIT 400",
                        (since,)).fetchall()
@@ -354,7 +354,7 @@ def maybes(slug: str, days: int = 7, n: int = 10) -> list[dict[str, Any]]:
     ex = [re.compile(r"\b(" + "|".join(re.escape(w) for w in ws) + r")\b", re.I)
           for ws in [targets.get("exclude_title", []), *[t.get("exclude_title", []) for t in targets.get("tracks", [])]] if ws]
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, title, company, url, last_seen, teaser, bullets, substr(description, 1, 6000) FROM jobs "
                        "WHERE verdict='rejected' AND reason LIKE 'title does not match%' AND last_seen >= ? "
                        "ORDER BY last_seen DESC LIMIT 3000", (since,)).fetchall()
@@ -400,7 +400,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     if not db.exists():
         return []
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, company, title, location, verdict, fit, last_seen, url, platform, track FROM jobs "
                        "WHERE last_seen >= ? AND company IS NOT NULL AND company != ''", (since,)).fetchall()
     con.close()
@@ -543,6 +543,10 @@ def ui_lang(slug: str, asked: str | None = None) -> str:
     return "es" if read_json(cand_dir(slug) / "intake.json", {}).get("ui_language") == "es" else "en"
 
 
+def package_url(slug: str, relative: Path) -> str:
+    return "/files/" + urllib.parse.quote(f"{slug}/{relative.as_posix()}")
+
+
 def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     from employers import line as employer_line
     from sponsors import describe
@@ -559,7 +563,7 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     if d:
         for f in sorted([*d.glob("*.pdf"), *d.glob("*.docx"), *d.glob("tailored/*.md")]):
             rel = f.relative_to(pkg_root(slug))
-            docs.append({"name": f.name, "url": "/files/" + urllib.parse.quote(f"{slug}/{rel}"),
+            docs.append({"name": f.name, "url": package_url(slug, rel),
                          "kind": "cv" if "Resume" in f.name else "letter" if "Cover" in f.name else "notes",
                          "pdf": f.suffix == ".pdf"})
     c = cover(slug, app, ad)
@@ -588,7 +592,7 @@ def rescue(slug: str, key: str, pick: str | None = None) -> dict[str, Any]:
     If it was dropped only for its title, the track is the one picked (else the one with most keyword hits) and the
     title's role phrase is saved as a filter suggestion (suggestions.json); targets.json is never touched."""
     from tracker import add
-    con = sqlite3.connect(f"file:{cand_dir(slug) / 'jobs.db'}?mode=ro", uri=True)
+    con = sqlite3.connect((cand_dir(slug) / 'jobs.db').resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     row = con.execute("SELECT * FROM jobs WHERE key=?", (key,)).fetchone()
     con.close()
@@ -967,7 +971,7 @@ def start_tunnel(port: int, timeout: float = TUNNEL_TIMEOUT) -> tuple[Any, str]:
     if not exe:
         raise TunnelError(CLOUDFLARED_HELP)
     proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", bufsize=1)
     try:
         return proc, read_tunnel_url(proc, timeout)
     except BaseException:
@@ -1809,7 +1813,7 @@ def main() -> None:
         print("Warning: anyone on this wifi who has that link can see your whole board (names, employers, CVs, letters) and change it. "
               "Do not share it. It stops working when you stop the panel. The 'open folder' button only works on this computer.")
     else:
-        url = f"http://127.0.0.1:{a.port}/"
+        url = f"http://127.0.0.1:{srv.server_port}/"
         print(f"panel: {url}  (Ctrl+C to stop)")
         if not a.no_open:
             osutil.open_path(url)

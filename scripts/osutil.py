@@ -36,7 +36,14 @@ def os_name() -> str:
 
 def python() -> list[str]:
     """argv prefix for our own scripts: the interpreter that is running now (python3 does not exist on Windows)."""
-    return [sys.executable or "python3"]
+    return [sys.executable or ("python" if os_name() == "win" else "python3")]
+
+
+def node() -> str:
+    """Resolve Node before launching with a different working directory on Windows."""
+    if os_name() == "win":
+        return shutil.which("node") or "node.exe"
+    return "node"
 
 
 def _run(cmd: list[str], env: dict | None = None) -> bool:

@@ -37,7 +37,7 @@
   job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
   job passphrase set|status                   set your signing passphrase in your terminal or check its status
   job settings set agent_mode guided|developer   set the agent mode (default: guided)
-  job schedule install|uninstall|status <slug> [--hour 9 --minute 0]
+  job schedule install|uninstall|status <slug> [--hour 9 --minute 0] [--dry-run]
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
   job panel [--port 8765] [--lan]              local board: every application, buttons to change status (--lan: open it on your phone)
@@ -74,6 +74,12 @@ Install on your PATH:  ln -s "$PWD/bin/job" ~/.local/bin/job
 import os
 import sys
 from pathlib import Path
+
+if sys.platform == "win32":
+    os.environ["PYTHONUTF8"] = "1"
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
 
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"

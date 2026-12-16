@@ -27,7 +27,7 @@ def shortcuts() -> dict[Path, bytes]:
         desktop = Path(os.environ.get("OneDrive", str(home))) / "Desktop" if not desktop.is_dir() else desktop
         def quote(value: str) -> str:
             return '"' + value.replace("%", "%%") + '"'
-        return {desktop / "Job Panel.bat": f"@echo off\r\n{quote(python)} {quote(job)} panel\r\n".encode()}
+        return {desktop / "Job Panel.bat": f"@echo off\r\nsetlocal DisableDelayedExpansion\r\nchcp 65001 >nul\r\n{quote(python)} {quote(job)} panel\r\n".encode()}
     if system != "Linux":
         raise SystemExit(f"Unsupported launcher platform: {system}")
     def desktop_arg(value: str) -> str:

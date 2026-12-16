@@ -35,7 +35,7 @@ class TestGenerated(unittest.TestCase):
             self.assertNotIn("{{", text)
 
     def test_check_flag_and_cli(self):
-        ok = subprocess.run([sys.executable, str(ROOT / "scripts" / "agents_md.py"), "--check"], capture_output=True, text=True)
+        ok = subprocess.run([sys.executable, str(ROOT / "scripts" / "agents_md.py"), "--check"], capture_output=True, encoding="utf-8")
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
 
     def test_check_reports_a_diff_when_a_file_is_stale(self):

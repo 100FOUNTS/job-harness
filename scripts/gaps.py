@@ -106,7 +106,7 @@ def relevant_ads(slug: str, days: int = 30, track: str | None = None) -> list[di
     default = next((t["id"] for t in targets.get("tracks", []) if t.get("primary")), (targets.get("tracks") or [{}])[0].get("id"))
     apps = {a["key"]: a for a in load(slug)}
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     rows = con.execute("SELECT key, title, track, verdict, reason, last_seen, teaser, bullets, description FROM jobs "
                        "WHERE last_seen >= ? ORDER BY last_seen DESC", (since,)).fetchall()

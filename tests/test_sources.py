@@ -2,6 +2,7 @@
 
 The JSON fixtures in tests/fixtures are real responses from public company feeds (Anthropic on Greenhouse, Palantir on
 Lever, Rokt on Workable, SmartRecruiters on SmartRecruiters, Linear on Ashby), trimmed and without personal data."""
+import io
 import json
 import os
 import shutil
@@ -101,7 +102,7 @@ class TestDocExample(unittest.TestCase):
         ns = {"unittest": unittest, "Net": Net, "sources": sources}
         exec(compile(test, "test_examplenz.py", "exec"), ns)
         with unittest.mock.patch.dict(sources.REGISTRY, {"examplenz": mod}), unittest.mock.patch.object(sources, "examplenz", mod, create=True):
-            r = unittest.TextTestRunner(stream=open(os.devnull, "w"), verbosity=0).run(
+            r = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(
                 unittest.defaultTestLoader.loadTestsFromTestCase(ns["TestExampleNZ"]))
         self.assertTrue(r.wasSuccessful(), r.failures + r.errors)
 

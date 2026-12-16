@@ -12,6 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import osutil
 from common import ROOT, data_dir, node_env, tools_dir
 
 DOCS = ROOT / "templates/docs"
@@ -27,7 +28,7 @@ def poppler_ready() -> bool:
 
 
 def _node(path: Path, mode: str) -> str:
-    r = subprocess.run(["node", str(DOCS / "pdftext.js"), str(path), mode], capture_output=True, encoding="utf-8",
+    r = subprocess.run([osutil.node(), str(DOCS / "pdftext.js"), str(path), mode], capture_output=True, encoding="utf-8",
                        timeout=120, cwd=DOCS, env=node_env())
     return r.stdout if r.returncode == 0 else ""      # a corrupt or missing file reads as empty, like Poppler
 

@@ -104,7 +104,7 @@ class TestCLIRegistration(unittest.TestCase):
 
     def cli(self, *args):
         result = subprocess.run(args, cwd=self.home, env=self.env, timeout=30,
-                                capture_output=True, text=True)
+                                capture_output=True, encoding="utf-8")
         self.assertEqual(result.returncode, 0, f"{args!r}\n{result.stdout}\n{result.stderr}")
         return result.stdout
 

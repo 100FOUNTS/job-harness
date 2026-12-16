@@ -27,7 +27,7 @@ UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
 def plugin_mode() -> bool:
     """True when the harness runs from Claude Code's plugin cache (installed from a marketplace), not from a clone.
     Decided by the path alone: hooks get CLAUDE_PLUGIN_ROOT but the Bash tool does not, and both must agree."""
-    parts = ROOT.parts
+    parts = tuple(part.casefold() for part in ROOT.parts) if sys.platform == "win32" else ROOT.parts
     return any(a == "plugins" and b in ("cache", "marketplaces") for a, b in zip(parts, parts[1:]))
 
 
@@ -83,7 +83,7 @@ def private_dir() -> Path:
 
 
 def candidates_dir() -> Path:
-    return Path(os.environ.get("JOB_CANDIDATES_DIR", data_dir() / "candidates"))
+    return Path(os.environ.get("JOB_CANDIDATES_DIR", data_dir() / "candidates")).expanduser()
 
 
 def migrate_browser_profile(old: Path, new: Path) -> Path:
@@ -182,7 +182,7 @@ def read_json(path: Path, default: Any = None) -> Any:
 def save_json(path: Path, data: Any) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     return path
 
 

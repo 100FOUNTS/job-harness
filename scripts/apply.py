@@ -295,13 +295,15 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
                 continue
             cv_choice = [saved[a["track"]]]
         env = node_env(apply_tools_dir()) or dict(os.environ)
+        env.pop("JOB_PYTHON", None)
         env.pop("JOB_SUBMIT_PERMIT", None)
         token = create_permit(slug) if live else ""
         if token:
             env["JOB_SUBMIT_PERMIT"] = token
         try:
-            r = subprocess.run(["node", str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
-                                "submit" if live else "dry", str(profile_dir(slug)), a["key"], *cv_choice],
+            r = subprocess.run([osutil.node(), str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
+                                "submit" if live else "dry", "--launcher-stdin", str(profile_dir(slug)), a["key"], *cv_choice],
+                               input=json.dumps(sys.executable),
                                capture_output=True, encoding="utf-8", cwd=APPLY, timeout=600, env=env)
         finally:
             if token:

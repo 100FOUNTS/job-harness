@@ -30,11 +30,11 @@ class TestMCPServer(unittest.TestCase):
             add("ana", {"key": "one", "title": "Engineer", "company": "Example"})
             packaged_cv = self.home / "packages" / "ana" / "cv.txt"
             packaged_cv.parent.mkdir(parents=True)
-            packaged_cv.write_text("Python")
+            packaged_cv.write_text("Python", encoding="utf-8")
             set_status("ana", "one", "prepared", cv=str(packaged_cv))
         self.server = subprocess.Popen([sys.executable, str(ROOT / "bin/job"), "mcp"],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                       text=True, env=self.env)
+                                       encoding="utf-8", env=self.env)
         self.addCleanup(self.close_server)
         self.ident = 0
 
@@ -69,7 +69,7 @@ class TestMCPServer(unittest.TestCase):
         return content if expect_error else json.loads(content)
 
     def load(self, file):
-        return json.loads((self.candidate / file).read_text())
+        return json.loads((self.candidate / file).read_text(encoding="utf-8"))
 
     def test_connector_import(self):
         row = {"id": "123", "title": "Analyst", "url": "https://au.jora.com/job/123"}
@@ -127,15 +127,15 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(self.call("pending_questions"), {"questions": []})
         self.assertEqual(self.call("approvals"), [])
         self.assertEqual(self.call("read_comments"), [])
-        (self.candidate / "comments.json").write_text('[{"target":"cv","text":"One"},{"target":"ad","text":"Two"}]')
+        (self.candidate / "comments.json").write_text('[{"target":"cv","text":"One"},{"target":"ad","text":"Two"}]', encoding="utf-8")
         self.assertEqual(self.call("read_comments", target="cv")[0]["text"], "One")
 
     def test_read_boundaries(self):
         outside = self.candidate.parent / "outside.txt"
-        outside.write_text("private")
+        outside.write_text("private", encoding="utf-8")
         (self.candidate / "outside.txt").symlink_to(outside)
         (self.candidate / "binary.txt").write_bytes(b"binary\0")
-        (self.candidate / "large.txt").write_text("x" * 200_001)
+        (self.candidate / "large.txt").write_text("x" * 200_001, encoding="utf-8")
         for path in ("../outside.txt", str(outside), "outside.txt", "binary.txt", "large.txt"):
             with self.subTest(path=path):
                 self.call("read_file", path=path, expect_error=True)
@@ -170,15 +170,15 @@ class TestMCPServer(unittest.TestCase):
 
     def test_documents_and_proposals(self):
         source = self.home / "resume.txt"
-        source.write_text("My resume")
+        source.write_text("My resume", encoding="utf-8")
         first = self.call("add_document", source_path=str(source), kind="cv")
         second = self.call("add_document", source_path=str(source), kind="cv")
-        self.assertEqual(Path(first["path"]).read_text(), "My resume")
+        self.assertEqual(Path(first["path"]).read_text(encoding="utf-8"), "My resume")
         self.assertEqual(Path(second["path"]).name, "resume-2.txt")
         for name in ("intake", "targets"):
             before = (self.candidate / f"{name}.json").read_bytes()
             result = self.call(f"propose_{name}", changes={"nested": {"added": "value"}}, note="Please review")
-            payload = json.loads(Path(result["path"]).read_text())
+            payload = json.loads(Path(result["path"]).read_text(encoding="utf-8"))
             self.assertIn('+"nested"', payload["diff"].replace(" ", ""))
             self.assertEqual((self.candidate / f"{name}.json").read_bytes(), before)
         cv = {"name": "Test", "title": "Engineer", "contact": "QLD", "summary": "Improved output by 47%.",

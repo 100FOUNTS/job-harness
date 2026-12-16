@@ -46,7 +46,7 @@ class TestPassphrase(Base):
                 passphrase.set_passphrase()
             self.assertFalse(passphrase.configured())
         self.set_phrase()
-        self.assertNotIn(PHRASE, passphrase.password_file().read_text())
+        self.assertNotIn(PHRASE, passphrase.password_file().read_text(encoding="utf-8"))
         if os.name != "nt":                     # Windows has no POSIX file modes
             self.assertEqual(stat.S_IMODE(passphrase.password_file().stat().st_mode), 0o600)
         self.assertTrue(passphrase.verify(PHRASE))
@@ -58,7 +58,7 @@ class TestPassphrase(Base):
         with self.assertRaisesRegex(passphrase.Refused, "Too many"):
             passphrase.verify("wrong")
         check = subprocess.run([sys.executable, "-c", "import passphrase; passphrase.verify('wrong')"],
-                               cwd=ROOT / "scripts", capture_output=True, text=True)
+                               cwd=ROOT / "scripts", capture_output=True, encoding="utf-8")
         self.assertNotEqual(check.returncode, 0)
         self.assertIn("Too many", check.stderr)
         with self.assertRaisesRegex(passphrase.Refused, "Too many"):
@@ -108,13 +108,13 @@ class TestPassphrase(Base):
 
     def test_seal_detects_changed_harness_code(self):
         code = self.tmp / "send.py"
-        code.write_text("original")
+        code.write_text("original", encoding="utf-8")
         self.set_phrase()
         with patch("gates.CODE_FILES", ("send.py",)), patch("gates.ROOT", self.tmp):
             gid = self.request()
             gates.sign_with_passphrase("ana", gid, PHRASE, "terminal")
             self.assertIn("send.py", gates.checklist("ana", gates.find("ana", gid)))
-            code.write_text("edited")
+            code.write_text("edited", encoding="utf-8")
             valid, why = gates.valid_approval("ana", "go-live")
             self.assertFalse(valid)
             self.assertIn("harness code changed: send.py", why)
@@ -122,9 +122,9 @@ class TestPassphrase(Base):
     def test_terminal_flow_and_removed_confirmation(self):
         gid = self.request()
         cmd = [sys.executable, str(ROOT / "bin/job"), "sign", "ana", gid]
-        r = subprocess.run(cmd, input="", capture_output=True, text=True)
+        r = subprocess.run(cmd, input="", capture_output=True, encoding="utf-8")
         self.assertIn("local panel", r.stderr)
-        r = subprocess.run(cmd + ["--confirm", "ana"], input="", capture_output=True, text=True)
+        r = subprocess.run(cmd + ["--confirm", "ana"], input="", capture_output=True, encoding="utf-8")
         self.assertEqual(r.returncode, 2)
         with patch("gates.sys.stdin.isatty", return_value=True), self.assertRaisesRegex(SystemExit, "passphrase set"):
             gates.sign("ana", gid, False, "")
@@ -278,7 +278,7 @@ class TestPassphrase(Base):
             with self.subTest(tool=tool, fields=fields):
                 r = subprocess.run([sys.executable, str(ROOT / "hooks/gate.py")],
                                    input=json.dumps({"tool_name": tool, "tool_input": fields}),
-                                   capture_output=True, text=True, env=os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)})
+                                   capture_output=True, encoding="utf-8", env=os.environ | {"CLAUDE_PROJECT_DIR": str(ROOT)})
                 self.assertEqual(r.returncode, 2, r.stderr)
 
 

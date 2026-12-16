@@ -378,7 +378,7 @@ class TestNodeCalls(Base):
             docs.export_pdf(Path("a.json"), "cv", self.tmp / "a.pdf")
         self.assertEqual(len(seen), 2)
         for exe, env in seen:
-            self.assertEqual(exe, "node")
+            self.assertEqual(exe, "/usr/bin/node" if sys.platform == "win32" else "node")
             self.assertEqual(env["JOB_NODE_MODULES"], str(self.data / "tools/node_modules"))
 
     def test_apply_script_gets_the_apply_modules(self):
@@ -399,6 +399,8 @@ class TestNodeCalls(Base):
                 mock.patch("subprocess.run", side_effect=run):
             apply.apply("ana", True)
         self.assertEqual(captured["env"]["JOB_NODE_MODULES"], str(self.data / "tools/apply/node_modules"))
+        self.assertNotIn("JOB_PYTHON", captured["env"])
+        self.assertEqual(json.loads(captured["input"]), sys.executable)
         self.assertEqual(captured["cwd"], apply.APPLY)
 
 

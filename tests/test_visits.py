@@ -662,7 +662,7 @@ class TestGeocode(VBase):
                 "def boom(*a, **k): raise SystemExit('network used')\n"
                 "urllib.request.urlopen = boom\n"
                 "print(visits.geocode('acme, perth')['lat'])\n")
-        out = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "scripts")], capture_output=True, text=True,
+        out = subprocess.run([sys.executable, "-I", "-c", code, str(ROOT / "scripts")], capture_output=True, encoding="utf-8",
                              env={**os.environ, "JOB_HARNESS_CACHE_DIR": str(self.geo_dir)}, timeout=60)
         self.assertEqual((out.returncode, out.stdout.strip()), (0, "-31.95"), out.stderr)
 
@@ -716,7 +716,7 @@ class TestGeocode(VBase):
                 "    def __exit__(self, *a): return False\n"
                 "    def read(self): return b'[]'\n"
                 "def fake(req, timeout=None):\n"
-                "    with open(sys.argv[3], 'a') as f: f.write(repr(time.time()) + '\\n')\n"
+                "    with open(sys.argv[3], 'a', encoding='utf-8') as f: f.write(repr(time.time()) + '\\n')\n"
                 "    return R()\n"
                 "urllib.request.urlopen = fake\n"
                 "for i in range(2): visits.geocode(f'proc {sys.argv[2]} query {i}')\n")
@@ -796,7 +796,7 @@ class TestCLI(VBase):
     def test_bin_job_routes_visits(self):
         env = dict(os.environ, JOB_CANDIDATES_DIR=str(self.tmp))
         r = subprocess.run([sys.executable, str(ROOT / "bin/job"), "visits", "ana", "cities", "--json"],
-                           capture_output=True, text=True, env=env, timeout=60)
+                           capture_output=True, encoding="utf-8", env=env, timeout=60)
         self.assertEqual((r.returncode, json.loads(r.stdout)), (0, []))
         self.assertIn("job visits", (ROOT / "bin/job").read_text(encoding="utf-8").split('"""')[1])
 

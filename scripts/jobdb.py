@@ -51,7 +51,7 @@ class Connection(sqlite3.Connection):
 
 def connect(slug: str, readonly: bool = False) -> sqlite3.Connection:
     p = cand_dir(slug) / "jobs.db"
-    con = (sqlite3.connect(f"file:{p}?mode=ro", uri=True, factory=Connection) if readonly
+    con = (sqlite3.connect(p.resolve().as_uri() + "?mode=ro", uri=True, factory=Connection) if readonly
            else sqlite3.connect(p, factory=Connection))
     con.row_factory = sqlite3.Row
     if not readonly:

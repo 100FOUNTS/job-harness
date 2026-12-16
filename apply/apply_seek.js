@@ -1,5 +1,5 @@
 // SEEK Quick Apply with Playwright (no LLM, no extension). One job per run.
-// Usage: node apply_seek.js <slug> <jobId> <cv.pdf> <letter.pdf> <dry|submit> <profileDir> <key> [savedCv]
+// Private child of scripts/apply.py. The launcher supplies its interpreter over stdin.
 // savedCv: file name of a resumé already saved on SEEK (one per area). Given → that one is selected and only the
 // letter is uploaded, so the profile default never changes. Not given → the job's CV is uploaded (SEEK then makes it
 // the default resumé).
@@ -9,8 +9,17 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 
-const [, , slug, jobId, cv, letter, mode, profileDir, key, savedCv] = process.argv;
+const launched = process.argv[7] === "--launcher-stdin";
+const [, , slug, jobId, cv, letter, mode, profileDir, key, savedCv] = launched ? process.argv.filter((_, i) => i !== 7) : process.argv;
 const cvName = savedCv || path.basename(cv);
+function launcherPython() {
+  if (!launched || process.stdin.isTTY) return null;
+  try {
+    const file = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    return path.isAbsolute(file) && /^python(?:w|3(?:\.\d+)?)?(?:\.exe)?$/i.test(path.basename(file)) ? file : null;
+  } catch { return null; }
+}
+const python = launcherPython();
 const ROOT = path.resolve(__dirname, "..");
 const out = { key, outcome: "failed", note: "", answered: [], unanswered: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -20,17 +29,24 @@ const human = () => sleep(600 + Math.random() * 900);
 // script by hand with "submit" cannot skip the checks `job apply` makes. Refused → nothing is opened.
 function submitAllowed(consume = false) {
   try {
-    const args = [path.join(ROOT, "scripts/apply.py"), slug, "check", "--permit=" + (process.env.JOB_SUBMIT_PERMIT || "")];
+    // The interpreter on the pipe must also match the private grant for this profile.
+    const token = process.env.JOB_SUBMIT_PERMIT || "";
+    if (!/^[a-f0-9]{64}$/.test(token) || path.basename(profileDir) !== slug ||
+        path.basename(path.dirname(profileDir)) !== "browser") throw new Error("missing permit");
+    const digest = require("node:crypto").createHash("sha256").update(token).digest("hex").slice(0, 16);
+    const grant = path.resolve(profileDir, "../../permits", slug + "-" + digest + ".json");
+    if (JSON.parse(require("node:fs").readFileSync(grant, "utf8")).python !== python) throw new Error("wrong launcher");
+    const args = ["-E", path.join(ROOT, "scripts/apply.py"), slug, "check", "--permit=" + (process.env.JOB_SUBMIT_PERMIT || "")];
     if (consume) args.push("--consume");
-    const r = execFileSync("python3", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const r = execFileSync(python, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return JSON.parse(r.trim().split("\n").pop());
   } catch {
-    return { ok: false, why: "the harness check could not run" };
+    return { ok: false, why: "the permit or harness check failed" };
   }
 }
 
 function answer(question, type, options) {
-  const r = execFileSync("python3", [path.join(ROOT, "scripts/answer.py"), slug, "--question", question, "--type", type,
+  const r = execFileSync(python, [path.join(ROOT, "scripts/answer.py"), slug, "--question", question, "--type", type,
     "--options", options.join("|"), "--job", key], { cwd: ROOT, encoding: "utf8" });
   return JSON.parse(r.trim().split("\n").pop());
 }
@@ -114,9 +130,13 @@ async function answerQuestions(page) {
 }
 
 (async () => {
+  if (!python) {
+    out.outcome = "refused"; out.note = "Missing Python launcher. Use job apply.";
+    console.log(JSON.stringify(out)); process.exitCode = 3; return;
+  }
   if (mode === "submit") {
     const gate = submitAllowed();
-    if (!gate.ok) {
+    if (gate.ok !== true) {
       out.outcome = "refused"; out.note = "Submit refused by the harness: " + gate.why;
       console.log(JSON.stringify(out)); process.exitCode = 3; return;
     }
@@ -168,7 +188,7 @@ async function answerQuestions(page) {
     const submit = page.getByRole("button", { name: /submit application/i }).first();
     await human();
     const gate = submitAllowed(true);      // recheck the seal and quota, and spend the permit at the click
-    if (!gate.ok) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
+    if (gate.ok !== true) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
     await submit.click();
     await page.waitForLoadState("domcontentloaded"); await sleep(5000);
     const ok = /success|application (has been )?(sent|submitted)|you('ve| have) applied/i.test(await page.locator("body").innerText());
