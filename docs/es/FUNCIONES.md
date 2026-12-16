@@ -78,6 +78,14 @@ La nota de preselección recuerda el límite habitual de seis meses por empleado
 
 Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Este último se usará solo mediante alertas por correo porque muestra una verificación antibots. No se intentará eludirla.
 
+## Indeed Apply
+
+Los avisos con **Apply with Indeed** o **Easily apply** usan la postulación dentro de Indeed. Los botones que llevan al sitio del empleador conservan la ruta externa. En **Perfil → Métodos de acceso**, la persona puede activar Indeed Apply firmando `riesgo-indeed-indeed-apply`. El método viene desactivado porque Indeed restringe el uso automatizado y puede aplicar restricciones a la cuenta.
+
+En una sesión local de MCP con Chrome conectado a Indeed, `browser_prepare_indeed` abre el aviso desde la búsqueda y pasa a la pestaña de Smart Apply. Usa el CV adaptado en PDF y las respuestas aprobadas. Si Indeed pide iniciar sesión, un código por correo o una verificación antibots, la persona toma el control. Las preguntas obligatorias sin respuesta aparecen en el panel. Al llegar a la revisión, el panel muestra **Lista para enviar en Indeed**. Revisa y envía en Chrome mientras la sesión local de MCP sigue abierta.
+
+La captura del navegador cubrió la pantalla del CV. Los pasos de contacto, preguntas y revisión usan etiquetas genéricas y controles HTML estándar probados sin conexión con formularios sintéticos. Queda por verificar su diseño real, la navegación nativa del formulario y la conservación del borrador al cerrar Chrome. Los pasos sin reconocer quedan a cargo de la persona.
+
 ## Ranking y filtros
 - **Elegibilidad para cargos a plazo fijo.** Si un aviso combina un requisito de ciudadanía o residencia permanente con una apertura explícita a personas con visa temporal para cargos a plazo fijo, puede pasar el filtro. La preselección, el resumen del paquete y el panel muestran una nota privada, y el aviso pierde 10 puntos en el ranking. La nota es solo para tu revisión.
 - **Experiencia por encima de tu máximo.** Si el título coincide con una línea, el mínimo pedido resta 3 puntos por cada año sobre tu máximo configurado (hasta 15). El descuento aparece en el desglose. El filtro sigue descartando cargos que piden al menos el doble de tu máximo.

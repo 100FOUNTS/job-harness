@@ -36,14 +36,21 @@ def gaps(slug: str) -> list[dict[str, Any]]:
             for a in load_answers(slug) if a.get("answer") in (None, "")]
 
 
-def from_answers(slug: str, q: str) -> Any:
+def from_answers(slug: str, q: str, *, strict: bool = False) -> Any:
     ql = q.lower()
     best = None
+    ambiguous = False
     for a in load_answers(slug):
-        hits = [m for m in a["match"] if m in ql]
-        if hits and a.get("answer") not in (None, "") and (best is None or max(map(len, hits)) > best[0]):
-            best = (max(map(len, hits)), a)
-    return best[1] if best else None
+        hits = [m for m in a["match"] if (m in ql if not strict else
+                m.strip() and re.search(r"(?<!\w)" + re.escape(m.strip().lower()) + r"(?!\w)", ql))]
+        if not hits or a.get("answer") in (None, ""):
+            continue
+        score = max(map(len, hits))
+        if best is None or score > best[0]:
+            best, ambiguous = (score, a), False
+        elif score == best[0] and a["answer"] != best[1]["answer"]:
+            ambiguous = True
+    return best[1] if best and not (strict and ambiguous) else None
 
 
 def main_cv(slug: str) -> dict[str, Any]:
@@ -284,6 +291,21 @@ def record(slug: str, q: str, res: dict[str, Any], job: str, options: list[str])
     data["questions"].append({"date": now_iso(), "job": job, "question": q, "options": options,
                               "answered": res["answer"], "source": res["source"], "status": "to-confirm"})
     save_json(p, data)
+
+
+def ask_person(slug: str, question: str, why: str, options=(), *, job: str = "") -> dict[str, Any]:
+    """Leave a question for the person in the panel, without proposing an answer."""
+    p = cand_dir(slug) / "pending_questions.json"
+    data = read_json(p, {"questions": []})
+    for row in data["questions"]:
+        if (job and row.get("job") == job and row["question"].casefold() == question.casefold()
+                and row.get("status") == "to-confirm"):
+            return row
+    row = {"date": now_iso(), "job": job, "question": question, "why": why,
+           "options": list(options), "answered": None, "source": "agent", "status": "to-confirm"}
+    data["questions"].append(row)
+    save_json(p, data)
+    return row
 
 
 def main() -> None:

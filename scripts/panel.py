@@ -510,6 +510,7 @@ def data(slug: str) -> dict[str, Any]:
         sent = a.get("submitted") or next((h["date"][:10] for h in a["history"] if h["status"] in SENT), "")
         apps.append({"key": a["key"], "title": a["title"], "company": a.get("company") or "", "url": a["url"],
                      "platform": a["platform"], "status": a["status"], "col": column(a["status"]), "fit": a.get("fit"),
+                     "indeed_ready": a["status"] == "dry-run" and a.get("method") == "indeed-apply",
                      "track": a.get("track") or "", "location": a.get("location") or "", "city": city_of(a.get("location") or ""),
                      "date": a["date"],
                      "sent": sent, "since": since_of(a, sent), "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
@@ -581,6 +582,7 @@ def detail(slug: str, key: str, lang: str | None = None, *, include_network: boo
             "fixed_term_eligibility": FIXED_TERM_NOTES[lang] if it.get("fixed_term_eligibility") else "",
             "key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
+            "indeed_ready": app["status"] == "dry-run" and app.get("method") == "indeed-apply",
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),

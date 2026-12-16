@@ -51,6 +51,7 @@ def build(slug: str, day: str) -> str:
 
     st = load_state(slug)
     apps = [a for a in load(slug) if a["date"] == day or a.get("submitted") == day
+            or a.get("method") == "indeed-apply" and a["status"] == "dry-run" and a["history"][-1]["date"][:10] == day
             or any(h["date"][:10] == day and h["status"] in ("closed", "interview", "offer", "hired", "rejected") for h in a["history"])]
     sl = read_json(run_dir(slug, day) / "shortlist.json", {"shortlist": [], "rejected": []})
     jobs = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": [], "errors": []})
@@ -81,7 +82,10 @@ def build(slug: str, day: str) -> str:
             continue
         lines += [f"## {LABEL[s]} ({len(group)})", "", "| Company | Role | Platform | Fit | Summary | Link |", "|---|---|---|---|---|---|"]
         for a in group:
-            summ = (a.get("summary") or a.get("reason") or "").replace("|", "/")
+            if s == "dry-run" and a.get("method") == "indeed-apply":
+                summ = "Ready to submit in Indeed. Review in your browser."
+            else:
+                summ = (a.get("summary") or a.get("reason") or "").replace("|", "/")
             lines.append(f"| {a.get('company') or ''} | {a['title']} | {a['platform']} | {a.get('fit') or ''} | {summ} | [open]({a['url']}) |")
         lines.append("")
         lines += [f"- ⚠️ **Red flags, {a.get('company') or a['title']}:** " + "; ".join(a["red_flags"]) for a in group if a.get("red_flags")]

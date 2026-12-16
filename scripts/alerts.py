@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from addlink import AdError, canonical, key_for, link_key, normalise_url, recognise
+from applyroute import INDEED_EXTERNAL, INDEED_LABEL, indeed_id, indeed_route
 from sources.base import plain
 
 MAX_EMAIL_BYTES = 512_000
@@ -146,10 +147,8 @@ def direct_job(url, board):
             return key_for(clean), clean
         if match := re.fullmatch(r"/s-ad/[\w-]+/[\w-]+/[\w-]+/(\d+)/?", path):
             return f"gumtree:{match[1]}", clean
-    if board == "indeed" and path in ("/viewjob", "/rc/clk"):
-        jid = query.get("jk", [""])[0]
-        if re.fullmatch(r"[a-zA-Z0-9]+", jid):
-            return f"indeed:{jid}", f"https://au.indeed.com/viewjob?jk={jid}"
+    if board == "indeed" and (jid := indeed_id(u.geturl())):
+        return f"indeed:{jid}", canonical("indeed", jid)
     patterns = {
         "jora": r"/job/[^/]+-([a-fA-F0-9]{8,64})/?",
         "ethicaljobs": r"/members/([\w-]+/[\w-]+)/?",
@@ -394,10 +393,16 @@ def wa_text(body):
                 yield job
 
 
-def link_jobs(board, rows, body):
+def link_jobs(board, rows, body, *, html=False):
     before = []
+    last_indeed = None
     company = re.search(r"you joined the (.+?) talent community", body, re.I)
     for line, url, _ in rows:
+        if board == "indeed" and (INDEED_LABEL.fullmatch(line) or INDEED_EXTERNAL.fullmatch(line)):
+            dest = resolve(url, board) if url else None
+            if last_indeed and (dest and dest[0] == last_indeed["key"] or not url and (html or not before)):
+                last_indeed.update(indeed_route({"apply_label": line}))
+                continue
         if not url:
             before.append(line)
             continue
@@ -420,7 +425,14 @@ def link_jobs(board, rows, body):
             elif not title or re.fullmatch(r"(?:view(?: this)? job|apply(?: now)?|read more)", title, re.I):
                 parts = before[-1:]
                 title = parts[0] if parts else ""
-            yield job_item(board, key, clean, title, **fields)
+            job = job_item(board, key, clean, title, **fields)
+            if board == "indeed":
+                job.update(indeed_route({"badges": [line, *before] if not line or INDEED_LABEL.fullmatch(line)
+                                                   else [line]}))
+                last_indeed = job
+            yield job
+        else:
+            last_indeed = None
         before.clear()
 
 
@@ -456,7 +468,7 @@ def parse_email(raw):
         if not jobs:
             jobs = list(card_jobs(board, rows, " ".join(line for line, _, _ in rows), html=True))
     else:
-        jobs = list(link_jobs(board, rows, " ".join(line for line, _, _ in rows)))
+        jobs = list(link_jobs(board, rows, " ".join(line for line, _, _ in rows), html=True))
         if not jobs:
             jobs = list(link_jobs(board, text_rows(text), text))
     unique = {}

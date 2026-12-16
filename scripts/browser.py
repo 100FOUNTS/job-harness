@@ -13,6 +13,8 @@ from threading import RLock, Timer
 from urllib.parse import parse_qs, urlsplit
 
 import apply
+import indeed_apply
+from applyroute import indeed_host, indeed_search, record
 import tracker
 import osutil
 from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, setting
@@ -125,6 +127,8 @@ class Session:
         self.timer = None
         self.key = None
         self.site = None
+        self.indeed_key = None
+        self.indeed_cv = None
 
     def exchange(self, data):
         self.child.stdin.write(data)
@@ -225,8 +229,14 @@ class Browser:
             if slug not in self.sessions and not candidate_slug(slug):
                 raise ValueError("Unknown candidate.")
             requested = self.site(url)
+            if requested[1] == "smartapply.indeed.com":
+                raise ValueError("Use browser_prepare_indeed for tracked Indeed Apply jobs.")
+            if indeed_host(requested[1]) and re.fullmatch(r"/viewjob/?", https_url(url).path):
+                raise ValueError("Open the Indeed job from a search result.")
             folder = screenshot_folder(slug, tracked_job(slug, key)) if key is not None else None
             session = self.sessions.get(slug)
+            if session and isinstance(getattr(session, "indeed_key", None), str):
+                raise ValueError("Finish or close the current Indeed application in Chrome first.")
             if session is None:
                 session = self.sessions[slug] = Session(slug, fixture_url=self.fixture_url)
             session.key = session.site = None
@@ -253,6 +263,8 @@ class Browser:
                     return self.send(slug, session, command)
                 current = self.send(slug, session, "location")["url"]
                 site = self.site(current)
+                if indeed_host(site[1]) or isinstance(getattr(session, "indeed_key", None), str):
+                    raise ValueError("Indeed Apply is review-only. Use browser_prepare_indeed.")
                 if linkedin(site[1]):
                     if re.search(r"/(?:login|checkpoint|challenge|authwall)\b", https_url(current).path, re.I):
                         raise ValueError("LinkedIn login or verification required. Hand back to the person.")
@@ -267,13 +279,85 @@ class Browser:
                     return self.submit(slug, session, current, site, **params)
                 return self.send(slug, session, command, expected_url=current, **params)
             finally:
-                if self.sessions.get(slug) is session:
+                if self.sessions.get(slug) is session and not isinstance(getattr(session, "indeed_key", None), str):
                     self.touch(slug, session)
 
+    def prepare_indeed(self, slug, key):
+        with self.lock:
+            if not candidate_slug(slug):
+                raise ValueError("Unknown candidate.")
+            row = tracked_job(slug, key)
+            indeed_apply.check(slug, row)
+            cv = upload_path(slug, row["cv"]) if row.get("cv") else None
+            if not cv or cv.suffix.lower() != ".pdf":
+                raise ValueError("Build the tracked job's tailored CV PDF first.")
+            session = self.sessions.get(slug)
+            if session is not None and session.indeed_key != key:
+                raise ValueError("Finish and close the open browser session before preparing another job.")
+            try:
+                if not session:
+                    url = self.fixture_url or indeed_search(key.split(":", 1)[1], row["title"], row.get("url", ""))
+                    session = self.sessions[slug] = Session(slug, fixture_url=self.fixture_url)
+                    session.indeed_key = key
+                    session.indeed_cv = cv
+                    screen = self.send(slug, session, "indeed_open", url=url, job=key.split(":", 1)[1], title=row["title"])
+                else:
+                    if cv != session.indeed_cv:
+                        raise ValueError("The tracked CV changed. Review it in Chrome before continuing.")
+                    screen = self.send(slug, session, "indeed_state")
+                phase = screen["phase"]
+                pending = []
+                if phase == "entry":
+                    phase = self.send(slug, session, "indeed_entry")["phase"]
+                    if phase in ("resume", "questions"):
+                        return {"status": "in-progress", "step": phase}
+                elif phase == "resume":
+                    phase = self.send(slug, session, "indeed_resume", path=str(cv))["phase"]
+                elif phase == "questions":
+                    changes, pending = indeed_apply.plan_answers(slug, screen["elements"])
+                    if not pending and not screen["truncated"]:
+                        phase = self.send(slug, session, "indeed_continue", expected_url=screen["url"], changes=changes)["phase"]
+                        if phase == "questions":
+                            return {"status": "in-progress", "step": phase}
+                if phase == "advanced":
+                    return {"status": "in-progress", "step": "advanced"}
+                if phase == "review":
+                    row = tracked_job(slug, key)
+                    if row.get("submitted") or row["status"] not in tracker.PENDING:
+                        return {"status": row["status"], "note": "The tracker changed during Indeed preparation."}
+                    if row["status"] != "dry-run" or row.get("method") != indeed_apply.METHOD:
+                        tracker.set_status(slug, key, "dry-run", by="script", method=indeed_apply.METHOD, note=indeed_apply.READY)
+                    return {"status": "ready", "note": indeed_apply.READY}
+                reason = {
+                    "challenge": "Indeed requires login or verification. Continue yourself in Chrome.",
+                    "external": "Indeed shows an employer-site application. Open it yourself.",
+                    "closed": "The Indeed tab is closed. Close the browser session before starting another job.",
+                    "stalled": "Indeed did not advance. Check the current step yourself in Chrome.",
+                }.get(phase, "Indeed's current step needs your review in Chrome.")
+                if phase == "external":
+                    record(slug, key, "external")
+                if pending:
+                    reason = "Indeed has required or prefilled fields that need your approval."
+                    for question, options in pending:
+                        indeed_apply.answer.ask_person(slug, question, reason, options, job=key)
+            except (ValueError, TransportError) as exc:
+                reason = f"Indeed preparation stopped. Review in Chrome. {exc}"
+                pending = []
+            row = tracked_job(slug, key)
+            if row.get("submitted") or row["status"] not in tracker.PENDING:
+                return {"status": row["status"], "note": "The tracker changed during Indeed preparation."}
+            if row["status"] != "manual-review" or row.get("reason") != reason:
+                tracker.set_status(slug, key, "manual-review", by="script", reason=reason, note=reason)
+            return {"status": "manual-review", "note": reason, "questions": [q for q, _ in pending]}
+
     def submit(self, slug, session, current, site, key, id):
+        if indeed_host(site[1]) or key.startswith("indeed:"):
+            raise ValueError("Indeed Apply is review-only. Submit yourself in Chrome.")
         if session.key != key or session.site != site:
             raise ValueError("Open the application site with this job key before submitting.")
         row = tracked_job(slug, key)
+        if row.get("platform") == "indeed":
+            raise ValueError("Indeed Apply is review-only. Submit yourself in Chrome.")
         easy = linkedin(site[1])
         if easy != (row.get("platform") == "linkedin"):
             raise ValueError("LinkedIn submissions require the tracked Easy Apply page.")

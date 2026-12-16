@@ -1,0 +1,16 @@
+<h1>Add a resume</h1>
+<form>
+  <fieldset>
+    <legend>Choose a resume</legend>
+    <label><input type="radio" name="resume"> Use your Indeed Resume</label>
+    <label>
+      <input type="radio" name="resume" data-testid="resume-selection-file-resume-radio-card-input" checked>
+      <span data-testid="resume-selection-file-resume-radio-card-label">previous-resume.pdf</span>
+    </label>
+  </fieldset>
+  <button type="button" data-testid="ResumeOptionsMenu">Resume options</button>
+  <button type="button" data-testid="ResumeOptionsMenu-upload" hidden>Upload another PDF</button>
+  <input type="file" hidden data-testid="resume-selection-file-resume-radio-card-file-input">
+  <button type="button" data-testid="continue-button">Continue</button>
+</form>
+<footer>This site is protected by reCAPTCHA, and the Google Privacy Policy and Terms of Service apply.</footer>

@@ -26,6 +26,8 @@ PORTALS = {
              method("apply", "quick-apply", "Scripted Quick Apply", needs_account=True, permitted=False)],
     "linkedin": [method("read", "guest", "Guest search", permitted=False),
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
+    "indeed": [method("apply", "indeed-apply", "Indeed Apply (your logged-in browser)",
+                      needs_account=True, permitted=False)],
     "wagov": [method("read", "search", "WA Government search", permitted=False)],
     "adzuna": [method("read", "api", "Developer API", needs_account=True)],
     "workable": [method("read", "api", "Public jobs API"),

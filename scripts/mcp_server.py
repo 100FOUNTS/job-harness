@@ -12,6 +12,7 @@ import tempfile
 import time
 
 from browser import browser
+import answer as form_answers
 import coverage as coverage_checks
 import facts
 import gaps as gap_checks
@@ -33,6 +34,7 @@ INSTRUCTIONS = (
     "Use the browser_ tools for forms and only browser_submit with a scheduled-run permit for this job, go-live and quota. "
     "LinkedIn is read-only except tracked Easy Apply forms. "
     "For LinkedIn stop at review unless the person signed riesgo-linkedin-easy-apply. "
+    "Use browser_prepare_indeed for signed Indeed Apply preparation. Indeed always stops at review. "
     "Hand login, CAPTCHA, anti-bot and verification prompts back to the person."
 )
 TEXT_LIMIT = 200_000
@@ -270,12 +272,8 @@ def save_answer(slug, question, answer, covers=None, *, client):
 @tool("Ask the person a question in the panel.", "slug question why", write=True,
       question=STRING, why=STRING, options=STRINGS)
 def ask_person(slug, question, why, options=None):
-    record = {"date": now_iso(), "job": "", "question": question, "why": why,
-              "options": options or [], "answered": None, "source": "agent", "status": "to-confirm"}
-    data = pending(slug)
-    data["questions"].append(record)
-    save_json(inside(slug, "pending_questions.json"), data)
-    return record
+    inside(slug, "pending_questions.json")
+    return form_answers.ask_person(slug, question, why, options or [])
 
 
 def create_file(folder, name, data):
@@ -433,6 +431,13 @@ def browser_open(slug, url, key=None):
 @tool("List visible form controls, headings and errors with stable control IDs.", "slug")
 def browser_snapshot(slug):
     return browser.action(slug, "snapshot")
+
+
+@tool("Prepare one step of a tracked Indeed Apply job in the person's Chrome. Repeat while in-progress. "
+      "Requires personal riesgo-indeed-indeed-apply approval. Stops at review, challenges and unanswered fields.",
+      "slug key", write=True, key=STRING)
+def browser_prepare_indeed(slug, key):
+    return browser.prepare_indeed(slug, key)
 
 
 @tool("Fill a text control. Submit controls are refused.",

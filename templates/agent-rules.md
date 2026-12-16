@@ -49,6 +49,7 @@ Code, keys and internal notes in English. Answer the user in their language. Can
 - **MCP answers:** Use `ask_person` to ask the person about missing information. Use `save_answer` to save answers only after the person approves them.
 <!-- /only -->
 - **MCP browser tools:** Use the `browser_*` tools for forms. Only `browser_submit` may send with a scheduled-run permit for this job, intact go-live and quota. LinkedIn is read-only except tracked Easy Apply forms. Stop at review unless the person signed `riesgo-linkedin-easy-apply` and all checks pass in easy/full. Never submit LinkedIn through Chrome directly. Hand login, CAPTCHA, anti-bot and verification prompts back to the person.
+- **Indeed Apply:** Use `browser_prepare_indeed` with a tracked job, its tailored CV PDF and the person's signed `riesgo-indeed-indeed-apply`. Start from search results (`/jobs` with `vjk`), never from a direct `viewjob` URL. Handle one tab at a time. Stop at login, email-code or bot challenges and hand them to the person. Leave the review tab open and report that the person can review and send it in Chrome. Indeed has no automatic final submission.
 <!-- only:agents -->
 
 ## Skills

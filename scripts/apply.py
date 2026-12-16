@@ -226,6 +226,8 @@ def scheduled_run(slug, nonce=None):
 
 def can_submit(slug: str, platform: str = "seek") -> tuple[bool, str]:
     """Check mode, seals, method and quota. The caller also checks the one-time permit."""
+    if platform not in ("seek", "linkedin"):
+        return False, f"{platform} has no automatic submission method."
     mode = load_state(slug)["mode"]
     if mode not in ("easy", "full"):
         return False, f"mode is {mode}, not easy/full"

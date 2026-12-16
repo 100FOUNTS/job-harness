@@ -113,7 +113,7 @@ class TestMCPServer(unittest.TestCase):
         names = {item["name"] for item in tools}
         browser_tools = {name for name in names if name.startswith("browser_")}
         self.assertEqual(browser_tools, {f"browser_{action}" for action in (
-            "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
+            "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close", "prepare_indeed",
         )})
         self.assertIn("import_alert_email", names)
         self.assertEqual(len(names - browser_tools), 22)

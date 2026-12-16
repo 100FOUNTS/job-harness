@@ -759,7 +759,7 @@ const TR = {
 
   "tag.agency": ["Agency", "Agencia"], "tag.tailored": ["Tailored", "Personalizada"], "tag.notes": ["Has notes", "Con notas"], "tag.new": ["New", "Nueva"], "tag.followup": ["Follow up", "Seguimiento"],
   "flag.aria.one": ["{n} red flag", "{n} señal de alerta"], "flag.aria.other": ["{n} red flags", "{n} señales de alerta"],
-  "tag.quick": ["Portal form", "Formulario del portal"], "tag.quick.tip": ["Apply on SEEK or through LinkedIn Easy Apply.", "Se postula en el propio portal (el formulario de SEEK o LinkedIn Easy Apply)."],
+  "tag.quick": ["Portal form", "Formulario del portal"], "tag.quick.tip": ["Apply on SEEK, LinkedIn Easy Apply or Indeed Apply.", "Se postula en SEEK, LinkedIn Easy Apply o Indeed Apply."],
   "tag.open": ["Public form", "Formulario público"], "tag.open.tip": ["The employer's own public form, usually with no account.", "El formulario público del empleador, normalmente sin cuenta."],
   "tag.account": ["Needs an account", "Pide crear cuenta"], "tag.account.tip": ["The employer's system usually asks you to create an account first.", "El sistema del empleador suele pedir que crees una cuenta primero."],
   "tag.site": ["Employer's site", "Sitio del empleador"], "tag.site.tip": ["Apply on the employer’s site. The application system is unknown.", "Se postula en el sitio del propio empleador; aún no se conoce el sistema."],
@@ -1033,11 +1033,14 @@ const TR = {
   "methods.title": ["Access methods", "Métodos de acceso"],
   "methods.method": ["Platform and method", "Plataforma y método"],
   "methods.session": ["Your logged-in browser (read-only)", "Tu navegador con sesión iniciada (solo lectura)"],
+  "methods.indeed-apply": ["Indeed Apply (your logged-in browser)", "Indeed Apply (tu navegador con sesión iniciada)"],
+  "methods.apply": ["Apply", "Postular"],
   "methods.profile": ["Profile", "Perfil"],
   "methods.alerts": ["Alerts", "Alertas"],
   "methods.risk": ["Risk", "Riesgo"],
   "methods.none": ["None", "Ninguno"],
   "methods.account": ["Account", "Cuenta"],
+  "tag.indeed-ready": ["Ready to submit in Indeed", "Lista para enviar en Indeed"],
   "methods.ip": ["IP", "IP"],
   "methods.enabled": ["Enabled", "Activo"],
   "methods.disabled": ["Disabled", "Inactivo"],
@@ -1667,6 +1670,7 @@ const applyTag = a => GATE_TAG[a.apply_gate] ? `<span class="tag ${GATE_TAG[a.ap
 function card(a) {
   const d = daysTo(a.closes), soon = a.col === "todo" && d != null && d >= 0 && d <= 3;
   const tags = [`<span class="tag">${esc(platName(a.platform))}</span>`, a.track ? `<span class="tag">${esc(a.track)}</span>` : "",
+    a.indeed_ready ? `<span class="tag on">${esc(t("tag.indeed-ready"))}</span>` : "",
     a.col === "todo" ? applyTag(a) : "", a.tailored ? `<span class="tag on">${esc(t("tag.tailored"))}</span>` : "", a.notes ? `<span class="tag">${esc(t("tag.notes"))}</span>` : "", a.new ? `<span class="tag on">${esc(t("tag.new"))}</span>` : "",
     a.red_flags?.length ? `<span class="tag flag" title="${esc(a.red_flags.join("\n"))}" aria-label="${esc(tn("flag.aria", a.red_flags.length) + ": " + a.red_flags.join("; "))}">⚠ ${a.red_flags.length}</span>` : "",
     a.follow_up ? `<span class="tag late">${esc(t("tag.followup"))}</span>` : ""].join("");
@@ -2306,8 +2310,9 @@ function methodTable(A) {
     const request = A.can_decide && m.reason === "unsigned" && !pending.has(m.approval);
     if (request) pending.add(m.approval);
     const session = m.id === "session";
-    const capability = session ? t("methods." + m.capability) : m.capability;
-    const label = session ? t("methods.session") : m.label;
+    const translated = session || m.id === "indeed-apply";
+    const capability = translated ? t("methods." + m.capability) : m.capability;
+    const label = translated ? t("methods." + m.id) : m.label;
     return `<tr><td>${esc(m.platform)}.${esc(capability)} · ${esc(label)}</td>
       <td>${esc(t("methods." + m.risk))}</td>
       <td>${esc(t(m.enabled ? "methods.enabled" : "methods.disabled"))} · ${esc(t("methods." + m.reason))}
@@ -2948,6 +2953,7 @@ function drawer() {
   const move = `<label class="field" style="margin-left:auto">${esc(t("dw.moveto"))} <select id="moveto">${COLS.map(id => `<option value="${id}" ${id === j.col ? "selected" : ""}>${esc(colName(id))}</option>`).join("")}</select></label>`;
   let body = "";
   if (S.tab === "resumen") {
+    if (j.indeed_ready) body += `<p><span class="tag on">${esc(t("tag.indeed-ready"))}</span></p>`;
     if (j.fixed_term_eligibility) body += `<section><p>${esc(j.fixed_term_eligibility)}</p></section>`;
     if (j.red_flags?.length) body += `<section><h2>${esc(t("dw.flags"))}</h2><ul class="flags">${j.red_flags.map(f => `<li>${esc(f)}</li>`).join("")}</ul><p style="margin:8px 0 0;color:var(--muted);font-size:12px">${esc(t("dw.flags.note"))}</p></section>`;
     if (j.follow_up || j.draft_url) body += `<section><h2>${esc(t("dw.followup"))}</h2>${j.follow_up ? `<p style="margin:0 0 8px;color:var(--muted)">${esc(t("dw.followup.intro"))}</p>` : ""}

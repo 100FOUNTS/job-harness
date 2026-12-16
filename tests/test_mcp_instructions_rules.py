@@ -33,6 +33,10 @@ KEYWORDS = {
     "For LinkedIn stop at review unless the person signed riesgo-linkedin-easy-apply.": (
         ("stop at review", "person signed", "riesgo-linkedin-easy-apply"),
     ),
+    "Use browser_prepare_indeed for signed Indeed Apply preparation.": (
+        ("browser_prepare_indeed", "indeed apply", "signed", "riesgo-indeed-indeed-apply"),
+    ),
+    "Indeed always stops at review.": (("indeed", "review", "no automatic final submission"),),
     "Hand login, CAPTCHA, anti-bot and verification prompts back to the person.": (
         ("login", "captcha", "anti-bot", "verification", "person"),
     ),
