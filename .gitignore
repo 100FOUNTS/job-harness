@@ -10,6 +10,9 @@ candidates/example/logs/
 candidates/example/pending_questions.json
 candidates/example/barred.json
 candidates/example/jobs.db
+candidates/*/network.json
+candidates/*/network.json.*.tmp
+Connections.csv
 
 # Browser profile for scripted applying (holds session cookies)
 .browser/
@@ -29,6 +32,10 @@ STOP
 # Visa sponsor lists imported with `job sponsors import` (third-party data, rebuilt locally)
 /data/
 /.cache/
+# ACT Government Jobs request timing shared by the CLI commands
+/.actgov-crawl.sqlite3*
+# I WORK FOR SA request timing shared by the CLI commands
+/.sagov-crawl.sqlite3*
 
 # Built lite-pack zips (python3 scripts/build_lite.py)
 /dist/

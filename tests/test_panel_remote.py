@@ -88,7 +88,7 @@ class RemoteBase(PanelBase):
         os.environ["JOB_PRIVATE_DIR"] = str(self.auth.parent)          # the private folder inside this fake home
         panel_rec = panel.hash_password(PASSWORD)
         self.auth.parent.mkdir(parents=True)
-        self.auth.write_text(json.dumps(panel_rec))
+        self.auth.write_text(json.dumps(panel_rec), encoding="utf-8")
 
     def server(self, **kw):
         return RemoteServer(self.panel, self.auth, **kw)
@@ -118,7 +118,7 @@ class PasswordTests(RemoteBase):
         secret = "an even longer secret"
         code, out, err = self.run_set(True, typed=[secret, secret])
         self.assertEqual(code, 0)
-        text = self.auth.read_text()
+        text = self.auth.read_text(encoding="utf-8")
         self.assertNotIn(secret, text + out + err)                         # never stored or printed
         rec = json.loads(text)
         if hasattr(hashlib, "scrypt"):
@@ -145,13 +145,13 @@ class PasswordTests(RemoteBase):
         self.assertFalse(self.auth.exists())
 
     def test_overwriting_asks_first(self):
-        before = self.auth.read_text()
+        before = self.auth.read_text(encoding="utf-8")
         code, out, _ = self.run_set(True, answers=["n"], typed=["x" * 12, "x" * 12])
         self.assertEqual(code, 1)
-        self.assertEqual(self.auth.read_text(), before)
+        self.assertEqual(self.auth.read_text(encoding="utf-8"), before)
         code, _, _ = self.run_set(True, answers=["y"], typed=["x" * 12, "x" * 12])
         self.assertEqual(code, 0)
-        self.assertTrue(self.panel.verify_password("x" * 12, json.loads(self.auth.read_text())))
+        self.assertTrue(self.panel.verify_password("x" * 12, json.loads(self.auth.read_text(encoding="utf-8"))))
 
     def test_hash_round_trip_and_garbage(self):
         p = self.panel
@@ -193,7 +193,7 @@ class TunnelTests(unittest.TestCase):
     def test_read_tunnel_url_times_out(self):
         import panel
         r, w = os.pipe()
-        with os.fdopen(r, "r") as rf, os.fdopen(w, "w") as wf:
+        with os.fdopen(r, "r", encoding="utf-8") as rf, os.fdopen(w, "w", encoding="utf-8") as wf:
             proc = unittest.mock.Mock(stdout=rf, poll=lambda: None)
             wf.write("INF starting\n"); wf.flush()
             t0 = time.time()
@@ -216,7 +216,7 @@ class TunnelTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as cm:
                     panel.run_remote(0)
                 self.assertIn("--set-password", str(cm.exception))
-            (Path(d) / "a.json").write_text(json.dumps(panel.hash_password("long enough pw")))
+            (Path(d) / "a.json").write_text(json.dumps(panel.hash_password("long enough pw")), encoding="utf-8")
             with unittest.mock.patch.object(panel, "auth_file", lambda: Path(d) / "a.json"), \
                     unittest.mock.patch.object(panel.shutil, "which", return_value=None):
                 with self.assertRaises(SystemExit) as cm:

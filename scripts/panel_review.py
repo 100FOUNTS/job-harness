@@ -48,7 +48,7 @@ class BadInput(ValueError):
 
 
 def pkg_root(slug: str) -> Path:
-    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug
+    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))).expanduser() / slug
 
 
 def contract() -> dict[str, Any]:
@@ -64,7 +64,7 @@ def write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=".panel-")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         if path.exists():
             shutil.copymode(path, name)

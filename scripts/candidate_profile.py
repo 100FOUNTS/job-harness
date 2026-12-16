@@ -21,7 +21,7 @@ SETUP_STAGES = 6                              # onboarding stages 0 to 5; 6 and 
 
 
 def package_dir(slug: str) -> Path:
-    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug
+    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))).expanduser() / slug
 
 
 def approvals(slug: str) -> list[dict[str, Any]]:
@@ -66,11 +66,15 @@ def searches(targets: dict[str, Any]) -> dict[str, Any]:
             "max_age_days": targets.get("max_age_days"), "max_years_required": targets.get("max_years_required")}
 
 
+def cv_json_path(track: dict[str, Any]) -> str:
+    return track.get("cv") or f"docs/cv_{track['id']}.json"
+
+
 def documents(slug: str, tracks: list[dict[str, Any]]) -> dict[str, Any]:
     """Each track's CV is the file its `cv` names (several tracks may share one master), by default docs/cv_<track>.json."""
     base = cand_dir(slug)
     have = sorted(p.name for p in (base / "docs" / "master").glob("*.pdf")) if (base / "docs" / "master").is_dir() else []
-    missing = sorted({t.get("cv") or f"docs/cv_{t['id']}.json" for t in tracks if not (base / (t.get("cv") or f"docs/cv_{t['id']}.json")).exists()})
+    missing = sorted({rel for rel in map(cv_json_path, tracks) if not (base / rel).exists()})
     if not (base / "docs" / "cover_letter.json").exists():
         missing.append("docs/cover_letter.json")
     return {"master_pdfs": have, "missing": missing}

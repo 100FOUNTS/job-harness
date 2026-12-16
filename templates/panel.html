@@ -557,6 +557,50 @@ iframe.pdf { width: 100%; height: 78vh; min-height: 420px; border: 1px solid var
 pre.cmd { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: 8px; overflow-x: auto; }
 .guide { padding: 8px 0; max-height: 60vh; overflow: auto; } .guide h4 { margin: 10px 0 4px; } .guide p, .guide ul { margin: 4px 0; }
 @media (max-width: 800px) { .docgrid, .decide { grid-template-columns: minmax(0, 1fr); } }
+
+/* Phones: keep navigation and wide tables scrollable within their own rows. */
+@media (max-width: 600px) {
+  body { overflow-wrap: anywhere; }
+  .top { gap: 8px; padding-block: 8px; }
+  .tabs { flex: 0 0 100%; padding: 2px; }
+  .tabs, .dtabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tab, .dtab { flex: none; padding-inline: 10px; white-space: nowrap; }
+  .search kbd { display: none; }
+
+  .page > *, .panel, .panel > *, .field, .scroll, .drawer, input, select, textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel { padding-inline: 12px; }
+  .scroll { overflow-x: auto; }
+  .scroll table { min-width: 32rem; }
+  .maybe li { grid-template-columns: minmax(0, 1fr); }
+  .maybe .btn { grid-area: auto; }
+  .btn, .pill, .sortrow .field, .addrow .lbl { white-space: normal; }
+  .rvrow { flex-direction: column; align-items: stretch; }
+  .favadd, .vrow { flex-wrap: wrap; }
+
+  button, .btn, .chip, .tab, .rm, .vpbtns .vst, .lang button, .fsum .clear, .vpop .btn,
+  summary, #state, input, .vbar select, select, .field > select, .field > input {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+  }
+  .top > button, .search input, .vchk input { min-width: 44px; }
+  input, select, textarea, .day-field select, .favdetails textarea { font-size: 16px; }
+  .guide a, .maybe .who > a, .vjobs a, .scroll td a:not(.btn) {
+    display: inline-block;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+  }
+
+  .drawer, .help > div { max-height: 100vh; max-height: 100dvh; overflow-y: auto; }
+  .drawer header, .dbody { padding-inline: 16px; flex: none; }
+  .dtabs { margin-inline: -16px; padding-inline: 16px; }
+  .dbody { overflow: visible; }
+  .help > div { max-height: 90vh; max-height: 90dvh; padding: 16px; }
+}
 </style>
 </head>
 <body>
@@ -646,7 +690,7 @@ const TR = {
   "status.interview": ["Interview", "Entrevista"], "status.offer": ["Offer", "Oferta"], "status.hired": ["Hired", "Contratada"], "status.rejected": ["Rejected", "Rechazada"],
   "status.no-response": ["No response", "Sin respuesta"], "status.withdrawn": ["Withdrawn", "Retirada"], "status.closed": ["Ad closed", "Aviso cerrado"],
   "status.skipped": ["Dropped", "Descartada"], "status.failed": ["Failed", "Falló"],
-  "plat.seek": ["SEEK", "SEEK"], "plat.linkedin": ["LinkedIn", "LinkedIn"], "plat.wagov": ["WA Gov", "WA Gov"], "plat.link": ["Pasted link", "Enlace pegado"],
+  "plat.seek": ["SEEK", "SEEK"], "plat.linkedin": ["LinkedIn", "LinkedIn"], "plat.indeed": ["Indeed", "Indeed"], "plat.jora": ["Jora", "Jora"], "plat.wagov": ["WA Gov", "WA Gov"], "plat.apsjobs": ["APSJobs", "APSJobs"], "plat.actgov": ["ACT Gov", "ACT Gov"], "plat.sagov": ["I WORK FOR SA", "I WORK FOR SA"], "plat.ntgov": ["NT Gov", "NT Gov"], "plat.jobtools": ["VIC/QLD Gov", "VIC/QLD Gov"], "plat.ethicaljobs": ["EthicalJobs", "EthicalJobs"], "plat.gumtree": ["Gumtree", "Gumtree"], "plat.pageup": ["PageUp", "PageUp"], "plat.dayforce": ["Dayforce", "Dayforce"], "plat.workable-connector": ["Jobs by Workable", "Jobs by Workable"], "plat.link": ["Pasted link", "Enlace pegado"],
   "state.working": ["Working", "Trabajando"], "state.needs": ["Needs your decision", "Necesita tu decisión"], "state.setup": ["Setting up", "Configurando"],
   "state.ready": ["Ready", "Listo"], "state.uptodate": ["Up to date", "Al día"],
   "state.why.working": ["A run is in progress and will finish on its own.", "Hay una corrida en curso; termina sola."],
@@ -715,7 +759,7 @@ const TR = {
 
   "tag.agency": ["Agency", "Agencia"], "tag.tailored": ["Tailored", "Personalizada"], "tag.notes": ["Has notes", "Con notas"], "tag.new": ["New", "Nueva"], "tag.followup": ["Follow up", "Seguimiento"],
   "flag.aria.one": ["{n} red flag", "{n} señal de alerta"], "flag.aria.other": ["{n} red flags", "{n} señales de alerta"],
-  "tag.quick": ["Portal form", "Formulario del portal"], "tag.quick.tip": ["Apply on SEEK or through LinkedIn Easy Apply.", "Se postula en el propio portal (el formulario de SEEK o LinkedIn Easy Apply)."],
+  "tag.quick": ["Portal form", "Formulario del portal"], "tag.quick.tip": ["Apply on SEEK, LinkedIn Easy Apply or Indeed Apply.", "Se postula en SEEK, LinkedIn Easy Apply o Indeed Apply."],
   "tag.open": ["Public form", "Formulario público"], "tag.open.tip": ["The employer's own public form, usually with no account.", "El formulario público del empleador, normalmente sin cuenta."],
   "tag.account": ["Needs an account", "Pide crear cuenta"], "tag.account.tip": ["The employer's system usually asks you to create an account first.", "El sistema del empleador suele pedir que crees una cuenta primero."],
   "tag.site": ["Employer's site", "Sitio del empleador"], "tag.site.tip": ["Apply on the employer’s site. The application system is unknown.", "Se postula en el sitio del propio empleador; aún no se conoce el sistema."],
@@ -735,6 +779,9 @@ const TR = {
   "btn.more": ["Show {n} more", "Ver {n} más"], "btn.add": ["Add", "Agregar"], "btn.restore": ["Restore", "Restaurar"],
   "btn.preparing": ["Preparing…", "Preparando…"], "btn.close": ["Close", "Cerrar"], "btn.retry": ["Retry", "Reintentar"],
   "board.empty.todo": ["No ads match these filters.", "No hay avisos con estos filtros."], "board.empty.sent": ["Drag applications here after you send them.", "Arrastra aquí lo que ya enviaste."],
+  "alerts.read": ["Read the ad in your browser", "Lee el aviso en tu navegador"],
+  "alerts.saved": ["Description saved. The next daily run will judge it.", "Descripción guardada. La próxima corrida diaria la evaluará."],
+  "alerts.save": ["Open the ad and ask your AI app to save its full text for this job.", "Abre el aviso y pide a tu IA que guarde su texto completo para este aviso."],
   "board.empty.interview": ["When they call you, move the card here.", "Cuando te llamen, mueve la tarjeta aquí."], "board.empty.offer": ["When an offer arrives, move the card here.", "Cuando llegue una oferta, mueve la tarjeta aquí."],
   "board.empty.closed": ["Rejections, no responses and closed ads end up here.", "Los rechazos, las no respuestas y los avisos cerrados terminan aquí."],
   "board.showing": ["Day", "Día"], "board.top": ["Top picks (all days)", "Mejores (todos los días)"], "board.today": ["Today", "Hoy"],
@@ -874,7 +921,7 @@ const TR = {
   "toast.nodo": ["Action failed: {x}", "No se pudo hacer: {x}"],
 
   "add.aria": ["Add a job by link", "Agregar un aviso con un enlace"], "add.label": ["Paste a job link", "Pega el enlace de un aviso"], "add.go": ["Add", "Agregar"],
-  "add.url.ph": ["Paste the link to a job ad (SEEK, LinkedIn, WA Government or a company careers page)", "Pega el enlace de un aviso (SEEK, LinkedIn, WA Government o la página de empleos de una empresa)"],
+  "add.url.ph": ["Paste the link to a job ad (SEEK, LinkedIn, WA Government, I WORK FOR SA or a company careers page)", "Pega el enlace de un aviso (SEEK, LinkedIn, WA Government, I WORK FOR SA o la página de empleos de una empresa)"],
   "add.more": ["or paste the ad text", "o pega el texto del aviso"], "add.text.ph": ["Paste the whole ad here when the page cannot be read", "Pega aquí todo el aviso cuando la página no se pueda leer"],
   "add.text.label": ["Ad text", "Texto del aviso"], "add.title.ph": ["Job title (optional)", "Cargo (opcional)"], "add.co.ph": ["Company (optional)", "Empresa (opcional)"],
   "add.need": ["Paste a job link, or the text of the ad.", "Pega el enlace de un aviso o el texto del aviso."], "add.reading": ["Reading…", "Leyendo…"],
@@ -895,10 +942,19 @@ const TR = {
   "dw.closes": ["Closes", "Cierra"], "dw.daysleft.one": ["{n} day left", "queda {n} día"], "dw.daysleft.other": ["{n} days left", "quedan {n} días"], "dw.closed": ["closed", "cerrado"], "dw.nodate": ["No date published", "Sin fecha publicada"],
   "dw.exp": ["Experience required", "Experiencia pedida"], "dw.years": ["{n}+ years", "{n}+ años"], "dw.notstated": ["Not stated", "No se indica"],
   "dw.how": ["How to apply", "Cómo postular"], "dw.where": ["Where to apply", "Dónde se postula"],
+  "ev.title": ["Sponsorship evidence", "Indicios de patrocinio"],
+  "ev.ad": ["In the ad", "En el anuncio"],
+  "ev.history": ["From the ads you have seen of this employer", "De los anuncios que has visto de esta empresa"],
+  "ev.official": ["Official lists", "Listas oficiales"],
+  "ev.note": ["Evidence only. Sponsorship is not guaranteed.", "Son indicios. No garantizan el patrocinio."],
   "dw.sponsor": ["Sponsor lists (for you only)", "Listas de sponsor (solo para ti)"], "dw.nodata": ["No data", "Sin datos"], "dw.employer": ["Employer (for you only)", "Empleador (solo para ti)"],
   "dw.salary": ["Salary", "Sueldo"], "dw.track": ["Track", "Línea"], "dw.history": ["History", "Historial"],
   "dw.byagent": ["Marked by an AI agent, not by you or a script: check it was really sent", "La marcó un agente de IA, no tú ni un script: revisa que de verdad se envió"],
   "note.dropped": ["dropped from the panel", "descartada desde el panel"], "note.restored": ["restored from the panel", "restaurada desde el panel"], "note.panel": ["from the panel", "desde el panel"],
+  "dw.contacts": ["Contacts in the ad", "Contactos del aviso"],
+  "dw.connections": ["People you know at this employer", "Personas que conoces en esta empresa"],
+  "dw.connectedOn": ["Connected on {d}", "Conexión desde el {d}"],
+  "dw.generic": ["Generic inbox", "Buzón genérico"],
   "dw.nodescription": ["No saved description. Open the ad on the site.", "No hay una descripción guardada. Abre el aviso en el sitio."],
   "dw.docs.tailored": ["Documents tailored to this ad", "Documentos adaptados a este aviso"], "dw.docs.package": ["Documents in this package", "Documentos de este paquete"],
   "dw.doc.cv": ["CV", "CV"], "dw.doc.letter": ["Cover letter", "Carta de presentación"], "dw.doc.notes": ["Employer notes", "Notas del empleador"],
@@ -964,13 +1020,39 @@ const TR = {
   "phase.save.tracks": ["Save track order", "Guardar el orden"],
   "phase.mode": ["Application mode", "Modo de postulación"],
   "phase.dry-run": ["Prepare only", "Solo preparar"],
+  "phase.prepare": ["Prepare only", "Solo preparar"],
   "phase.easy": ["Apply on its own", "Postular automáticamente"],
+  "phase.full": ["Apply on SEEK and company sites", "Postular en SEEK y en sitios de empresas"],
+  "phase.live": ["Apply in live mode", "Postular en modo en vivo"],
   "phase.current": ["Current mode: {mode}", "Modo actual: {mode}"],
   "phase.save.mode": ["Save mode", "Guardar el modo"],
   "phase.saved": ["Saved.", "Guardado."],
   "phase.questions.title": ["Pending questions", "Preguntas pendientes"],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
   "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
+  "methods.title": ["Access methods", "Métodos de acceso"],
+  "methods.method": ["Platform and method", "Plataforma y método"],
+  "methods.session": ["Your logged-in browser (read-only)", "Tu navegador con sesión iniciada (solo lectura)"],
+  "methods.indeed-apply": ["Indeed Apply (your logged-in browser)", "Indeed Apply (tu navegador con sesión iniciada)"],
+  "methods.apply": ["Apply", "Postular"],
+  "methods.profile": ["Profile", "Perfil"],
+  "methods.alerts": ["Alerts", "Alertas"],
+  "methods.risk": ["Risk", "Riesgo"],
+  "methods.none": ["None", "Ninguno"],
+  "methods.account": ["Account", "Cuenta"],
+  "tag.indeed-ready": ["Ready to submit in Indeed", "Lista para enviar en Indeed"],
+  "methods.ip": ["IP", "IP"],
+  "methods.enabled": ["Enabled", "Activo"],
+  "methods.disabled": ["Disabled", "Inactivo"],
+  "methods.public": ["No account, access not permitted", "Sin cuenta, acceso no permitido"],
+  "methods.permitted": ["Permitted", "Permitido"],
+  "methods.settings": ["Disabled in methods.json", "Desactivado en methods.json"],
+  "methods.unimplemented": ["Unavailable", "No disponible"],
+  "methods.signed": ["Risk accepted", "Riesgo aceptado"],
+  "methods.legacy": ["Existing go-live", "Go-live anterior"],
+  "methods.unsigned": ["Personal signature required", "Requiere firma personal"],
+  "methods.request": ["Request approval", "Solicitar aprobación"],
+  "methods.warning": ["Automated use is not permitted and may restrict your account.", "El uso automatizado no está permitido y puede provocar restricciones en tu cuenta."],
   "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
   "appr.intact": ["Seal intact", "Sello intacto"],
   "appr.empty": ["No approvals yet.", "Aún no hay aprobaciones."],
@@ -993,6 +1075,7 @@ const TR = {
   "appr.st.valid": ["Signed", "Firmada"], "appr.st.pending": ["Waiting for a signature", "Esperando una firma"], "appr.st.broken": ["Seal broken", "Sello roto"], "appr.st.none": ["Not asked yet", "Aún no se pide"],
   "prof.steps": ["Setup steps", "Pasos de configuración"], "prof.th.step": ["Step", "Paso"], "prof.th.note": ["Note", "Nota"],
   "stage.done": ["done", "listo"], "stage.pending": ["pending", "pendiente"], "stage.in-progress": ["in-progress", "en curso"], "stage.skipped": ["skipped", "omitido"],
+  "stage.blocked": ["blocked", "bloqueado"],
   "prof.nosteps": ["Nothing recorded yet. The first step is <code>/job-onboard 0 {slug}</code>.", "Aún no hay nada registrado. El primer paso es <code>/job-onboard 0 {slug}</code>."],
   "prof.limits": ["Sending limits: {a} per portal a day, {b} a day, {c} a week.", "Límites de envío: {a} por portal al día, {b} al día, {c} a la semana."],
   "prof.folders": ["Folders and documents", "Carpetas y documentos"], "prof.candfiles": ["Candidate files", "Archivos del candidato"], "prof.packages": ["Daily packages", "Paquetes diarios"],
@@ -1320,7 +1403,7 @@ function fOptions(F) {
   (V.cities || []).forEach(c => bump(cities, c.city, 0));
   F.cities.forEach(c => bump(cities, c, 0)); F.tracks.forEach(c => bump(tracks, c, 0)); F.sources.forEach(c => bump(sources, c, 0)); F.industries.forEach(c => bump(inds, c, 0));
   const byCount = m => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).map(x => x[0]);
-  const order = ["seek", "linkedin", "wagov", "link"];
+  const order = ["seek", "linkedin", "indeed", "jora", "wagov", "apsjobs", "actgov", "sagov", "ntgov", "jobtools", "ethicaljobs", "gumtree", "pageup", "dayforce", "workable-connector", "link"];
   return {cities: byCount(cities), tracks: byCount(tracks), industries: [...inds.keys()].sort((a, b) => a.localeCompare(b)),
     sources: [...sources.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b))};
 }
@@ -1587,6 +1670,7 @@ const applyTag = a => GATE_TAG[a.apply_gate] ? `<span class="tag ${GATE_TAG[a.ap
 function card(a) {
   const d = daysTo(a.closes), soon = a.col === "todo" && d != null && d >= 0 && d <= 3;
   const tags = [`<span class="tag">${esc(platName(a.platform))}</span>`, a.track ? `<span class="tag">${esc(a.track)}</span>` : "",
+    a.indeed_ready ? `<span class="tag on">${esc(t("tag.indeed-ready"))}</span>` : "",
     a.col === "todo" ? applyTag(a) : "", a.tailored ? `<span class="tag on">${esc(t("tag.tailored"))}</span>` : "", a.notes ? `<span class="tag">${esc(t("tag.notes"))}</span>` : "", a.new ? `<span class="tag on">${esc(t("tag.new"))}</span>` : "",
     a.red_flags?.length ? `<span class="tag flag" title="${esc(a.red_flags.join("\n"))}" aria-label="${esc(tn("flag.aria", a.red_flags.length) + ": " + a.red_flags.join("; "))}">⚠ ${a.red_flags.length}</span>` : "",
     a.follow_up ? `<span class="tag late">${esc(t("tag.followup"))}</span>` : ""].join("");
@@ -1609,6 +1693,7 @@ function card(a) {
       ${a.fit != null ? `<div class="score num ${scoreCls(a.fit)}" title="${esc(t("card.score"))}">${a.fit}</div>` : ""}
       ${a.col === "todo" ? `<button class="drop-btn" data-drop="${esc(a.key)}" aria-label="${esc(t("card.drop.aria", {x: a.title}))}" title="${esc(t("card.drop.tip"))}" draggable="false">${icon.nope}</button>` : ""}</div>
     <div class="tags">${tags}</div>${body}
+    <button class="btn" data-open="${esc(a.key)}" data-tab="resumen">${icon.passport} ${esc(t("ev.title"))}</button>
     <div class="actions">${primary}${draftLink}${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener" draggable="false" aria-label="${esc(t("card.ad.aria", {x: a.title}))}" title="${esc(t("card.ad.tip"))}">${icon.ext}</a>` : ""}<button class="btn" data-open="${esc(a.key)}" aria-label="${esc(t("card.details.aria", {x: a.title}))}" title="${esc(t("card.details.tip"))}">${icon.info}</button>
       <button class="grip" aria-label="${esc(t("card.move.aria", {x: a.title}))}" title="${esc(t("card.move.tip"))}" tabindex="-1">${icon.grip}</button></div>
   </article>`;
@@ -1649,7 +1734,14 @@ function board() {
       ${shownC.length > climit ? `<button class="more" data-more="${id}">${esc(t("btn.more", {n: shownC.length - climit}))}</button>` : ""}</section>`;
   }).join("");
   const left = $(".board-wrap")?.scrollLeft || 0;
-  $("#main").innerHTML = `<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
+  const pending = D.pending_alerts || [];
+  const alerts = pending.length ? `<section class="panel"><h2>${esc(t("alerts.read"))}</h2><ul>${pending.map(j => `
+    <li><a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
+    ${esc([j.company, j.location, j.count > 1 ? `×${j.count}` : ""].filter(Boolean).join(" · "))}
+    ${j.teaser ? `<div>${esc(j.teaser)}</div>` : ""}
+    <div>${esc(j.has_description ? t("alerts.saved") :
+      t("alerts.save"))}</div></li>`).join("")}</ul></section>` : "";
+  $("#main").innerHTML = `${alerts}<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
   const wrap = $(".board-wrap");
   wrap.scrollLeft = left;
   wrap.addEventListener("scroll", () => scrollCue(wrap), {passive: true});
@@ -2210,6 +2302,41 @@ async function refreshApprovalBadge() {
   const A = await fetchApprovals(slug, true).catch(() => null);
   if (D.slug === slug) approvalBadge(A);
 }
+function methodTable(A) {
+  if (A?.methods_error) return `<p role="alert">${esc(A.methods_error)}</p>`;
+  if (!A?.methods) return "";
+  const pending = new Set(A.approvals.filter(a => a.status === "pending").map(a => a.type));
+  const rows = A.methods.map(m => {
+    const request = A.can_decide && m.reason === "unsigned" && !pending.has(m.approval);
+    if (request) pending.add(m.approval);
+    const session = m.id === "session";
+    const translated = session || m.id === "indeed-apply";
+    const capability = translated ? t("methods." + m.capability) : m.capability;
+    const label = translated ? t("methods." + m.id) : m.label;
+    return `<tr><td>${esc(m.platform)}.${esc(capability)} · ${esc(label)}</td>
+      <td>${esc(t("methods." + m.risk))}</td>
+      <td>${esc(t(m.enabled ? "methods.enabled" : "methods.disabled"))} · ${esc(t("methods." + m.reason))}
+      ${m.approval ? `<br><code>${esc(m.approval)}</code>` : ""}
+      ${request ? `<button class="btn" type="button" data-risk="${esc(m.approval)}">${esc(t("methods.request"))}</button>` : ""}</td></tr>`;
+  }).join("");
+  return `<h3>${esc(t("methods.title"))}</h3><div style="overflow:auto"><table>
+    <thead><tr><th>${esc(t("methods.method"))}</th><th>${esc(t("methods.risk"))}</th>
+    <th>${esc(t("prof.th.state"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+document.addEventListener("click", async e => {
+  const button = e.target.closest("[data-risk]");
+  if (!button) return;
+  const slug = D.slug;
+  button.disabled = true;
+  try {
+    await post("/request-risk", {type: button.dataset.risk});
+    if (slug === D.slug && S.view === "profile") { approvalFocus = true; render(); }
+  } catch {
+    button.textContent = t("appr.error");
+    button.disabled = false;
+  }
+});
+
 function approvalSection(A) {
   const items = A?.approvals.map(a => {
     const signer = a.signed_by;
@@ -2224,6 +2351,7 @@ function approvalSection(A) {
       <p role="status" class="note"></p></form>` : "";
     return `<article><h3>${esc(a.id)} <span class="tag">${esc(t("appr." + a.status))}</span></h3>
       <p>${esc(a.description)}</p>
+      ${a.type.startsWith("riesgo-") ? `<p>${esc(t("methods.warning"))}</p>` : ""}
       <span class="tag ${a.seal_ok ? "on" : ""}">${esc(t(a.seal_ok ? "appr.intact" : "appr.st.broken"))}</span>
       <pre style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.checklist.join("\n"))}</pre>
       ${who ? `<p>${esc(who)}</p>` : ""}
@@ -2231,6 +2359,7 @@ function approvalSection(A) {
       ${actions}</article>`;
   }).join("");
   return `<section class="panel" id="approvals" tabindex="-1"><h2>${esc(t("prof.approvals"))}</h2>
+    ${methodTable(A)}
     ${A && A.pending && (!A.can_decide || !A.passphrase_set) ? `<p>${esc(t(A.can_decide ? "appr.setup" : "appr.local"))}</p>` : ""}
     ${items || `<p>${esc(t(A ? "appr.empty" : "appr.error"))}</p>`}</section>`;
 }
@@ -2245,7 +2374,8 @@ document.addEventListener("submit", async e => {
   const slug = D.slug, sign = e.submitter?.value !== "reject";
   const password = form.querySelector('input[type="password"]');
   if (sign && !password) return;
-  const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value};
+  const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value,
+    passphrase: password ? password.value : ""};      // rejecting a risk approval needs the passphrase too
   if (password) password.value = "";
   const buttons = Array.from(form.querySelectorAll("button"));
   buttons.forEach(b => { b.disabled = true; });
@@ -2823,6 +2953,8 @@ function drawer() {
   const move = `<label class="field" style="margin-left:auto">${esc(t("dw.moveto"))} <select id="moveto">${COLS.map(id => `<option value="${id}" ${id === j.col ? "selected" : ""}>${esc(colName(id))}</option>`).join("")}</select></label>`;
   let body = "";
   if (S.tab === "resumen") {
+    if (j.indeed_ready) body += `<p><span class="tag on">${esc(t("tag.indeed-ready"))}</span></p>`;
+    if (j.fixed_term_eligibility) body += `<section><p>${esc(j.fixed_term_eligibility)}</p></section>`;
     if (j.red_flags?.length) body += `<section><h2>${esc(t("dw.flags"))}</h2><ul class="flags">${j.red_flags.map(f => `<li>${esc(f)}</li>`).join("")}</ul><p style="margin:8px 0 0;color:var(--muted);font-size:12px">${esc(t("dw.flags.note"))}</p></section>`;
     if (j.follow_up || j.draft_url) body += `<section><h2>${esc(t("dw.followup"))}</h2>${j.follow_up ? `<p style="margin:0 0 8px;color:var(--muted)">${esc(t("dw.followup.intro"))}</p>` : ""}
       ${j.draft_url ? `<a class="btn" href="${j.draft_url}" target="_blank" rel="noopener">${icon.doc.replace(/ style="[^"]*"/, "")}${esc(t("dw.draft.open"))}</a>` : j.draft_text ? `<div class="desc">${esc(j.draft_text)}</div>` : ""}</section>`;
@@ -2832,17 +2964,32 @@ function drawer() {
       <div><b class="c2">${esc(t("dw.have"))} · ${c.have_it.length}</b><span>${c.have_it.length ? esc(c.have_it.join(", ")) + ". " + esc(t("dw.have.note")) : "—"}</span></div>
       <div class="${c.gaps.length ? "gapbox" : ""}"><b class="c3">${esc(t("dw.gap"))} · ${c.gaps.length}</b><span>${c.gaps.length ? esc(c.gaps.join(", ")) + ". " + esc(t("dw.gap.note")) : esc(t("dw.gap.none"))}</span></div></div></section>`
       : `<section><h2>${esc(t("dw.fits"))}</h2><p style="margin:0;color:var(--muted)">${esc(t("dw.nodesc"))}</p></section>`;
+    if (j.sponsor_evidence) body += `<section><h2>${esc(t("ev.title"))}</h2>
+      ${["ad", "history", "official"].map(k => `<p><b>${esc(t("ev." + k))}</b><br>${esc(j.sponsor_evidence[k])}</p>`).join("")}
+      <small>${esc(t("ev.note"))}</small></section>`;
     body += `<section class="facts">
       <div><span>${esc(t("dw.closes"))}</span><b>${j.closes ? esc(fmt(j.closes) + (d >= 0 ? " · " + tn("dw.daysleft", d) : " · " + t("dw.closed"))) : esc(t("dw.nodate"))}</b></div>
       <div><span>${esc(t("dw.exp"))}</span><b>${j.years ? esc(t("dw.years", {n: j.years})) : esc(t("dw.notstated"))}</b></div>
       <div><span>${esc(t("dw.how"))}</span><b>${esc(j.how || platName(j.platform))}</b></div>
       ${(() => { const r = D.apps.find(x => x.key === j.key); return r && APPLY_TAG[r.apply] ? `<div><span>${esc(t("dw.where"))}</span><b>${esc(t((GATE_TAG[r.apply_gate] || APPLY_TAG[r.apply])[0]) + (r.apply_ats ? " · " + r.apply_ats : ""))}</b></div>` : ""; })()}
-      <div><span>${esc(t("dw.sponsor"))}</span><b>${esc(j.sponsor || t("dw.nodata"))}</b></div>
       ${j.employer ? `<div><span>${esc(t("dw.employer"))}</span><b>${esc(j.employer)}</b></div>` : ""}
       ${j.salary ? `<div><span>${esc(t("dw.salary"))}</span><b>${esc(j.salary)}</b></div>` : ""}<div><span>${esc(t("dw.track"))}</span><b>${esc(j.track || "—")}</b></div></section>`;
     body += `<section><h2>${esc(t("dw.history"))}</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(statusName(h.status))}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(noteText(h.note))}</small>` : ""}${h.by === "agent" && (h.status === "submitted" || h.status === "applied") ? `<br><small class="byagent">${esc(t("dw.byagent"))}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;
   } else if (S.tab === "aviso") {
-    body = j.description ? `<section><div class="desc">${esc(j.description)}</div></section>` : `<p style="color:var(--muted)">${esc(t("dw.nodescription"))}</p>`;
+    if (j.contacts?.length) {
+      body += `<section><h3>${esc(t("dw.contacts"))}</h3>${j.contacts.map(c =>
+        `<p><strong>${esc(c.value)}</strong>${c.generic ? " (" + esc(t("dw.generic")) + ")" : ""}<br>${esc(c.quote)}</p>`
+      ).join("")}</section>`;
+    }
+    if (j.connections?.length) {
+      body += `<section><h3>${esc(t("dw.connections"))}</h3>${j.connections.map(person => {
+        const name = esc(person.name);
+        const link = person.url ? `<a href="${esc(person.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name;
+        const details = [person.position, person.connected_on && t("dw.connectedOn", {d: person.connected_on})].filter(Boolean);
+        return `<p><strong>${link}</strong>${details.length ? "<br>" + esc(details.join(" · ")) : ""}</p>`;
+      }).join("")}</section>`;
+    }
+    body += j.description ? `<section><div class="desc">${esc(j.description)}</div></section>` : `<p style="color:var(--muted)">${esc(t("dw.nodescription"))}</p>`;
   } else if (S.tab === "docs") {
     body = `<section><h2>${esc(j.tailored ? t("dw.docs.tailored") : t("dw.docs.package"))}</h2>${j.docs.length ? `<div class="docs">${j.docs.map(f => `<a class="doc" href="${f.url}" target="_blank" rel="noopener">${icon.doc}<span><b>${esc(f.kind === "cv" ? t("dw.doc.cv") : f.kind === "letter" ? t("dw.doc.letter") : t("dw.doc.notes"))}</b><small>${esc(f.name)}</small></span></a>`).join("")}</div>` : `<p style="color:var(--muted)">${esc(t("dw.nodocs"))}</p>`}</section>
       ${j.has_folder && D.local ? `<button class="btn" data-folder="${esc(j.key)}">${icon.folder}${esc(t("dw.folder.long"))}</button>` : ""}`;

@@ -135,7 +135,7 @@ class MCPHTTPTest(unittest.TestCase):
         write = Mock(return_value={"saved": True})
         candidate = Path(os.environ["JOB_CANDIDATES_DIR"]) / "test"
         candidate.mkdir()
-        (candidate / "intake.json").write_text("{}")
+        (candidate / "intake.json").write_text("{}", encoding="utf-8")
         with patch.dict(TOOLS, ask_person=(write, info)):
             call = rpc("tools/call", name="ask_person",
                        arguments={"slug": "test", "question": "When?", "why": "Planning"})
@@ -166,7 +166,7 @@ class MCPHTTPTest(unittest.TestCase):
 
     def test_token_hash_and_rotation(self):
         path = mcp_http.token_file()
-        self.assertEqual(json.loads(path.read_text()), {"sha256": hashlib.sha256(self.token.encode()).hexdigest()})
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"sha256": hashlib.sha256(self.token.encode()).hexdigest()})
         if os.name == "posix":
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         with self.assertRaisesRegex(SystemExit, "already exists"):
@@ -178,7 +178,7 @@ class MCPHTTPTest(unittest.TestCase):
 
     def test_token_command_requires_tty(self):
         run = subprocess.run([sys.executable, str(ROOT / "bin/job"), "mcp", "token", "--rotate"],
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+                             stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8")
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("interactive terminal", run.stderr)
         self.assertEqual(run.stdout, "")

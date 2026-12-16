@@ -89,7 +89,7 @@ def set_status(slug: str, key: str, status: str, by: str | None = None, **fields
     for a in apps:
         if a["key"] == key:
             if status == "submitted":
-                q = quota(slug, a.get("platform"))
+                q = quota(slug, a.get("platform"), exclude=key)    # a dispatch already recorded for this job is not counted twice
                 if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
                     raise SystemExit(f"Limit reached, not marking as submitted: {q}")
             _record_status(a, status, by or origin(), **fields)
@@ -136,14 +136,39 @@ def set_followup(slug: str, key: str, draft: str) -> dict[str, Any]:
     raise SystemExit(f"{key} not tracked")
 
 
-def quota(slug: str, platform: str | None = None) -> dict[str, Any]:
+def record_dispatch(slug: str, key: str, by: str = "script") -> dict[str, Any]:
+    """The send click is about to happen (or just did). Written BEFORE the outcome is known, and never removed:
+    later status changes (manual-review, dry-run, interview...) cannot give the quota back."""
+    apps = load(slug)
+    for a in apps:
+        if a["key"] == key:
+            a.setdefault("dispatches", []).append({"date": now_iso(), "by": by})
+            save(slug, apps)
+            return a
+    raise SystemExit(f"{key} not tracked")
+
+
+def dispatch_date(a: dict[str, Any]) -> str:
+    """The day this application first consumed quota ('' if it never did). Evidence, oldest first: a recorded
+    dispatch; a 'submitted' entry in the history (rows written before dispatches existed); status submitted."""
+    dates = [d["date"][:10] for d in a.get("dispatches", []) if isinstance(d, dict) and d.get("date")]
+    dates += [h["date"][:10] for h in a.get("history", []) if h.get("status") in COUNTS_TOWARDS_LIMIT and h.get("date")]
+    if a["status"] in COUNTS_TOWARDS_LIMIT and a.get("submitted"):
+        dates.append(a["submitted"])
+    return min(dates, default="")
+
+
+def quota(slug: str, platform: str | None = None, exclude: str | None = None) -> dict[str, Any]:
+    """Every application dispatched in the period counts, whatever its status is now (a changed or uncertain
+    status does not give quota back). `exclude`: a job whose own dispatch is being finalised."""
     from state import load_state
     lim = load_state(slug)["limits"]
-    apps = [a for a in load(slug) if a["status"] in COUNTS_TOWARDS_LIMIT]
+    sent = [(dispatch_date(a), a) for a in load(slug) if a["key"] != exclude]
+    sent = [(d, a) for d, a in sent if d]
     t = today()
     week_start = (date.today() - timedelta(days=6)).isoformat()
-    day = [a for a in apps if a.get("submitted") == t]
-    week = [a for a in apps if a.get("submitted", "") >= week_start]
+    day = [a for d, a in sent if d == t]
+    week = [a for d, a in sent if d >= week_start]
     plat = [a for a in day if platform and a.get("platform") == platform]
     return {"day_left": lim["per_day"] - len(day), "week_left": lim["per_week"] - len(week),
             "platform_left": lim["per_platform"] - len(plat) if platform else lim["per_platform"]}
@@ -204,13 +229,18 @@ def followups(slug: str, days: int = 10) -> list[dict[str, Any]]:
     return out
 
 
+def reached_interview(app: dict[str, Any]) -> bool:
+    stages = ("interview", "offer", "hired")
+    return app["status"] in stages or any(h["status"] in stages for h in app.get("history", []))
+
+
 def calibrate(slug: str) -> dict[str, Any]:
     """Interview rate by fit band, track and platform, over applications with a known outcome. Advisory only:
     under ~10 outcomes the numbers mean little, and nothing here changes targets.json by itself."""
     done = [a for a in load(slug) if a["status"] in OUTCOMES or a["status"] in SENT]
     quiet_since = (date.today() - timedelta(days=NO_REPLY_DAYS)).isoformat()
     def row(group):
-        got = [a for a in group if any(h["status"] in ("interview", "offer", "hired") for h in a["history"])]
+        got = [a for a in group if reached_interview(a)]
         known = [a for a in group if a["status"] in OUTCOMES]
         # answered = an outcome is known, or it was sent NO_REPLY_DAYS ago and nobody replied (a silent "no")
         silent = [a for a in group if a["status"] in SENT and sent_date(a) and sent_date(a) <= quiet_since]

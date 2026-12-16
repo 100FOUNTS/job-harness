@@ -6,10 +6,14 @@
 Rules (all from targets.json):
 - title must match one track's `title_include` (all words of a phrase in order, up to 2 other words/separators between) → that track is assigned (first match wins, tracks in priority order)
 - title must not match `exclude_title` (seniority the candidate is not targeting)
-- text must not match `exclude_text` (citizenship/PR/clearance requirements)
+- text must not state an `exclude_text` requirement. An explicit fixed-term opening for temporary visa holders
+  can lift a citizenship/PR exclusion.
+- a title match can pass with a minimum above the configured years maximum, up to (but excluding) twice that maximum
 - location must match `locations_include`
-After a change to targets.json, ads seen in the last 14 days (`--rejudge DAYS`, 0 = off) that were rejected under the
-older targets are judged again with today's new ads, so widening a track also reaches ads already in jobs.db.
+After a change to targets.json or the filter rules, ads seen in the last 14 days (`--rejudge DAYS`, 0 = off) that were
+rejected under the older rules are judged again with today's new ads.
+Before the shortlist cap, direct matches take turns by track (highest rank_adjust first), so no track is starved;
+within a track, keyword overlap in the listing first, off-field titles last, newer ads on ties.
 Shortlisted jobs get their full description (the source's detail(): LinkedIn guest page, SEEK GraphQL...; one request
 each, spaced) and are re-judged. Company feeds (greenhouse, lever, ashby) already carry it: no request.
 Generic titles that a track's `description_include` could still claim are read too, best keyword overlap first, at most
@@ -26,8 +30,11 @@ import re
 import time
 from typing import Any
 
+from blocklist import normalise as normalise_company
 from common import cand_dir, keep_previous, read_json, run_dir, save_json
-from jobdb import descriptions, record_triage, rejudge_candidates, requirement_rejects
+from jobdb import descriptions, pending_alerts, record_triage, rejudge_candidates, requirement_rejects
+from sponsorship import (FIXED_TERM_NOTES, has_fixed_term_eligibility, is_citizenship_requirement,
+                         requirement_hit, requirement_pattern, sentence_at)
 
 
 def rx(words: list[str]) -> re.Pattern[str] | None:
@@ -71,14 +78,92 @@ def ad_text(j: dict[str, Any]) -> str:
     return " ".join([j.get("title", ""), j.get("teaser", ""), " ".join(j.get("bullets", [])), j.get("description", "")])
 
 
-def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
-    """First track (priority order) whose title_include matches and whose own exclude_title does not.
-    Then `description_include` {words, min, titles}: a generic title (e.g. "Fire Planning Officer") whose ad
-    mentions the track's words at least `min` times."""
+def eligibility_text(job: dict[str, Any]) -> str:
+    """Use the full ad where it repeats a preview that may have omitted the following clause."""
+    description = job.get("description", "")
+    previews = [job.get("teaser", ""), *job.get("bullets", [])]
+    full = description.casefold()
+    return " ".join([job.get("title", ""), *(p for p in previews if p.casefold() not in full), description])
+
+
+def fixed_term_eligibility(job: dict[str, Any]) -> bool:
+    return bool(job.get("fixed_term_eligibility")) or has_fixed_term_eligibility(eligibility_text(job))
+
+
+def title_track(title: str, tracks: list[dict[str, Any]]) -> str | None:
     for t in tracks:
         r, ex = prx(t.get("title_include", [])), xrx(t.get("exclude_title", []))
         if r and r.search(title) and not title_excluded(ex, title):
             return t["id"]
+    return None
+
+
+def words_rx(words: list[str]) -> str | None:
+    return r"\b(" + "|".join(re.escape(w) for w in words) + r")" if words else None
+
+
+OFF_FIELD_PENALTY = 18
+
+
+def off_field_title_rx(targets: dict[str, Any]) -> re.Pattern[str] | None:
+    ranking = targets.get("ranking") or {}
+    if pattern := words_rx(ranking.get("off_field", [])):
+        return re.compile(pattern + r"\w*\b", re.I)
+    return None
+
+
+def shortlist_priority(job: dict[str, Any], track: dict[str, Any],
+                       off_field: re.Pattern[str] | None) -> int:
+    """How well a direct match fits its own track, from what the listing shows before the full ad is read."""
+    title = job.get("title", "")
+    listing = " ".join([title, job.get("teaser", ""), " ".join(job.get("bullets", []))])
+    penalty = OFF_FIELD_PENALTY if off_field and off_field.search(title) else 0
+    return hits(listing, {"tracks": [track]}) - penalty
+
+
+def listing_shown(job: dict[str, Any]) -> bool:
+    return bool(job.get("teaser") or job.get("bullets"))
+
+
+def rank_of(track: dict[str, Any]) -> int:
+    try:
+        return int(track.get("rank_adjust") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def cap_order(direct: list[tuple[Any, ...]],
+              targets: dict[str, Any]) -> list[tuple[Any, ...]]:
+    """Order direct matches for the shortlist cap: tracks take turns, highest rank_adjust first (targets order breaks
+    ties), so a low-priority track still gets slots instead of being starved; within a track, best listing fit first,
+    off-field titles last, newer ads on ties (the input is newest first and the sorts are stable)."""
+    tracks = {t["id"]: t for t in targets["tracks"]}
+    off_field = off_field_title_rx(targets)
+    groups: dict[str, list[tuple[Any, ...]]] = {}
+    for row in direct:
+        if row[1]:
+            groups.setdefault(row[1], []).append(row)
+    for rows in groups.values():
+        score = {id(r): shortlist_priority(r[0], tracks[r[1]], off_field) for r in rows}
+        # A bare listing (LinkedIn search shows only the title) would always lose to one with a teaser: give it the
+        # track's median listing score instead, keeping its own off-field penalty.
+        shown = sorted(score[id(r)] for r in rows if listing_shown(r[0]))
+        median = shown[len(shown) // 2] if shown else 0
+        for r in rows:
+            if not listing_shown(r[0]):
+                score[id(r)] += median
+        rows.sort(key=lambda r: score[id(r)], reverse=True)
+    queues = [groups[t["id"]] for t in sorted(targets["tracks"], key=rank_of, reverse=True) if t["id"] in groups]
+    ordered = [q[i] for i in range(max(map(len, queues), default=0)) for q in queues if i < len(q)]
+    return ordered + [row for row in direct if not row[1]]
+
+
+def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
+    """First track (priority order) whose title_include matches and whose own exclude_title does not.
+    Then `description_include` {words, min, titles}: a generic title (e.g. "Fire Planning Officer") whose ad
+    mentions the track's words at least `min` times."""
+    if track := title_track(title, tracks):
+        return track
     for t in tracks:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
         if not di or title_excluded(ex, title) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
@@ -88,7 +173,15 @@ def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> st
     return None
 
 
-YEARS_REQ = re.compile(r"(?:minimum|min\.?|at least|over|more than)?\s*(?<![\w.,$])(\d{1,2})(?![\d.,]\d)\s*(?:\+|-|–|to)?\s*(?:(?<![\w.,$])(\d{1,2})(?![\d.,]\d))?\s*\+?\s*years?(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience", re.I)
+YEARS_NUMBER = r"(?<![\w.,$])\d{1,2}(?!\d|[.,]\d)"
+YEARS_UPPER = rf"(?:\s*[-–]\s*|\s+to\s+){YEARS_NUMBER}"
+YEARS_UNIT = r"\s*\+?\s*years?\b"
+YEARS_REQ = re.compile(rf"({YEARS_NUMBER})(?:{YEARS_UPPER})?{YEARS_UNIT}"
+                       r"(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience\b", re.I)
+YEARS_RANGE = rf"({YEARS_NUMBER}){YEARS_UPPER}{YEARS_UNIT}"
+TITLE_YEARS_RANGE = re.compile(rf"{YEARS_RANGE}(?!\s+ago\b)", re.I)
+TITLE_YEARS_MINIMUM = re.compile(rf"\(\s*({YEARS_NUMBER}){YEARS_UNIT}\s*\)", re.I)
+YEARS_RANGE_END = re.compile(rf"(?:^|[,(:])\s*{YEARS_RANGE}[).!?]*\s*$", re.I)
 # A "N years" figure that describes the employer, not the candidate: "our 150 years of experience", "established over 20 years ago"
 COMPANY_TENURE = re.compile(r"\b(?:our|company|firm|business(?:es)?|organi[sz]ation|group|history|heritage|established|founded|since\s+\d{4}|"
                             r"in\s+business|family[- ](?:owned|run)|combined|collective|(?:operating|trading|operated|serving|delivering|providing)\s+(?:for|since))\b", re.I)
@@ -96,76 +189,21 @@ CANDIDATE_ASK = re.compile(r"\b(?:you|your|candidates?|applicants?|successful|mu
                            r"desirable|ideally|proven|demonstrated|should|seeking|looking\s+for)\b", re.I)
 
 
-SENT_END = re.compile(r"(?<![A-Za-z]\.[A-Za-z])[.!?;](?:\s|$)|[\n•]")           # not inside "e.g." or "a.m."
-
-
-def sentence_span(text: str, pos: int) -> tuple[int, int]:
-    """Start and end of the sentence or bullet around a position: bounded by a full stop, ; ! ? or a line break."""
-    start = max((m.end() for m in SENT_END.finditer(text[:pos])), default=0)
-    end = SENT_END.search(text, pos)
-    return start, end.start() if end else len(text)
-
-
-def sentence_at(text: str, pos: int) -> str:
-    return text[slice(*sentence_span(text, pos))]
-
-
-def min_years_required(text: str) -> int | None:
-    """Smallest 'N years experience' requirement in the ad (for '3-5 years' → 3). None if not stated.
-    Whole numbers only ("150 years" is not 15) and not the employer's own history ("our 20 years in business")."""
+def min_years_required(text: str, *, title: str = "") -> int | None:
+    """Smallest whole-year experience requirement, including a title range or a parenthetical minimum.
+    Use the lower end of a range and ignore the employer's own history."""
     vals = []
-    for m in YEARS_REQ.finditer(text):
-        if not 0 < int(m.group(1)) < 30:
-            continue
-        sentence = sentence_at(text, m.start(1))
-        if COMPANY_TENURE.search(sentence) and not CANDIDATE_ASK.search(sentence):
-            continue
-        vals.append(int(m.group(1)))
-    return min(vals) if vals else None
-
-
-# --- Eligibility clauses: an excluded phrase that sits in a clause offering a way in for a temporary visa holder is not a barrier
-PERMANENT = re.compile(r"\b(?:permanent(?:ly)?|PR|residen\w+|citizen\w*|indefinite(?:ly)?|settled|ongoing)\b", re.I)
-ALTERNATIVE = re.compile(
-    r"(?:(?:full|valid|unrestricted|appropriate|current|relevant|existing|ongoing|working|legal|a|an|the)\s+){0,3}"
-    r"(?:work(?:ing)?\s+(?:rights?|visas?|entitlements?|authori[sz]ation)"
-    r"|(?:the\s+)?rights?\s+to\s+work|visas?(?:\s+holders?)?|(?:eligible|eligibility|entitled|authori[sz]ed|permitted|able)\s+to\s+work"
-    r"|(?:legally\s+)?entitled\s+to\s+work|permission\s+to\s+work)", re.I)
-CONNECTOR = re.compile(r"\b(?:or|and\s*/\s*or)\b|/", re.I)
-NOT_PERMANENT_AFTER = re.compile(r"^\W*(?:\w+\W+){0,5}?(?:permanent(?:ly)?|indefinite(?:ly)?|ongoing)\b", re.I)
-NEGATED = re.compile(r"\b(?:not\s+(?:be\s+)?(?:a\s+)?(?:required|essential|necessary|mandatory|requirement|needed)|no\s+need|"
-                     r"(?:does|do|did)\s*n['’]?o?t\s+need|need\s+not|(?:is|are)n['’]t\s+(?:required|essential|necessary)|without\s+the\s+need)\b", re.I)
-
-
-def offers_alternative(clause: str) -> bool:
-    """True if the clause lets someone without the excluded status in: 'citizen or have the right to work in Australia',
-    'citizenship or valid work rights', 'visa holders welcome'. Not when the only other option is also permanent
-    ('citizen or permanent resident', 'visa with permanent work rights', 'visa to live and work indefinitely')."""
-    for c in CONNECTOR.finditer(clause):
-        after = clause[c.end():c.end() + 140]
-        for a in ALTERNATIVE.finditer(after):
-            between = after[:a.start()]
-            if len(between.split()) > 6 or PERMANENT.search(between) or NOT_PERMANENT_AFTER.match(after[a.end():a.end() + 60]):
+    for source, pattern in ((text, YEARS_REQ), (text, YEARS_RANGE_END),
+                            (title, TITLE_YEARS_RANGE), (title, TITLE_YEARS_MINIMUM)):
+        for m in pattern.finditer(source):
+            years = int(m.group(1))
+            if not 0 < years <= 50:
                 continue
-            return True
-        before = clause[max(0, c.start() - 70):c.start()]                    # "valid work rights or Australian citizenship"
-        for a in ALTERNATIVE.finditer(before):
-            if len(before[a.end():].split()) <= 6 and not PERMANENT.search(before[max(0, a.start() - 30):a.start()]):
-                return True
-    return False
-
-
-def requirement_hit(text: str, ex_text: re.Pattern[str]) -> re.Match[str] | None:
-    """First excluded phrase in the ad that really is a barrier: not negated ('citizenship is not required') and not
-    offered with a way in for a temporary visa holder ('Australian citizenship or rights to work in Australia').
-    Judged on the clause around the phrase (ads often lose their punctuation), never on the whole ad."""
-    for m in ex_text.finditer(text):
-        start, end = sentence_span(text, m.start())
-        sentence, p = text[start:end], m.start() - start
-        if NEGATED.search(sentence[max(0, p - 60):p + len(m.group()) + 80]) or offers_alternative(sentence[max(0, p - 90):p + len(m.group()) + 140]):
-            continue
-        return m
-    return None
+            sentence = sentence_at(source, m.start(1))
+            if COMPANY_TENURE.search(sentence) and not CANDIDATE_ASK.search(sentence):
+                continue
+            vals.append(years)
+    return min(vals) if vals else None
 
 
 # --- Title exclusions: "Assistant Project Manager", "Trainee Water Treatment Operator" are entry level, not the excluded seniority
@@ -194,17 +232,20 @@ def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str
         from blocklist import matches
         if name := matches(job.get("company", ""), blocked):
             return None, f"company excluded ('{name}')"
-    text = " ".join([title, job.get("teaser", ""), " ".join(job.get("bullets", [])), job.get("description", "")])
-    ex_title, ex_text, loc = xrx(targets.get("exclude_title", [])), rx(targets.get("exclude_text", [])), rx(targets.get("locations_include", []))
+    text = ad_text(job)
+    ex_title = xrx(targets.get("exclude_title", []))
+    ex_text = requirement_pattern(targets.get("exclude_text", []))
+    loc = rx(targets.get("locations_include", []))
     # "Scientist to Associate Director": a seniority range is judged by its entry point, not its ceiling
     lead = re.split(r"\s+to\s+", title, maxsplit=1, flags=re.I)[0]
     if m := title_excluded(ex_title, lead):
         return None, f"seniority/title excluded ('{m.group()}')"
-    if ex_text and (m := requirement_hit(text, ex_text)):
+    if ex_text and (m := requirement_hit(eligibility_text(job), ex_text)):
         return None, f"requirement excluded ('{m.group()}')"
     my = targets.get("max_years_required")
-    req = min_years_required(text)
-    if my is not None and req is not None and req > my:
+    req = min_years_required(text, title=title)
+    if (my is not None and req is not None and req > my
+            and (req >= 2 * my or not title_track(title, targets["tracks"]))):
         return None, f"requires {req}+ years (max {my})"
     if loc and job.get("location") and not loc.search(job["location"]):
         return None, f"location '{job['location']}'"
@@ -222,25 +263,28 @@ NOISE_TAIL = re.compile(r"\b(perth|wa|western australia|adelaide|sa|regional|rem
                         r"|contract|month|year|fixed[- ]term|permanent|full[- ]time|part[- ]time|hybrid|immediate start)\b|\bto\b", re.I)
 
 
+def title_without_noise(title: str) -> str:
+    head, *tails = re.split(r"\s+[-–|]\s+", title)
+    return " ".join([head, *(t for t in tails if not NOISE_TAIL.search(t))])
+
+
 def dedupe_key(title: str, company: str) -> str:
     """Same ad posted on both platforms or twice by the same employer: normalised title + first company word.
     Tails after " - " stay unless they are only place/term/seniority noise: "Environmental Consultant – Contaminated
     Lands" and "Environmental Consultant - Environmental Approvals" at WSP are different roles."""
-    head, *tails = re.split(r"\s+[-–|]\s+", title)
-    keep = [t for t in tails if not NOISE_TAIL.search(t)]
     words = [w for w in re.findall(r"[a-z]+", company.lower()) if w not in GENERIC_ORG]
-    return re.sub(r"[^a-z]+", " ", " ".join([head] + keep).lower()).strip() + "|" + (words or [""])[0]
+    return re.sub(r"[^a-z]+", " ", title_without_noise(title).lower()).strip() + "|" + (words or [""])[0]
 
 
 def bar_twins(barred: dict[str, str], stored: list[dict[str, str]], targets: dict[str, Any]) -> dict[str, str]:
     """The twin-ad bar follows today's rules, not the ones in force when an ad was first rejected: an ad stored as rejected
     for a requirement is judged on its stored text again; if the requirement no longer holds (the clause offers a way in)
     its bar is lifted, unless another copy of the same ad still holds it."""
-    ex_text = rx(targets.get("exclude_text", []))
+    ex_text = requirement_pattern(targets.get("exclude_text", []))
     held, lifted = {}, set()
     for r in stored:
         key = dedupe_key(r["title"], r["company"])
-        text = " ".join([r["title"], r["teaser"], r["description"]])
+        text = eligibility_text(r)
         if ex_text and (m := requirement_hit(text, ex_text)):
             held[key] = f"requirement excluded ('{m.group()}')"
         else:
@@ -248,13 +292,46 @@ def bar_twins(barred: dict[str, str], stored: list[dict[str, str]], targets: dic
     return {k: v for k, v in barred.items() if k not in lifted - set(held)} | held
 
 
-def by_description_possible(title: str, targets: dict[str, Any]) -> bool:
+GENERIC_PENDING_WORDS = frozenset("job role position officer coordinator assistant adviser advisor administrator "
+                                 "specialist consultant analyst technician worker manager trainee graduate technical".split())
+PENDING_ALERT_LIMIT = 40
+
+
+def by_description_possible(title: str, targets: dict[str, Any], *, email: bool = False) -> bool:
     """A title that a track's `description_include` could still claim once the full ad is read."""
     for t in targets["tracks"]:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
-        if di and not title_excluded(ex, title) and (not di.get("titles") or prx(di["titles"]).search(title)):
+        if not di or not di.get("words") or title_excluded(ex, title):
+            continue
+        title_gate = prx(di.get("titles", []))
+        if title_gate and not title_gate.search(title):
+            continue
+        if not email:
+            return True
+        # A broad gate such as "Officer" needs topical evidence in the title before asking for a manual read.
+        keywords = t.get("keywords", {})
+        terms = [*di.get("titles", []), *di["words"], *keywords.get("core", []), *keywords.get("support", [])]
+        specific = prx([term for term in terms if any(w.rstrip("s") not in GENERIC_PENDING_WORDS
+                                                     for w in re.findall(r"[a-z]+", term.lower()))])
+        if specific and specific.search(title):
             return True
     return False
+
+
+def pending_alert_groups(jobs: list[dict[str, Any]], targets: dict[str, Any]) -> list[list[dict[str, Any]]]:
+    """Group fallback titles by normalised role and employer, newest first. Keep direct matches individually."""
+    groups = {}
+    for job in sorted(jobs, key=lambda j: j.get("listed") or "", reverse=True):
+        company = normalise_company(job["company"])
+        key = (job["key"],)
+        if company and not job.get("description") and not title_track(job["title"], targets["tracks"]):
+            key = (company, " ".join(re.findall(r"\w+", title_without_noise(job["title"]).casefold())))
+        groups.setdefault(key, []).append(job)
+    return list(groups.values())
+
+
+def pending_alert_entries(groups: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    return [group[0] | {"count": len(group)} for group in groups]
 
 
 def record_routes(slug: str, short: list[dict[str, Any]]) -> None:
@@ -266,18 +343,38 @@ def record_routes(slug: str, short: list[dict[str, Any]]) -> None:
 
 
 def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> dict[str, Any]:
+    import methods
     import sources
+    from discover import BLOCKED_ERROR
     readers = {n: (m.detail, getattr(m, "DETAIL_DELAY", (0.8, 1.8))) for n, m in sources.REGISTRY.items() if sources.has(n, "detail")}
     from blocklist import with_blocklist
     targets = with_blocklist(slug, read_json(cand_dir(slug) / "targets.json"))
-    jobs = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})["new_jobs"]
-    if rejudge_days:                                            # targets changed: recent ads rejected under the old ones
+    discovery = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})
+    # Discovery and triage can run in separate processes. An earlier successful search can leave ads in the queue.
+    sources.seek.start_run(blocked=any(row.get("platform") == "seek" and BLOCKED_ERROR.search(row.get("error") or "")
+                                      for row in discovery.get("searches", [])))
+    jobs = discovery["new_jobs"]
+    if rejudge_days:                                            # old rules or repeat email sightings after the shortlist cap
         have = {j["key"] for j in jobs}
-        jobs += [j for j in rejudge_candidates(slug, targets, rejudge_days) if j["key"] not in have]
+        jobs += [j for j in rejudge_candidates(slug, targets, rejudge_days, day=day) if j["key"] not in have]
+    pending_by_key = {j["key"]: j for j in pending_alerts(slug)}
+    queued = {j["key"] for j in jobs}
+    for j in jobs:
+        if prior := pending_by_key.get(j["key"]):
+            j.update({k: v for k, v in prior.items() if v and not j.get(k)})
+    jobs += [j for k, j in pending_by_key.items() if k not in queued and j["description"]]
     known = descriptions(slug, [j["key"] for j in jobs])        # fetched on an earlier day: no second request
     for j in jobs:
         j["description"] = j.get("description") or known.get(j["key"], "")
-    short, rejected = [], []
+    short, rejected, pending = [], [], []
+    disabled = set()
+    if any(j.get("email_board") for j in jobs):
+        disabled = {r["platform"] for r in methods.effective(slug, "read")
+                    if r["id"] != methods.EMAIL_METHOD and not r["enabled"]}
+
+    def can_read(j):
+        return (j["platform"] in readers and not j.get("unresolved_url")
+                and (not j.get("email_board") or j["platform"] not in disabled))
 
     def reject(j: dict[str, Any], why: str) -> None:
         r = {"key": j["key"], "title": j.get("title"), "company": j.get("company"), "reason": why}
@@ -288,7 +385,10 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     def read(j: dict[str, Any]) -> tuple[str | None, str]:
         """One spaced request for the full ad (empty on failure: teaser + bullets still judged), then judged again."""
         fn, (lo, hi) = readers[j["platform"]]
-        j["description"] = fn(j["id"])
+        j["description"] = fn(j["id"], j.get("url", "")) if j["platform"] == "gumtree" else fn(j["id"])
+        if j["platform"] == "ntgov" and j["description"] and not j.get("apply_ats"):
+            if route := sources.ntgov.route(j["id"]):
+                j["apply_route"], j["apply_ats"] = route
         time.sleep(random.uniform(lo, hi))
         track, why = judge(j, targets)
         if track and not j["description"] and j["platform"] == "linkedin":
@@ -296,25 +396,49 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
         return track, why
 
     direct, maybes = [], []
-    for j in sorted(jobs, key=lambda x: x.get("listed", ""), reverse=True):
+    for j in sorted(jobs, key=lambda x: x.get("listed") or "", reverse=True):
         track, why = judge(j, targets)
-        if (not track and why.startswith("title does not match") and not j.get("description")
-                and j["platform"] in readers and by_description_possible(j.get("title", ""), targets)):
+        if (j.get("email_board") and (j.get("unresolved_url") or j["platform"] in disabled)
+                and not j.get("apply_route")):
+            j["apply_route"] = "unknown"
+        readable = not j["description"] and can_read(j)
+        citizenship_preview = readable and why.startswith("requirement excluded") and is_citizenship_requirement(why)
+        if citizenship_preview and title_track(j.get("title", ""), targets["tracks"]):
+            direct.append((j, track, why, True))
+        elif ((citizenship_preview or (not track and why.startswith("title does not match") and not j["description"]))
+              and (readable or j.get("email_board"))
+              and by_description_possible(j["title"], targets, email=not readable)):
             maybes.append(j)
         else:
-            direct.append((j, track, why))
-    for j, track, why in direct:                                # titles that already match a track: no reading budget
-        if track and len(short) < max_n:
-            if not j.get("description") and j["platform"] in readers:
-                track, why = read(j)
-            if track:
-                short.append(j | {"track": track}); continue
+            direct.append((j, track, why, bool(track and readable)))
+    direct = cap_order(direct, targets)
+    for j, track, why, needs_detail in direct:                  # titles that already match a track: no reading budget
+        if track or needs_detail:
+            if len(short) < max_n:
+                if needs_detail:
+                    track, why = read(j)
+                if track and (j["description"] or not j.get("email_board")):
+                    short.append(j | {"track": track})
+                    continue
+            if j.get("email_board") and (not j["description"] or (track and j["key"] in pending_by_key)):
+                if title_track(j["title"], targets["tracks"]) or by_description_possible(j["title"], targets, email=True):
+                    pending.append(j)
+                    continue
+                if track and not j["description"]:
+                    reject(j, "email alert title lacks track evidence")
+                    continue
         reject(j, why if not track else "over shortlist cap")
     # Generic titles whose ad might still qualify: most promising first, within the daily reading budget
     budget = targets.get("max_detail_fetches", 60)
     maybes.sort(key=lambda x: hits(ad_text(x), targets, words=True), reverse=True)     # stable: recency breaks ties
     for j in maybes:
-        if len(short) >= max_n:
+        manual_read = j.get("email_board") and by_description_possible(j["title"], targets, email=True)
+        if j.get("email_board") and (not can_read(j) or len(short) >= max_n or budget <= 0):
+            if manual_read:
+                pending.append(j)
+            else:
+                reject(j, "title does not match any target track (not read: daily reading budget)")
+        elif len(short) >= max_n:
             reject(j, "title does not match any target track")
         elif budget <= 0:
             reject(j, "title does not match any target track (not read: daily reading budget)")
@@ -323,6 +447,8 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
             track, why = read(j)
             if track:
                 short.append(j | {"track": track})
+            elif manual_read and not j["description"]:
+                pending.append(j)
             else:
                 reject(j, why)
     # The same ad on the other platform can be shorter (SEEK often drops the eligibility paragraph LinkedIn keeps):
@@ -337,8 +463,35 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
         short.remove(j)
         rejected.append({"key": j["key"], "title": j.get("title"), "company": j.get("company"),
                          "reason": "twin ad " + barred[dedupe_key(j.get("title", ""), j.get("company", ""))]})
+    for j in short:
+        if fixed_term_eligibility(j):
+            j["fixed_term_eligibility"] = True
+    # Older unread alerts share the same limit. Retain the member keys so later sightings keep their group count.
+    considered = {j["key"] for j in jobs}
+    for key, j in pending_by_key.items():
+        if key not in considered:
+            if title_track(j["title"], targets["tracks"]) or by_description_possible(j["title"], targets, email=True):
+                pending.append(j)
+            else:
+                reject(j, "email alert title lacks track evidence")
+    groups, dropped, fallback_count = [], 0, 0
+    for group in pending_alert_groups(pending, targets):
+        lead = group[0]
+        if lead["description"] or title_track(lead["title"], targets["tracks"]):
+            groups.append(group)
+        elif fallback_count < PENDING_ALERT_LIMIT:
+            groups.append(group)
+            fallback_count += 1
+        else:
+            dropped += 1
+            for j in group:
+                reject(j, "pending description cap")
     out = {"shortlist": short, "rejected": rejected}
-    record_triage(slug, jobs, short, rejected, targets)
+    if groups:
+        out["pending_description"] = pending_alert_entries(groups)
+    if dropped:
+        out["pending_description_dropped"] = dropped
+    record_triage(slug, jobs, short, rejected, targets, (j for group in groups for j in group))
     record_routes(slug, short)
     keep_previous(run_dir(slug, day) / "shortlist.json")
     save_json(run_dir(slug, day) / "shortlist.json", out)
@@ -356,8 +509,13 @@ def main() -> None:
     for x in r["rejected"]:
         k = x["reason"].split(" (")[0].split(" '")[0]
         reasons[k] = reasons.get(k, 0) + 1
-    print(json.dumps({"shortlist": len(r["shortlist"]), "rejected": len(r["rejected"]), "reasons": reasons,
-                      "shortlisted": [f"{j['track']}: {j['title']} — {j.get('company', '')}" for j in r["shortlist"]]},
+    print(json.dumps({"shortlist": len(r["shortlist"]), "rejected": len(r["rejected"]),
+                      "pending_description": len(r.get("pending_description", [])), "reasons": reasons,
+                      "shortlisted": [
+                          f"{j['track']}: {j['title']} — {j.get('company', '')}"
+                          + (f" · {FIXED_TERM_NOTES['en']}" if j.get("fixed_term_eligibility") else "")
+                          for j in r["shortlist"]
+                      ]},
                      ensure_ascii=False, indent=2))
 
 

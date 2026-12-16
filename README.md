@@ -4,7 +4,7 @@
 
 **An honest, daily job-search assistant for Australia, built for Claude Code.**
 
-It finds new jobs on SEEK, LinkedIn and WA Government Jobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
+It finds new jobs on SEEK, LinkedIn, Australian government boards (WA, ACT, VIC, QLD, SA, NT, APSJobs) and EthicalJobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply. See [Daily discovery](#features) for all sources.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
@@ -45,7 +45,7 @@ New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
 ## Features
 | | |
 |---|---|
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
+| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (optional, written permission required), employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) and Adzuna with a free key. You can also paste a link to any ad. |
 | **Filtering and ranking** | Your titles, seniority, years asked, citizenship or clearance rules and locations. Scored by fit plus odds, with track priorities and near misses you can rescue. |
 | **Checked documents** | Up to 15 tailored CVs and letters a day (docx and PDF), verified against `facts.json` and your own rules (`job lint`). |
 | **Tailoring and interviews** | `/job-tailor` runs a writer and a separate reviewer on the day's top jobs. `/job-interview` builds a prep pack and runs mock interviews. |
@@ -55,6 +55,8 @@ New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
 | **Employers and visits** | Favourite companies, company size and hiring data, and a map to plan in-person visits. |
 | **Red flags** | Pay below the minimum, unpaid trials, commission-only work, upfront fees, hidden employers and constant reposts. |
 | **Any AI app** | `job mcp` gives Claude, Codex, OpenCode, Gemini CLI and Cursor the same safe tools. |
+
+To enable ACT Government Jobs, add a saved search with `platform: "actgov"`. It uses the [all-vacancies RSS feed](https://www.jobs.act.gov.au/rss/subscribe?search_page_449671_submit_button=all) by default. Optionally set `keywords` to filter locally or `feed` to select another ACT vacancy feed.
 
 Each feature is explained in **[docs/FEATURES.md](docs/FEATURES.md)**.
 
@@ -69,8 +71,8 @@ flowchart LR
     SCHED["Scheduler 09:00<br/>launchd / Task Scheduler / systemd-cron<br/>a STOP file turns it off"]
     subgraph SRC["Job sources (public, no login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (optional, free key)"]
+        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs (RSS)<br/>Careers Vic, Queensland SmartJobs, I WORK FOR SA<br/>NT Government Jobs, APSJobs, EthicalJobs<br/>Gumtree Jobs (optional, written permission required)"]
+        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp, Dayforce<br/>Adzuna (optional, free key)"]
     end
     PASTE["You paste a link<br/>in the panel"]
     DISC["Discover<br/>sources registry, new ads only"]
@@ -144,7 +146,7 @@ cd job-harness
 bin/job setup               # Windows: bin\job.cmd setup
 claude                      # open Claude Code in this folder (the hooks only load inside it)
 ```
-`job setup` checks Python and Node.js, installs the document tools, puts `job` on your PATH and creates the package folder. It is safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, ...
+`job setup` checks Python and Node.js, installs the document tools, links `job` on macOS/Linux or shows how to add it to Path on Windows, and creates the package folder. It is safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, ...
 </details>
 
 <details>
@@ -161,6 +163,22 @@ One guide per app, with its support level, install steps, sign-in and a safety n
 
 To connect from another computer, create a token with `job mcp token` and start `job mcp http --remote` (read-only by default). The MCP tools and the browser tools are documented in [docs/MCP.md](docs/MCP.md).
 </details>
+
+### Windows installation (PowerShell)
+
+Install Python 3.9 or newer from [python.org](https://www.python.org/downloads/windows/) and [Node.js LTS](https://nodejs.org/) (20 or newer). Extract the project to a short path such as `C:\Jobs`. In File Explorer, open the folder containing `bin`, type `powershell` in the address bar and press Enter.
+
+```powershell
+.\bin\job.cmd setup
+.\bin\job.cmd doctor
+.\bin\job.cmd panel
+```
+
+Keep the window open while using the panel. Press Ctrl+C to stop it. Use `.\bin\job.cmd` wherever this guide says `job`, or add the project's `bin` folder to your user Path and reopen PowerShell. For optional browser automation, install Google Chrome and run `.\bin\job.cmd setup --apply-tools`.
+
+After onboarding, replace `ana` with your candidate name. Preview the daily task with `.\bin\job.cmd schedule install ana --hour 9 --dry-run`. This prints the `schtasks` command without creating a task. Remove `--dry-run` to install it at 9 am local time. Check it with `.\bin\job.cmd schedule status ana`. Keep the PC awake at that time.
+
+**Upgrading from 0.12.1 (any system): one go-live re-approval is expected.** This release changes three files that the go-live approval seals (`scripts/apply.py`, `apply/apply_seek.js` and `scripts/browser.py`). A go-live signed under 0.12.1 therefore shows "seal broken" and sending pauses until you approve a new go-live in **Profile → Approvals** or in your own terminal. This is deliberate: the sealed files decide whether anything is sent, so an older signature cannot vouch for the new ones. Nothing else needs renewing.
 
 ## Quick start
 1. **Start:** `/job-start` (plugin: `/job-harness:job-start`). Claude checks your machine, explains what happens, and asks your first name and where your documents are.
@@ -187,6 +205,7 @@ To connect from another computer, create a token with `job mcp token` and start 
 | `job panel` | The local board (`--lan` for your phone at home, `--remote` through a password-protected tunnel) |
 | `job addlink <name> <url>` | Score a job you found yourself and prepare its documents |
 | `job track <name> set <key> <status>` | Record what happened: `applied`, `interview`, `offer`, `rejected`, ... |
+| `job sources <name> [--days N] [--json]` | Ad coverage, exclusive shortlists and application outcomes by platform. `--days` filters ads by first-seen date. Tracker counts cover all dates. |
 | `job gaps <name>` | What the market asks for that your CV lacks |
 | `job eval <name>` | Whether the fit score predicts interviews |
 | `job doctor` | Check the machine and the sources |
@@ -262,9 +281,9 @@ The hook uses pattern matching. It stops mistakes and casual workarounds, not de
 - **Agent mode:** the agent runs in **guided** mode by default (harness tools only). To let it use a shell: `job settings set agent_mode developer`.
 
 ## Limitations
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn or WA Government Jobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is deliberately not scripted. The default run only reads public search results.
+- **Australia only** as built. The harness covers SEEK AU, LinkedIn with Australian locations, WA Government Jobs, ACT Government Jobs, Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs and EthicalJobs, plus Australian work-rights questions.
+- **Sites change.** If a job source changes its pages or blocks requests, the affected search can return no results until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests. One run a day is fine.
+- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is off by default. [Scheduled sends](docs/METHODS.md) require you to sign the risk approval and go-live yourself. The default run only reads public search results.
 - **Ranking is scoring, not prediction.** It orders the list; you decide. Read every ad before applying: SEEK sometimes shortens an ad and drops its eligibility paragraph.
 - **External application systems** (Workday, PageUp, ...) usually need an account, so they are left to you.
 - **The schedule** only runs while the computer is on. macOS and systemd catch up on wake.

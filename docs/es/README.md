@@ -4,7 +4,7 @@
 
 **Un asistente diario y honesto para buscar trabajo en Australia, hecho para Claude Code.**
 
-Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
+Busca ofertas nuevas en SEEK, LinkedIn, portales públicos australianos (WA, ACT, VIC, QLD, SA, NT y APSJobs) y EthicalJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar. La fila [Búsqueda diaria](#funciones) reúne todas las fuentes.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](../../LICENSE)
@@ -46,7 +46,7 @@ Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según t
 ## Funciones
 | | |
 |---|---|
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
+| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (opcional, requiere permiso escrito), feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
 | **Filtro y ranking** | Tus títulos, nivel, años pedidos, reglas de ciudadanía o habilitación y lugares. Puntaje por calce más probabilidad, con prioridades por línea y ofertas que casi calzaron para rescatar. |
 | **Documentos revisados** | Hasta 15 CV y cartas adaptados al día (docx y PDF), verificados contra `facts.json` y tus propias reglas (`job lint`). |
 | **Adaptación y entrevistas** | `/job-tailor` usa un redactor y un revisor independiente para las mejores ofertas del día. `/job-interview` arma la preparación y hace entrevistas de práctica. |
@@ -56,6 +56,8 @@ Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según t
 | **Empresas y visitas** | Empresas favoritas, tamaño y datos de contratación, y un mapa para planear visitas en persona. |
 | **Alertas rojas** | Sueldo bajo el mínimo, pruebas sin pago, trabajo solo a comisión, cobros por adelantado, empleador oculto y avisos que se republican sin parar. |
 | **Cualquier app de IA** | `job mcp` da a Claude, Codex, OpenCode, Gemini CLI y Cursor las mismas herramientas seguras. |
+
+Para activar ACT Government Jobs, añade una búsqueda guardada con `platform: "actgov"`. Por defecto se usa el [RSS de todas las vacantes](https://www.jobs.act.gov.au/rss/subscribe?search_page_449671_submit_button=all). Puedes usar `keywords` para filtrar localmente o `feed` para elegir otro RSS de vacantes de ACT.
 
 Cada función se explica en **[FUNCIONES.md](FUNCIONES.md)**.
 
@@ -70,8 +72,8 @@ flowchart LR
     SCHED["Programador 09:00<br/>launchd / Programador de tareas / systemd-cron<br/>un archivo STOP lo apaga"]
     subgraph SRC["Fuentes de ofertas (públicas, sin login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
+        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs (RSS)<br/>Careers Vic, Queensland SmartJobs, I WORK FOR SA<br/>NT Government Jobs, APSJobs, EthicalJobs<br/>Gumtree Jobs (opcional, requiere permiso escrito)"]
+        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp, Dayforce<br/>Adzuna (opcional, clave gratis)"]
     end
     PASTE["Pegas un link<br/>en el panel"]
     DISC["Buscar<br/>registro de fuentes, solo avisos nuevos"]
@@ -144,7 +146,7 @@ cd job-harness
 bin/job setup               # en Windows: bin\job.cmd setup
 claude                      # abre Claude Code en esta carpeta (las protecciones solo cargan aquí)
 ```
-`job setup` revisa Python y Node.js, instala las herramientas de documentos, deja `job` en tu PATH y crea la carpeta de paquetes. Se puede volver a ejecutar sin problema. En un clon las habilidades tienen nombres cortos: `/job-start`, `/job-onboard`, ...
+`job setup` revisa Python y Node.js, instala las herramientas de documentos, crea el enlace a `job` en macOS/Linux o explica cómo agregarlo a Path en Windows, y crea la carpeta de paquetes. Se puede volver a ejecutar sin problema. En un clon las habilidades tienen nombres cortos: `/job-start`, `/job-onboard`, ...
 </details>
 
 <details>
@@ -161,6 +163,22 @@ Hay una guía por aplicación (en inglés), con su nivel de soporte, instalació
 
 Para conectar desde otro equipo: crea el token con `job mcp token` e inicia `job mcp http --remote`, que por defecto solo permite leer. Las herramientas MCP y las de navegador están en [MCP.md](../MCP.md) (en inglés).
 </details>
+
+### Instalación en Windows con PowerShell
+
+Instala Python 3.9 o posterior desde [python.org](https://www.python.org/downloads/windows/) y [Node.js LTS](https://nodejs.org/) (20 o posterior). Descomprime el proyecto en una ruta corta como `C:\Jobs`. En el Explorador de archivos, abre la carpeta que contiene `bin`, escribe `powershell` en la barra de direcciones y pulsa Enter.
+
+```powershell
+.\bin\job.cmd setup
+.\bin\job.cmd doctor
+.\bin\job.cmd panel
+```
+
+Mantén la ventana abierta mientras usas el panel. Pulsa Ctrl+C para cerrarlo. Donde la guía diga `job`, usa `.\bin\job.cmd`. También puedes agregar la carpeta `bin` del proyecto a la variable Path de tu usuario y volver a abrir PowerShell. Para automatizar el navegador, instala Google Chrome y ejecuta `.\bin\job.cmd setup --apply-tools`.
+
+Cuando termines la configuración, sustituye `ana` por el nombre de tu carpeta de candidato. Ejecuta `.\bin\job.cmd schedule install ana --hour 9 --dry-run` para ver el comando `schtasks` sin crear la tarea. Quita `--dry-run` para instalarla a las 9 de la mañana, hora local. Comprueba el resultado con `.\bin\job.cmd schedule status ana`. A esa hora el PC debe estar encendido y sin suspender.
+
+**Al actualizar desde 0.12.1 (en cualquier sistema) se espera una reaprobación del go-live.** Esta versión cambia tres archivos que sella el go-live (`scripts/apply.py`, `apply/apply_seek.js` y `scripts/browser.py`). Por eso un go-live firmado con 0.12.1 aparece como "seal broken" y el envío queda en pausa hasta que apruebes un go-live nuevo en **Perfil → Aprobaciones** o en tu propia terminal. Es intencional: los archivos sellados deciden si algo se envía, así que una firma anterior no puede responder por los nuevos. No hay que renovar nada más.
 
 ## Primeros pasos
 1. **Empieza:** `/job-start` (con el plugin: `/job-harness:job-start`). Claude revisa tu computador, te explica qué pasa y te pregunta tu nombre y dónde están tus documentos.
@@ -189,6 +207,7 @@ Los documentos de postulación se escriben en inglés australiano (`docs_languag
 | `job panel` | El tablero local (`--lan` para el celular en casa, `--remote` por un túnel con contraseña) |
 | `job addlink <nombre> <url>` | Puntúa una oferta que encontraste tú y prepara sus documentos |
 | `job track <nombre> set <clave> <estado>` | Anota qué pasó: `applied`, `interview`, `offer`, `rejected`, ... |
+| `job sources <nombre> [--days N] [--json]` | Avisos, preselecciones exclusivas y resultados de postulaciones por plataforma. `--days` filtra los avisos por la fecha en que se vieron por primera vez. Las postulaciones incluyen todo el historial. |
 | `job gaps <nombre>` | Qué pide el mercado que tu CV no muestra |
 | `job eval <nombre>` | Si el puntaje predice entrevistas |
 | `job doctor` | Revisa el computador y las fuentes |
@@ -264,9 +283,9 @@ La protección de `hooks/gate.py` funciona por patrones. Detiene errores y atajo
 - **Modo del agente:** por defecto trabaja en modo **guiado** (solo las herramientas del harness). Para dejar que use una terminal: `job settings set agent_mode developer`.
 
 ## Límites
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn o WA Government Jobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. LinkedIn Easy Apply no se automatiza a propósito. La corrida por defecto solo lee resultados públicos.
+- **Solo Australia** en la configuración actual. Cubre SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, ACT Government Jobs, Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs y EthicalJobs, además de preguntas australianas sobre permisos de trabajo.
+- **Los sitios cambian.** Si una fuente cambia sus páginas o bloquea pedidos, la búsqueda afectada puede quedar sin resultados hasta que se actualice el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429). Una corrida al día no tiene problema.
+- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. Easy Apply de LinkedIn está desactivado por defecto. Los [envíos programados](../METHODS.md) requieren que firmes personalmente la aprobación de riesgo y el go-live. La corrida por defecto solo lee resultados públicos.
 - **El ranking es puntaje, no predicción.** Ordena la lista; tú decides. Lee cada aviso antes de postular: SEEK a veces acorta un aviso y le quita el párrafo de requisitos.
 - **Sistemas externos de postulación** (Workday, PageUp, ...): suelen pedir una cuenta, así que quedan para ti.
 - **La corrida programada** solo corre con el computador encendido. macOS y systemd la recuperan al despertar.

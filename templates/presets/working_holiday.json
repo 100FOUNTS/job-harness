@@ -1,0 +1,36 @@
+{
+  "id": "working-holiday",
+  "_triage_note": "Check the usual six-month limit per employer and any exceptions. For regional work towards 88 days of specified work, verify the activity and postcode separately. Eligibility is not computed.",
+  "cv": "docs/cv_main.json",
+  "letter": "docs/cover_letter.json",
+  "title_include": [
+    "farm hand", "farmhand", "farm worker", "fruit pick*", "fruit pack*", "packer", "harvest",
+    "kitchen hand", "kitchenhand", "barista", "bartender", "bar staff", "waitstaff", "wait staff",
+    "waiter", "waitress", "housekeep", "room attendant", "cleaner", "labourer", "warehouse",
+    "pick pack*", "retail assistant", "retail sales assistant", "hospitality all rounder",
+    "hospitality allrounder", "tour guide", "tour host", "tour assistant", "hostel"
+  ],
+  "exclude_title": ["senior", "supervisor", "manager", "director", "principal"],
+  "keywords": {
+    "core": [],
+    "support": ["casual", "temporary", "seasonal", "entry level", "no experience", "training provided", "immediate start"]
+  },
+  "searches": [
+    {"platform": "seek", "keywords": "casual farm hand", "where": ""},
+    {"platform": "seek", "keywords": "fruit picking", "where": ""},
+    {"platform": "seek", "keywords": "fruit packer", "where": ""},
+    {"platform": "seek", "keywords": "harvest", "where": ""},
+    {"platform": "seek", "keywords": "casual kitchen hand", "where": ""},
+    {"platform": "seek", "keywords": "casual barista", "where": ""},
+    {"platform": "seek", "keywords": "casual bartender", "where": ""},
+    {"platform": "seek", "keywords": "casual wait staff", "where": ""},
+    {"platform": "seek", "keywords": "casual housekeeping", "where": ""},
+    {"platform": "seek", "keywords": "casual cleaner", "where": ""},
+    {"platform": "seek", "keywords": "temporary labourer", "where": ""},
+    {"platform": "seek", "keywords": "temporary warehouse", "where": ""},
+    {"platform": "seek", "keywords": "casual retail assistant", "where": ""},
+    {"platform": "seek", "keywords": "hospitality all rounder", "where": ""},
+    {"platform": "linkedin", "keywords": "tour guide", "location": "Australia"},
+    {"platform": "linkedin", "keywords": "hostel staff", "location": "Australia"}
+  ]
+}

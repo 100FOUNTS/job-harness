@@ -18,7 +18,7 @@ Sign in inside the Codex app with your ChatGPT account, in its own window. job-h
 
 ## What works, and what does not
 - **Works:** The safe tools, the skills, `AGENTS.md`, the independent review, and the daily AI step (`JOB_ENGINE=codex`: read-only in guided mode, workspace-write in developer mode, never a bypass flag).
-- **Does not:** There is no Claude in Chrome. When a step needs your logged-in browser (SEEK or LinkedIn profiles, application forms), the AI tells you what to do and you do it yourself, then tell it what happened and it records it.
+- **Does not:** There is no Claude in Chrome. For [LinkedIn Easy Apply](../METHODS.md), use the local job MCP browser tools. When a step needs your personal Chrome extension, the AI tells you what to do and you do it yourself, then tell it what happened and it records it.
 
 ## Your first sentence
 Open the app in your data folder and paste:

@@ -14,12 +14,15 @@
 from __future__ import annotations
 
 import argparse
+import json
+from contextlib import contextmanager
 import os
 import random
 import shutil
 import time
 from typing import TextIO
 
+import apply
 import osutil
 from common import ROOT, agent_mode, data_dir, plugin_mode, setting
 from panel_review import read_settings, write_setting
@@ -56,8 +59,8 @@ def codex_prompt(slug: str) -> str:
     skill = ROOT / ".claude" / "skills" / "job-daily" / "SKILL.md"
     return (f"Run the daily job-application cycle for candidate {slug}. Open {skill} and follow it from top to bottom: it is the "
             "procedure, and AGENTS.md wins over it. Reach the harness with the `job` MCP tools (registered by `job mcp register`) "
-            "and call `status` first. You have no browser and no sub-agents: judge and write yourself, and list every step you "
-            "cannot do as manual-review in your answer. Never sign an approval and never submit an application.")
+            "and call `status` first. Use only the job browser tools for forms. You have no sub-agents: judge and write yourself, and list every step you "
+            "cannot do as manual-review in your answer. Never sign an approval. Only browser_submit may send with a scheduled job permit.")
 
 
 def codex_cmd(slug: str, mode: str = "") -> list[str]:
@@ -85,7 +88,39 @@ def agent_run(slug: str, out: TextIO) -> None:
     step(out, "agent run", cmd, cwd=data_dir())       # plugin: the data folder is the workspace the hooks guard
 
 
-def daily(slug: str, out: TextIO) -> None:
+@contextmanager
+def linkedin_permits(slug, scheduler_token=""):
+    """Marks the agent's environment with the active person and, only inside a run the OS scheduler started (its token
+    is checked against the private one), a one-run proof and one send permit per job already prepared when the
+    agent starts. Anything else leaves the agent without a LinkedIn send path."""
+    permits, started = {}, ""
+    names = ("HARNESS_LINKEDIN_RUN", "HARNESS_LINKEDIN_PERMITS")
+    for name in names:
+        os.environ.pop(name, None)
+    os.environ["JOB_ACTIVE_CANDIDATE"] = slug
+    try:
+        if scheduler_token and apply.origin() == "terminal":
+            started = apply.start_run(slug, scheduler_token)
+        if started:
+            os.environ["HARNESS_LINKEDIN_RUN"] = started
+            if apply.can_submit(slug, "linkedin")[0]:
+                for row in apply.load(slug):
+                    if (row.get("platform") == "linkedin" and row["status"] == "prepared"
+                            and not row.get("submitted") and not row.get("browser_submission_uncertain")):
+                        key = row["key"]
+                        permits[key] = apply.create_permit(slug, key=key)
+                os.environ["HARNESS_LINKEDIN_PERMITS"] = json.dumps(permits)
+        yield
+    finally:
+        for name in names + ("JOB_ACTIVE_CANDIDATE",):
+            os.environ.pop(name, None)
+        if started:
+            apply.end_run(slug)
+        for token in permits.values():
+            apply.permit_path(slug, token).unlink(missing_ok=True)
+
+
+def daily(slug: str, out: TextIO, *, scheduled: str = "") -> None:
     step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
     if "agent_mode" not in read_settings():
         say(out, "WARNING: agent_mode is unset. Using guided mode. To enable developer mode, run: job settings set agent_mode developer")
@@ -94,7 +129,8 @@ def daily(slug: str, out: TextIO) -> None:
         time.sleep(random.randrange(1200))
     step(out, "discover", py("discover", slug))
     step(out, "triage", py("triage", slug))
-    agent_run(slug, out)
+    with linkedin_permits(slug, scheduled):
+        agent_run(slug, out)
     step(out, "followup drafts", py("followup", slug, "draft-all"), quiet=True)   # drafts only, nothing is sent
     step(out, "report", py("report", slug, "--notify"), quiet=True)
 
@@ -102,9 +138,11 @@ def daily(slug: str, out: TextIO) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slug"); ap.add_argument("--env", action="append", default=[], metavar="JOB_X=value")
+    ap.add_argument("--scheduled", nargs="?", const="", default="", metavar="TOKEN",
+                    help="the scheduler token the OS scheduler passes (job schedule install); anything else is a manual run")
     a = ap.parse_args()
     setup_env(a.env)
-    guarded(a.slug, "daily", daily)
+    guarded(a.slug, "daily", lambda slug, out: daily(slug, out, scheduled=a.scheduled))
 
 
 if __name__ == "__main__":

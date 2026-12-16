@@ -1,0 +1,62 @@
+{
+  "success": true,
+  "data": [
+    {
+      "rtfId": 363143,
+      "positionNumber": "034730",
+      "jobTitle": "Senior Director Workforce Development",
+      "agency": "Department of Corporate and Digital Development",
+      "locations": " Darwin",
+      "vacancyType": "Fixed (Temporary) - Full Time",
+      "lowestRemuneration": 262223.0,
+      "highestRemuneration": 281160.0,
+      "closingDate": "03/01/2027",
+      "dateAdded": "/Date(1796942633074)/",
+      "primaryObjective": "Provide executive leadership and strategic direction to the Workforce Development team, ensuring delivery of quality services to the NTPS with a focus on enterprise solutions and partnering with agencies to develop and implement better practice workforce development initiatives. An Executive contract of up to 4 years may be offered. ",
+      "applicationType": "Online Applications",
+      "offlineApplicationsOnlyFlag": false,
+      "canApplyOnline": true,
+      "RecruitmentProgramUrl": null,
+      "isCanceled": false,
+      "contactPerson": null
+    },
+    {
+      "rtfId": 362664,
+      "positionNumber": "68260416",
+      "jobTitle": "Aboriginal Health Practitioner Mentor",
+      "agency": "Batchelor Institute of Indigenous Tertiary Education",
+      "locations": " Batchelor",
+      "vacancyType": "Fixed (Temporary) - Full Time",
+      "lowestRemuneration": 121789.0,
+      "highestRemuneration": 135935.0,
+      "closingDate": "20/12/2026",
+      "dateAdded": "/Date(1796572819433)/",
+      "primaryObjective": "Your role will focus on supporting Aboriginal and Torres Strait Islander students as they progress through Primary Health Care training and prepare to enter the health workforce. You\u2019ll provide culturally responsive mentoring, practical guidance and workplace support, helping students build confidence and apply their learning in culturally safe ways.",
+      "applicationType": "Offline Applications",
+      "offlineApplicationsOnlyFlag": true,
+      "canApplyOnline": false,
+      "RecruitmentProgramUrl": null,
+      "isCanceled": false,
+      "contactPerson": "Send applications to jobs@example.org"
+    },
+    {
+      "rtfId": 348664,
+      "positionNumber": "70261658",
+      "jobTitle": "NT Health 2027 Graduate Nursing and Midwifery Programs",
+      "agency": "Department of Health",
+      "locations": " Alice Springs, Darwin, Katherine, Palmerston, Tennant Creek, Nhulunbuy",
+      "vacancyType": "Fixed (Temporary) - Full Time",
+      "lowestRemuneration": 80880.0,
+      "highestRemuneration": 127176.0,
+      "closingDate": null,
+      "dateAdded": "/Date(1779638421902)/",
+      "primaryObjective": "This is the 2027 Northern Territory Graduate Nursing and Midwifery Program. This program is designed to consolidate the knowledge and education of newly graduated nurses and midwives within supported clinical placements across our acute care hospitals and urban primary health (limited). Graduates will be directly engaged in the provision of high quality, patient centred, culturally sensitive nursing / midwifery care to clients to achieve best client outcomes. Multiple full time and part time vacancies commencing in 2026 are available across the major Northern Territory centres. Selection will be made at N1 or N2 depending on the experience of the successful applicant. Several vacancies are available on a full time and part time basis throughout the Northern Territory.   ",
+      "applicationType": "Online Applications",
+      "offlineApplicationsOnlyFlag": false,
+      "canApplyOnline": true,
+      "RecruitmentProgramUrl": "https://health.nt.gov.au/professionals/nursing-and-midwifery/nursing-and-midwifery-recruitment/graduate-nurse-and-midwife-programs",
+      "isCanceled": false,
+      "contactPerson": null
+    }
+  ]
+}

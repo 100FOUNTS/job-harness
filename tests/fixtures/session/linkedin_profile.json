@@ -1,0 +1,14 @@
+{
+  "url": "https://www.linkedin.com/in/synthetic-auditor/",
+  "title": "Profile | LinkedIn",
+  "headings": ["H2: Casey Example", "H2: About", "H2: Activity", "H2: Experience", "H2: Education", "H2: Skills", "H2: Profile language"],
+  "text": "Casey Example\nMarine instrumentation technician\nTasmania\nContact info\nOpen to work · Recruiters only\nAbout\nI calibrate tidal gauges. assistant@example.test\nActivity\nExperience\nMarine Technician\nBay Instruments · Full-time\nFeb 2020 - Present · 6 yrs\nResearch Assistant\nBlue Reef Institute · Part-time\nJan 2019 - Dec 2020 · 2 yrs\nEducation\nCoast College\nDiploma of Marine Science\nFeb 2016 – Dec 2018\nSkills\nSampling\nSampling\n2 endorsements\nPython\nProfile language",
+  "fields": [],
+  "buttons": ["Open to", "Add experience"],
+  "links": [
+    "Contact info -> https://www.linkedin.com/in/synthetic-auditor/overlay/contact-info/",
+    "Show all 3 experiences -> https://www.linkedin.com/in/synthetic-auditor/details/experience/",
+    "Open to work · Recruiters only Marine Technician -> https://www.linkedin.com/in/synthetic-auditor/"
+  ],
+  "testids": ["primary-nav"]
+}

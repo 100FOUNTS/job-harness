@@ -7,6 +7,7 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15            # a normal run takes 2 to 4 minutes; a hung test must fail, not hold a runner for hours
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +29,19 @@ jobs:
         working-directory: templates/docs
         shell: bash
         run: npm ci
+      - name: Windows launcher and scheduler preview
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $help = & .\bin\job.cmd --help
+          if ($LASTEXITCODE -ne 0 -or "$help" -notmatch 'job schedule') { throw "CLI help failed" }
+          & .\bin\job.cmd doctor --help
+          if ($LASTEXITCODE -ne 0) { throw "Doctor help failed" }
+          $plan = & .\bin\job.cmd schedule install example --hour 7 --minute 5 --dry-run
+          if ($LASTEXITCODE -ne 0 -or "$plan" -notmatch 'schtasks /Create /SC DAILY /ST 07:05 /TN JobHarness-example') { throw "Bad task preview" }
+          & .\bin\job.cmd unknown-command 2>$null
+          if ($LASTEXITCODE -eq 0) { throw "Launcher lost the exit code" }
+          exit 0
       - name: Tests
         shell: bash
         run: python -m unittest discover -s tests -v

@@ -109,7 +109,7 @@ class TestTriage(unittest.TestCase):
         ok = {"title": "Environmental Officer", "location": "Perth WA", "teaser": "3-5 years experience required"}
         too = {"title": "Environmental Officer", "location": "Perth WA", "teaser": "minimum 7 years experience"}
         self.assertEqual(judge(ok, t)[0], "env")
-        self.assertIsNone(judge(too, t)[0])
+        self.assertEqual(judge(too, t)[0], "env")
 
     def test_exclusions(self):
         from triage import judge
@@ -621,6 +621,11 @@ class TestJobMemory(Base):
         self.assertEqual([j["key"] for j in r["new_jobs"]], ["linkedin:9"])
         self.assertEqual(calls, {"GIS Analyst": 2, "Broken": 1})       # a 4xx other than 429 is not retried
         self.assertEqual(r["errors"], ["linkedin Broken: HTTP 400"])
+        self.assertEqual(r["retried"], ["GIS Analyst"])
+        self.assertEqual([(s["keywords"], s["returned"], s["error"]) for s in r["searches"]],
+                         [("GIS Analyst", 1, None), ("Broken", 0, "linkedin Broken: HTTP 400")])
+        self.assertEqual(r["searches"][0]["location"], "Western Australia, Australia")
+        self.assertEqual(r["blocked_platforms"], [])
 
     def test_same_day_rerun_keeps_the_first_file(self):
         from common import keep_previous, save_json
@@ -650,6 +655,11 @@ class TestSeekSavedResumes(unittest.TestCase):
         })
         env.start()
         self.addCleanup(env.stop)
+
+        from test_submit_guards import accept_seek_risk
+        os.environ["JOB_CANDIDATES_DIR"] = str(Path(tmp.name) / "data/candidates")
+        (Path(os.environ["JOB_CANDIDATES_DIR"]) / "x").mkdir(parents=True)
+        accept_seek_risk("x")
 
     def run_apply(self, saved, track):
         import apply

@@ -1,0 +1,10 @@
+{
+  "url": "https://au.seek.com/profile/me",
+  "title": "Profile | SEEK",
+  "headings": ["H2: Profile visibility", "H2: Personal details", "H2: Personal summary", "H2: Career history", "H4: Marine Technician", "H4: Research Assistant", "H2: Education", "H4: Diploma of Marine Science", "H2: Skills", "H2: Resumé", "H2: References"],
+  "text": "Profile visibility\nStandard\nPersonal details\nreader@example.test\n0412 345 678\nPersonal summary\nAdd a personal summary\nCareer history\nMarine Technician\nBay Instruments\nFeb 2021 – Present\nResearch Assistant\nBlue Reef Institute\n2019 – 2020\nEducation\nDiploma of Marine Science\nCoast College\n2018\nSkills\nSampling\nPython\nResumé\nNo default resumé\nReferences\nPlease contact reader@example.test",
+  "fields": [],
+  "buttons": ["Edit visibility", "Add summary", "Edit Marine Technician"],
+  "links": [],
+  "testids": ["profile-avatar"]
+}

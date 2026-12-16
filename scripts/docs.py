@@ -18,6 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import osutil
 from common import ROOT, cand_dir, node_env, tools_dir
 from facts import verify
 from lint import cv_json_warnings, lint
@@ -33,7 +34,7 @@ def need_node() -> None:
 def export_pdf(src: Path, kind: str, pdf: Path) -> Path | None:
     """PDF straight from the JSON with pdfkit (headless). Pages via osascript hung on an unseen dialog
     during an unattended run, so the daily cycle never depends on a GUI app."""
-    r = subprocess.run(["node", str(ROOT / "templates/docs/generar_pdf.js"), kind, str(src), str(pdf)],
+    r = subprocess.run([osutil.node(), str(ROOT / "templates/docs/generar_pdf.js"), kind, str(src), str(pdf)],
                        capture_output=True, encoding="utf-8", timeout=60, cwd=ROOT / "templates/docs", env=node_env())
     return pdf if r.returncode == 0 and pdf.exists() else None
 
@@ -41,10 +42,11 @@ def export_pdf(src: Path, kind: str, pdf: Path) -> Path | None:
 def _in_candidate(slug: str, p: Path) -> Path:
     """Relative paths are relative to the candidate folder; one written from the repo root
     ("candidates/<slug>/docs/master") means the same folder, not candidates/<slug>/candidates/<slug>/... (2026-11-03)."""
+    p = p.expanduser()
     if p.is_absolute():
         return p
-    parts = p.parts[2:] if p.parts[:2] == ("candidates", slug) else p.parts
-    return cand_dir(slug).joinpath(*parts)
+    parts = p.parts[2:] if Path(*p.parts[:2]) == Path("candidates", slug) else p.parts
+    return cand_dir(slug).joinpath(*parts).absolute()
 
 
 def build(slug: str, src: Path, kind: str, out: Path | None, name: str | None) -> dict:
@@ -59,7 +61,7 @@ def build(slug: str, src: Path, kind: str, out: Path | None, name: str | None) -
     out = (out or src.parent).resolve()          # the generator runs in templates/docs: paths must be absolute
     out.mkdir(parents=True, exist_ok=True)
     docx = out / f"{name or src.stem}.docx"
-    r = subprocess.run(["node", str(GEN[kind]), str(src), str(docx)], capture_output=True, encoding="utf-8",
+    r = subprocess.run([osutil.node(), str(GEN[kind]), str(src), str(docx)], capture_output=True, encoding="utf-8",
                        cwd=GEN[kind].parent, env=node_env())
     if r.returncode != 0:
         raise SystemExit(f"generator failed: {r.stderr[-800:]}")

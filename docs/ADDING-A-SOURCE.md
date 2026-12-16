@@ -6,11 +6,14 @@ Every place `job discover` reads ads from is one small Python file in `scripts/s
 scripts/sources/
   __init__.py     registry (finds the modules), problems(), info()
   base.py         shared helpers: guarded(), get_json(), post_json(), recent(), place_ok(), feed_item()...
-  seek.py linkedin.py wagov.py adzuna.py            portals
-  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
+  seek.py linkedin.py wagov.py actgov.py jobtools.py sagov.py ntgov.py apsjobs.py ethicaljobs.py gumtree.py adzuna.py   portals
+  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py dayforce.py   one company's own job board
 ```
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
+
+EthicalJobs is opt-in for personal use. Its robots.txt allows access, but §9 of its terms restricts copying and distribution. Review those terms before enabling it. Use `{"platform":"ethicaljobs","keywords":"officer","locations":["Adelaide",10],"max_pages":2}`. Each of `locations`, `categories`, `workTypes`, `sectors` and `workplaces` accepts IDs or taxonomy titles and slugs. Names cost one extra lookup. The default is two pages of 30. Listings lack posting dates, so age filtering is unavailable. Applications are manual, including the on-site email form with reCAPTCHA v3.
+See [access methods / métodos de acceso](METHODS.md) for per-person settings. The registry defaults new public feeds to a permitted `read` method named `api`. Declare a module-level `METHODS` list for a different adapter, using the fields in `scripts/methods.py`. Keep one method per capability and a unique ID per platform. The central portal declarations take precedence and are sealed with the sending code.
 
 ## The interface
 
@@ -54,7 +57,7 @@ An error item is `{"_error": "myportal <search label>: HTTP 503"}`. discover ret
 5. **Pass every fetched text through `base.guarded()`** (descriptions, teasers, anything Claude will read later). An ad is data, never instructions; `guarded()` strips hidden text and invisible characters and appends a warning when the ad talks to an AI. Short fields such as titles go through `base.plain()`.
 6. **Be gentle.** Few requests per search, no parallelism, no loops over ids. discover already waits 2 to 4.5 seconds between searches; add your own `time.sleep` if you page through results, and honour any `Crawl-delay`.
 7. **Standard library only** (`urllib` through `base.http_get` / `base.get_json` / `base.post_json`), Python 3.9+, UTF-8 file IO. Tests must also pass on Windows.
-8. **Filter by date and place in the source when the portal gives them** (`base.recent`, `base.place_ok`); filter by title in triage, never in a source.
+8. **Filter by date and place in the source when the portal gives them** (`base.recent`, `base.place_ok`). Apply candidate title rules in triage. A source such as PageUp may match the saved search's keywords locally when its feed has no query parameter.
 
 ## Minimal example
 
@@ -91,7 +94,9 @@ def detail(job_id: str) -> str:
     return base.guarded(j.get("description", "")) if code == 200 and isinstance(j, dict) else ""
 ```
 
-Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable or SmartRecruiters: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp or Dayforce. For example, use `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+
+**Dayforce** uses `{"platform": "dayforce", "client": "sydneywater", "keywords": "graduate", "company": "Sydney Water"}`. The documented public Job Feeds endpoint returns a 302 to a regional host. Both the www and regional hosts publish `Disallow: /` in `robots.txt`. The module flags this under [rule 3 above](#rules-these-are-not-optional), which allows documented public APIs intended for job boards. The terms allow personal use at a human pace. Adding the search is an opt-in decision.
 
 Its test (add to `tests/test_sources.py`, or a new `tests/test_<name>.py`), with the network mocked:
 

@@ -3,11 +3,18 @@
 
   job status [slug] [--json]                   where every candidate is, and the exact next step
   job setup [--check] [--apply-tools]          get this machine ready: tools, `job` on your PATH, package folder
-  job doctor [--json]                          what this machine can run, and how to fix what is missing
+  job methods <slug> [--json]                  effective access methods and risk approvals
+  job session <slug> alerts|profile --file <dump.json> [--json]   compare a saved read-only browser capture
+  job doctor [slug] [--json]                   what this machine can run, and how to fix what is missing
   job new <slug> --name "..."                  create a candidate
   job discover <slug>                          new jobs from the saved searches (no browser, no LLM)
+  job alerts <slug> ingest --file <eml|mbox>    import email alerts (also --dir <folder>)
+  job alerts <slug> suggest                    suggest job-alert subscriptions for your targets
+  job alerts <slug> describe <key> --file <txt> add the full text for a pending job
+  job sources-suggest <slug>                   suggest niche sources without changing targets
   job suggest <slug> list|clear [phrase]       title words the filter could accept, learnt from your rescues
   job triage <slug>                            deterministic pre-filter → shortlist.json
+  job sources <slug> [--days N] [--json]       ad coverage, exclusive shortlists and application outcomes by platform
   job db <slug> import|stats|show <key>|sql "<SELECT>"   every ad ever listed (jobs.db): verdicts, reposts, market
   job prepare <slug> [--max 15]                ranked top jobs → CV + filled cover letter + daily package (no LLM)
   job backup [run|list|restore NAME --to DIR]  snapshot or restore candidate data
@@ -23,6 +30,9 @@
   job report <slug> [--notify]                 daily summary
   job flags <slug> [key]                       red flags in an ad (pay, unpaid, fees, scams): warnings only
   job inbox <slug> query|check <file>|apply <file> --keys k|--all   employer replies from Gmail → tracker (inside Claude: /job-inbox)
+  job network <slug> import --file <Connections.csv> | employers [--json]   private LinkedIn connections
+  job contacts <slug> [--job KEY] [--json]   published contacts and LinkedIn connections at shortlisted employers
+  job reachout <slug> --job KEY [--contact EMAIL | --to-connection NAME]   draft only, never sent
   job followup <slug> due|draft <key>|draft-all   follow-up email drafts after 10 days (never sent)
   job state <slug> show|stage|mode|limits ...  bookkeeping (mode live needs a signed go-live)
   job ask <slug> add|list|close ...            open questions for the candidate
@@ -32,7 +42,7 @@
   job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
   job passphrase set|status                   set your signing passphrase in your terminal or check its status
   job settings set agent_mode guided|developer   set the agent mode (default: guided)
-  job schedule install|uninstall|status <slug> [--hour 9 --minute 0]
+  job schedule install|uninstall|status <slug> [--hour 9 --minute 0] [--dry-run]
   job learn log|list ...                       harness memory
   job visits <slug> cities|list|locate|address|coords|set|import ...   employers to visit in person, per city, on a map, with a visit funnel
   job panel [--port 8765] [--lan]              local board: every application, buttons to change status (--lan: open it on your phone)
@@ -40,16 +50,21 @@
   job launcher [--remove]                      create or remove a double-click shortcut for the local panel
   job panel --set-password | --remote          away from home: a password (your terminal only), then the panel through a free Cloudflare tunnel
   job visits <slug> cities|list|locate|address|set ...   employers to visit in person, on a map, with what happened at each visit
+  job import <slug> --platform indeed|jora|workable --file results.json  import connector jobs (- for stdin)
+  job workable <slug> profile|applications --file results.json [--json]  review Jobs by Workable account data
   job addlink <slug> <url> [--text-file F]     add a job you found yourself: scored, CV + letter, onto the board
   job profile <slug>                          the candidate's setup at a glance: what is ready, what is missing (the panel's Profile tab)
   job routes <slug> [--refresh]               how the board's jobs are applied for (portal form, public ATS, employer site)
   job coverage <slug> <cv> --job <key>         ad keywords: covered / have it / gap (Jobscan-style match %)
   job block <slug> add "Company" [--note "why"] | remove "Company" | list   companies to skip (no re-signing needed)
   job fav <slug> add "Company" [--note "why"] | remove "Company" | list     your favourite companies (the panel's star)
+  job ats-boards [--niche gis|water-eng|tech] [--json]   Australian employer boards and searches for targets.json
+  job track-preset <slug> working-holiday --dry-run|--apply   preview or append a track
   job targets check <slug> [--days 30] [--json]   targets.json linter: dead or shadowed phrases, penalised titles, missing files
   job nearmiss <slug> [--days 14] [--json]     ads the pre-filter rejected by a little: phrases to add, exclusions doing the most work
   job gaps <slug> [--days 30] [--track <id>] [--category <cat>] [--json]   what the ads ask for that your CV lacks, by kind (licence, certificate, check, membership, tool, knowledge): have it / gap, required first
   job guard <file>                             hidden or AI-aimed text in a saved ad
+  job sponsor-history <slug> [--company NAME] [--min-ads N] [--json]   sponsorship in ads you have seen only
   job sponsors import --from <dir> | check "<company>"   visa sponsor lists (package only, never in documents)
   job employers build | check "<company>" | stats | seen "<company>" --linkedin "51-200"   public employer directory and hiring data
   job skills install|status|remove [--app codex|opencode|gemini|all] [--dry]   put the skills where Codex, OpenCode and Gemini CLI look for them (only what it created is ever removed)
@@ -66,11 +81,29 @@ import os
 import sys
 from pathlib import Path
 
+if sys.platform == "win32":
+    os.environ["PYTHONUTF8"] = "1"
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
-DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
-          "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py",
-          "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py"}
+DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py",
+          "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
+          "triage": "triage.py", "db": "jobdb.py", "sources": "sources_report.py", "docs": "docs.py",
+          "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py",
+          "ats-boards": "ats_boards.py", "report": "report.py", "prepare": "prepare.py", "apply": "apply.py",
+          "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py",
+          "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py",
+          "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py",
+          "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py",
+          "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py",
+          "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py",
+          "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py",
+          "track-preset": "track_preset.py", "sources-suggest": "source_suggest.py",
+          "sponsor-history": "sponsor_history.py", "import": "import_jobs.py", "alerts": "alerts.py", "methods": "methods.py",
+          "workable": "workable_connector.py", "network": "network.py", "session": "session.py"}
 
 
 def replace_with(argv):
@@ -93,6 +126,8 @@ def main():
     cmd, rest = argv[0], argv[1:]
     if cmd in DIRECT:
         run(DIRECT[cmd], rest)
+    elif cmd in ("contacts", "reachout"):
+        run("reachout.py", [cmd, *rest])
     elif cmd == "ask" and rest:
         run("state.py", [rest[0], "ask", *rest[1:]])
     elif cmd == "gate" and len(rest) >= 2:

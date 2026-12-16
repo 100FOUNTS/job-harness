@@ -1,0 +1,16 @@
+{
+  "url": "https://www.linkedin.com/jobs/alerts/",
+  "title": "Jobs | LinkedIn",
+  "headings": ["H2: Manage job alerts", "H2: Top job picks for you", "H2: Recent job searches"],
+  "text": "Manage job alerts\nMarine Technician, remote\nHobart, Tasmania, Australia (within 12 miles)\nWeekly via email and notification\nMarine Technician\nDarwin, Northern Territory, Australia\nDaily via notification\nExperience level: Entry level\nTop job picks for you\nRecent job searches\nTraining Officer\nDarwin",
+  "fields": [],
+  "buttons": ["Dismiss"],
+  "links": [
+    "Marine Technician, remote -> https://www.linkedin.com/jobs/search-results/",
+    "Edit job alert for Marine Technician, remote at Hobart, Tas -> https://www.linkedin.com/jobs/alerts/7001/setting/",
+    "Marine Technician -> https://www.linkedin.com/jobs/search-results/?f_JT=F",
+    "Edit job alert for Marine Technician at Darwin, Northern Territory, Australia -> https://www.linkedin.com/jobs/alerts/7002/setting/",
+    "Training Officer -> https://www.linkedin.com/jobs/search-results/"
+  ],
+  "testids": ["dialog", "dialog-content"]
+}

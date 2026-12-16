@@ -6,6 +6,80 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Added
+- Prepare tracked Indeed Apply jobs in the person's signed-in Chrome after personal account-risk approval. The MCP driver uploads the tailored CV, uses approved answers and stops at review for the person to send.
+- Optional read-only Chrome session methods for SEEK, LinkedIn and Indeed, off by default and gated by personal account-risk approval. `job session` compares saved SEEK and LinkedIn alert and profile captures offline, and detects logged-out Indeed pages.
+- Import job-alert emails through `job alerts ingest` or `import_alert_email`. The report counts ads by board and the panel shows alerts awaiting a full description. `job alerts suggest` lists subscriptions for the candidate’s targets.
+- Review Jobs by Workable profile and application JSON via `job workable` or the corresponding read-only MCP tools. Compare profiles with master CVs and propose tracker changes with Workable connector evidence for approval.
+- `job doctor` warns when employer reference data is missing or when the WGEA and sponsor snapshots are out of date. It also checks locally imported sponsor lists, which take priority over the shipped lists.
+- `job sources <slug> [--days N] [--json]` reports ad coverage, exclusive and shared shortlisted groups, and application outcomes by platform.
+- `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.
+- `job track-preset <slug> working-holiday --dry-run|--apply` previews or appends Australian casual and temporary job searches on SEEK and LinkedIn, preserving existing tracks.
+- CVs now support optional `compact` and `technical` layouts in DOCX and PDF. Omit `layout` to keep the original `classic` design.
+- Target proposals now offer niche sources for explicit opt-in. Suggestions check the live registry, flag access restrictions and separate alerts and agent-run connectors from searches.
+- `job sources-suggest <slug>` recommends Australian niche job sources and shows ready-to-paste searches for supported portals. It leaves targets unchanged.
+- Job cards open a private sponsorship summary with dated ad quotes, employer ad history and Home Affairs list matches. The same evidence appears in application package summaries.
+- `job sponsor-history <slug>` summarises sponsorship evidence by employer from ads you have seen, with dates and linked quotes. These labels do not establish employer policy.
+- An ad-only visa sponsorship classifier reports explicit offers, refusals, conditional language and work eligibility requirements with literal quotes.
+- `job contacts` groups shortlisted ad contacts by employer. The panel shows quoted contacts in the job description tab. `job reachout` saves an unsent English draft under the candidate package root in `followups/reachouts/`, alongside `ledger.json`. Limit to one per employer every 30 days and five per rolling week by default (`job state <slug> limits --reachout-per-week N`).
+- Extract published contact names, email addresses and Australian phone numbers from job ad text, with source quotes.
+- Import a private LinkedIn `Connections.csv` with `job network` and see matches at tracked and shortlisted employers, in `job contacts` and the local panel.
+- Select a LinkedIn connection with `job reachout --to-connection` to prepare an unsent draft under the existing checks and quota.
+- **PageUp discovery.** Read public employer RSS feeds (including Monash University, Melbourne Water and Deakin), with full ad text and local keyword matching. Applications are tagged as external and usually require an employer account.
+- Dayforce employer Job Feeds with local keyword filtering, cached descriptions and a documented robots.txt policy flag.
+- ACT Government Jobs discovery from a configurable public RSS feed, with a 20-second crawl delay and local keyword filtering.
+- **Careers Vic and Queensland SmartJobs.** The public `jobtools` source discovers government vacancies with `board: "vic"` or `board: "qld"` and identifies application routes from the vacancy page.
+- I WORK FOR SA (`sagov`) searches public South Australian government vacancies by keyword and location, checks closing dates and identifies portal or external applications.
+- **NT Government Jobs** (`ntgov`) searches public vacancies by keyword and optional location, checks closing dates and identifies eRecruit, direct agency and external program applications. Attachments are excluded.
+- APSJobs searches for Australian Public Service vacancies, with agency filters, full ad text, closing dates and external application routes, including Chris21.
+- Optional EthicalJobs Australia discovery with taxonomy filters, closing dates and manual application routes. Terms §9 restricts copying and distribution.
+- Optional Gumtree Jobs Australia searches and listing checks. Gumtree requires written permission for scraping. Applications stay manual through a Gumtree account.
+- Import Indeed, Jora and Jobs by Workable connector results before triage via `job import` or the `import_jobs` MCP tool. The assistant searches and the harness records sightings offline.
+- [LinkedIn Easy Apply](docs/METHODS.md) can submit prepared jobs through the scheduled MCP browser with personal risk consent, go-live, a job-specific permit and quota. Off by default. Login and verification prompts return to the person.
+- [Per-person access methods](docs/METHODS.md) in `job methods`, `job doctor` and the bilingual panel. Discovery skips disabled searches. Scripted SEEK Quick Apply requires personal risk consent, with compatibility for existing valid go-live approvals when settings are absent.
+
+### Changed
+- A role whose title matches a target track loses 3 ranking points per year above the configured experience maximum, up to 15. A minimum of at least twice the maximum still triggers the hard filter.
+
+### Security
+- The final LinkedIn click re-checks the job's own permit, go-live, quota and scheduled run with the harness's Python verifier and fails closed. The browser hook checks the active candidate and the target site, not only the wording of the action.
+- Daily quota counts every dispatch of the period from a permanent record, including uncertain results and applications whose status changed later.
+- Rejecting or revoking a personal risk approval needs the person (passphrase, terminal or panel), like granting it. A repeated request is recorded as superseded, never as a refusal, so existing SEEK Quick Apply consent stays active.
+- The SEEK helper takes its verifier from the launcher, never from `JOB_PYTHON`, and refuses to run on its own.
+- Discovery stops a source for the rest of the run after a challenge page, and pasted links never fetch paths a source's policy excludes.
+
+### Fixed
+- Triage recognises plurals and common variants of configured citizenship, permanent residency and clearance exclusions while allowing explicit work-rights alternatives and fixed-term openings.
+- Triage reads experience requirements up to 50 years and parenthetical minimums such as `(10+ years)` in titles.
+- SEEK alert headers leave job-card fields aligned. Email dates place alerts in recency order, and repeat alerts can put ads back into triage after a shortlist-cap rejection.
+- Pending alert descriptions require specific title evidence for fallback matches, group similar titles by employer and cap the oldest fallback entries while retaining title matches.
+- Daily reports include alert extraction, duplicate and non-alert email totals, and identify alerts with no readable ads.
+- Triage keeps ads that pair a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles. The shortlist, package summary and panel flag the opening, and the ranking deducts 10 points.
+- Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
+- Experience ranges in ads use their lower bound, including titles ending in ranges such as `5–10+ years`.
+- Windows: a second run on the same day keeps the earlier `jobs.json` instead of failing when the backup name already exists.
+- Python 3.9: an alert email with a malformed `Date` header is read without a date instead of failing.
+- The panel asks the person to have their AI app save an alert ad's full text, instead of showing a command.
+- Documentation: one version of each sentence after the source additions, and up-to-date guides for Codex CLI, Gemini CLI, Cursor and OpenCode.
+- After SEEK answers a search with a 403 or a Cloudflare challenge, the run sends no more SEEK searches, ad reads or route checks. Triage keeps the block from discovery. Extra requests against a challenge only prolong it.
+- `job doctor` probes the SEEK search API and distinguishes a Cloudflare challenge or HTTP 403 from an unreachable endpoint.
+- Discovery includes per-search ad counts and errors in JSON, terminal output and the daily log and report.
+- Source recommendations limit state-specific boards and employer feeds to the candidate's target locations.
+- The daily report suggests email alerts and lower request volume when a platform blocks every search.
+- Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
+- Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
+- Windows setup and launchers handle Python selection, npm, Playwright, Unicode paths and long package names. Doctor checks Chrome, npm and Windows long path support.
+- Panel links and read-only database access handle Windows paths and special characters. JSON and CLI tools use explicit UTF-8.
+- Windows Task Scheduler reports installation failures. Preview a task with `job schedule install ana --dry-run` (also available as `--print`).
+- Cover letters name the board where the ad was published and fall back to the employer's careers page, never to LinkedIn.
+- The scripted application runner now passes its Python interpreter to Node. Existing go-live approvals covering the changed code need a new human signature before submission.
+## [0.12.2] - 2026-12-11
+
+### Fixed
+- The shortlist cap no longer fills first come, first served by date: tracks take turns (highest `rank_adjust` first), so no track is starved, and within a track the listing's keyword overlap decides, off-field titles go last and newer ads win ties. Bare LinkedIn listings (title only) get their track's median listing score instead of losing every tie. On one real day, 161 valid ads (GIS among them) had been capped out while unrelated titles took the slots.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

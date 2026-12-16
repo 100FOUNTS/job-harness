@@ -30,11 +30,11 @@ class TestMCPServer(unittest.TestCase):
             add("ana", {"key": "one", "title": "Engineer", "company": "Example"})
             packaged_cv = self.home / "packages" / "ana" / "cv.txt"
             packaged_cv.parent.mkdir(parents=True)
-            packaged_cv.write_text("Python")
+            packaged_cv.write_text("Python", encoding="utf-8")
             set_status("ana", "one", "prepared", cv=str(packaged_cv))
         self.server = subprocess.Popen([sys.executable, str(ROOT / "bin/job"), "mcp"],
                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                       text=True, env=self.env)
+                                       encoding="utf-8", env=self.env)
         self.addCleanup(self.close_server)
         self.ident = 0
 
@@ -69,7 +69,34 @@ class TestMCPServer(unittest.TestCase):
         return content if expect_error else json.loads(content)
 
     def load(self, file):
-        return json.loads((self.candidate / file).read_text())
+        return json.loads((self.candidate / file).read_text(encoding="utf-8"))
+
+    def test_connector_import(self):
+        row = {"id": "123", "title": "Analyst", "url": "https://au.jora.com/job/123"}
+        result = self.call("import_jobs", platform="jora", jobs=[row])
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(self.load(f"data/{result['date']}/jobs.json")["new_jobs"][0]["key"], "jora:123")
+        self.call("import_jobs", platform="seek", jobs=[row], expect_error=True)
+        self.call("import_jobs", platform="jora", jobs=[{}], expect_error=True)
+
+    def test_workable_account_reviews_are_read_only_and_size_limited(self):
+        names = {"workable_profile_review", "workable_applications_review"}
+        tools = self.rpc("tools/list")["result"]["tools"]
+        self.assertEqual({tool["name"] for tool in tools if tool["name"] in names and tool["annotations"]["readOnlyHint"]}, names)
+        tracker_file = self.candidate / "tracker.json"
+        before = tracker_file.read_bytes()
+        result = self.call("workable_profile_review", payload='{"profile":{"headline":"Engineer"}}')
+        self.assertEqual(result["source"], "Workable connector")
+        result = self.call("workable_applications_review", payload={"applications": [
+            {"company": "Example", "jobTitle": "Engineer", "stage": "Interview"},
+            {"company": "Other", "jobTitle": "Analyst", "status": "Applied"},
+        ]})
+        self.assertEqual(result["proposals"][0]["key"], "one")
+        self.assertFalse(result["validation"][0]["ok"])
+        self.assertEqual(result["additions"][0]["title"], "Analyst")
+        for name in names:
+            self.assertIn("200000 bytes", self.call(name, payload={"ignored": "é" * 100_000}, expect_error=True))
+        self.assertEqual(tracker_file.read_bytes(), before)
 
     def test_protocol(self):
         for version in ("2024-11-05", "2025-03-26", "2025-06-18", "future"):
@@ -86,9 +113,10 @@ class TestMCPServer(unittest.TestCase):
         names = {item["name"] for item in tools}
         browser_tools = {name for name in names if name.startswith("browser_")}
         self.assertEqual(browser_tools, {f"browser_{action}" for action in (
-            "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
+            "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close", "prepare_indeed",
         )})
-        self.assertEqual(len(names - browser_tools), 18)
+        self.assertIn("import_alert_email", names)
+        self.assertEqual(len(names - browser_tools), 22)
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
             self.assertFalse(tool["annotations"]["destructiveHint"])
@@ -119,15 +147,15 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(self.call("pending_questions"), {"questions": []})
         self.assertEqual(self.call("approvals"), [])
         self.assertEqual(self.call("read_comments"), [])
-        (self.candidate / "comments.json").write_text('[{"target":"cv","text":"One"},{"target":"ad","text":"Two"}]')
+        (self.candidate / "comments.json").write_text('[{"target":"cv","text":"One"},{"target":"ad","text":"Two"}]', encoding="utf-8")
         self.assertEqual(self.call("read_comments", target="cv")[0]["text"], "One")
 
     def test_read_boundaries(self):
         outside = self.candidate.parent / "outside.txt"
-        outside.write_text("private")
+        outside.write_text("private", encoding="utf-8")
         (self.candidate / "outside.txt").symlink_to(outside)
         (self.candidate / "binary.txt").write_bytes(b"binary\0")
-        (self.candidate / "large.txt").write_text("x" * 200_001)
+        (self.candidate / "large.txt").write_text("x" * 200_001, encoding="utf-8")
         for path in ("../outside.txt", str(outside), "outside.txt", "binary.txt", "large.txt"):
             with self.subTest(path=path):
                 self.call("read_file", path=path, expect_error=True)
@@ -162,15 +190,15 @@ class TestMCPServer(unittest.TestCase):
 
     def test_documents_and_proposals(self):
         source = self.home / "resume.txt"
-        source.write_text("My resume")
+        source.write_text("My resume", encoding="utf-8")
         first = self.call("add_document", source_path=str(source), kind="cv")
         second = self.call("add_document", source_path=str(source), kind="cv")
-        self.assertEqual(Path(first["path"]).read_text(), "My resume")
+        self.assertEqual(Path(first["path"]).read_text(encoding="utf-8"), "My resume")
         self.assertEqual(Path(second["path"]).name, "resume-2.txt")
         for name in ("intake", "targets"):
             before = (self.candidate / f"{name}.json").read_bytes()
             result = self.call(f"propose_{name}", changes={"nested": {"added": "value"}}, note="Please review")
-            payload = json.loads(Path(result["path"]).read_text())
+            payload = json.loads(Path(result["path"]).read_text(encoding="utf-8"))
             self.assertIn('+"nested"', payload["diff"].replace(" ", ""))
             self.assertEqual((self.candidate / f"{name}.json").read_bytes(), before)
         cv = {"name": "Test", "title": "Engineer", "contact": "QLD", "summary": "Improved output by 47%.",

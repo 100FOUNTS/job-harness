@@ -1,0 +1,8 @@
+From: alerts@gumtree.com.au
+To: reader@example.test
+Subject: Your job alert
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<a href="https://www.gumtree.com.au/s-ad/perth/data-entry/data-analyst/1399999999?utm_source=mail">Data Analyst</a><a href="https://not-a-board.example.test/gumtree/job/123">Decoy</a><a href="https://au.indeed.com/jobs?q=Data">Search page</a>

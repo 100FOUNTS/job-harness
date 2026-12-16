@@ -95,7 +95,7 @@
       "lane": "boards",
       "col": 1,
       "type": "cloud",
-      "label": "SEEK · LinkedIn · WA Gov",
+      "label": "SEEK · LinkedIn · WA Gov · APSJobs",
       "sublabel": "search JSON · guest pages · public feed",
       "sources": [
         {
@@ -317,7 +317,7 @@
       "col": 2,
       "type": "cloud",
       "label": "ATS feeds + Adzuna",
-      "sublabel": "Greenhouse · Lever · Ashby · +2 more",
+      "sublabel": "Greenhouse · Lever · Ashby · +3 more",
       "tag": "Adzuna optional, free key"
     },
     {

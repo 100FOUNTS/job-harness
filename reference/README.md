@@ -2,6 +2,14 @@
 
 Public data shipped with the harness. Nothing here is about a candidate.
 
+## ats_boards.json
+
+Run `job ats-boards [--niche gis|water-eng|tech] [--json]` offline. Paste a search object into a track’s `searches` in `targets.json`. The niche describes the employer. Add `location` to narrow the results.
+
+On 16 December 2026, public API checks matched posting locations to Australia on Greenhouse, Lever, Ashby, Workable and SmartRecruiters. Counts are a snapshot. In JSON, `au_postings_confirmed` distinguishes checked counts from estimates. Each `evidence_url` reconstructs the public API request from the board token and adapter. The original probe did not retain exact query strings. Workable rate limits prevented a second check of Propeller Aero’s initial estimate. Zero means an Australian Workable account had no open roles.
+
+The tokens checked revealed no boards for GHD, Aurecon, Arup, WSP, Jacobs, Stantec or AECOM. Other tokens may exist. Most large engineering and water consultancies use Workday, PageUp or their own systems. Use those portals or employer alerts.
+
 ## employers.json.gz
 
 Built with `job employers build` (see `scripts/employers.py`). For each employer: size (headcount in Australia, also for its corporate group), external hires and resignations in the year, occupation mix, industry, reported flexible work for non-managers when available, and whether its name appeared on the Home Affairs sponsor lists.

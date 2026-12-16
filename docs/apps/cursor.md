@@ -15,7 +15,7 @@ Sign in inside Cursor with your Cursor account, in its own window. job-harness n
 
 ## What works, and what does not
 - **Works:** The safe tools, `AGENTS.md` with the list of skills, and the independent review through `job review` (it launches Claude or Codex, so you need one of them installed and signed in).
-- **Does not:** There is no Claude in Chrome: browser steps are done by you. Skills are not linked for you (see step 4). The daily AI step (`JOB_ENGINE`) supports only Claude and Codex; the scripts-only daily run works with any setup.
+- **Does not:** There is no Claude in Chrome. For [LinkedIn Easy Apply](../METHODS.md), use the local job MCP browser tools. When a step needs your personal Chrome extension, the AI tells you what to do and you do it yourself, then tell it what happened and it records it. Skills are not linked for you (see step 4). The daily AI step (`JOB_ENGINE`) supports only Claude and Codex; the scripts-only daily run works with any setup.
 
 ## Your first sentence
 Open the app in your data folder and paste:

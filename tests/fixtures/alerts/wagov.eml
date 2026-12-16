@@ -1,0 +1,26 @@
+From: WA Government Jobs <no-reply@governmentjobs.wa.gov.au>
+To: reader@example.test
+Subject: New opportunities
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="synthetic-fixture-boundary"
+
+--synthetic-fixture-boundary
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+New job alerts
+
+--synthetic-fixture-boundary
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<table><tr><td><a href=3D"https://email.governmentjobs.wa.gov.au/c/synthetic-=
+token" class=3D"job-alert-title"><span>Data Officer</span></a></td></tr>
+<tr><td class=3D"job-alert-department">Mock Records Authority</td></tr>
+<tr><td class=3D"job-alert-summary">Based in Albany - Salary: $92,000 per ann=
+um; Closing: 2030-04-02.</td></tr>
+<tr><td><a href=3D"https://email.governmentjobs.wa.gov.au/c/second-synthetic-=
+token" class=3D"job-alert-arrow">&#8250;</a></td></tr></table>
+
+--synthetic-fixture-boundary--

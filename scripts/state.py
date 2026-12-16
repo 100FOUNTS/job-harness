@@ -6,7 +6,7 @@ hand edits). The narrative context lives in progress.md.
   job state <slug> show
   job state <slug> stage <n> --status done|pending [--summary "..."]
   job state <slug> mode dry-run|live          (live needs a signed, intact go-live approval)
-  job state <slug> limits --per-platform 5 --per-day 10 --per-week 40
+  job state <slug> limits --per-platform 5 --per-day 10 --per-week 40 --reachout-per-week 5
   job ask <slug> add "Who issued the First Aid certificate?" --blocks 4
   job ask <slug> list
   job ask <slug> close <id> --answer "..."
@@ -33,6 +33,10 @@ STAGES = {
 MODES = ("prepare", "easy", "full", "dry-run", "live")
 # prepare = scripts pick + build docs, the person applies · easy = prepare + scripted SEEK Quick Apply (job apply)
 # full = easy + company-site forms without account creation (agent, Claude in Chrome) · dry-run/live = legacy agent modes
+
+
+def valid_reachout_limit(value: Any) -> bool:
+    return type(value) is int and 1 <= value <= 20
 
 
 def default_state(slug: str) -> dict[str, Any]:
@@ -93,7 +97,7 @@ def main() -> None:
     p.add_argument("--summary", default="")
     p = sub.add_parser("mode"); p.add_argument("mode", choices=MODES)
     p = sub.add_parser("limits")
-    for k in ("per-platform", "per-day", "per-week"):
+    for k in ("per-platform", "per-day", "per-week", "reachout-per-week"):
         p.add_argument(f"--{k}", type=int)
     p = sub.add_parser("ask"); p.add_argument("action", choices=["add", "list", "close"]); p.add_argument("rest", nargs="*")
     p.add_argument("--blocks", type=int); p.add_argument("--answer", default="")
@@ -106,8 +110,10 @@ def main() -> None:
     elif a.cmd == "mode":
         set_mode(a.slug, a.mode); print(f"mode → {a.mode}")
     elif a.cmd == "limits":
+        if a.reachout_per_week is not None and not valid_reachout_limit(a.reachout_per_week):
+            ap.error("--reachout-per-week must be between 1 and 20")
         st = load_state(a.slug)
-        for k in ("per_platform", "per_day", "per_week"):
+        for k in ("per_platform", "per_day", "per_week", "reachout_per_week"):
             v = getattr(a, k)
             if v is not None:
                 st["limits"][k] = v

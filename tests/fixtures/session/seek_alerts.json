@@ -1,0 +1,18 @@
+{
+  "url": "https://au.seek.com/my-activity/saved-searches",
+  "title": "My activity | SEEK",
+  "headings": ["H2: Saved searches", "H2: Marine technician in Tasmania TAS", "H2: Hydrographer in Hobart TAS", "H2: River monitoring in Tasmania TAS"],
+  "text": "Saved searches\nJob alerts are sent to your email daily\nMarine technician in Tasmania TAS\nClassification: Science & Technology\nEmail me new jobs\nHydrographer in Hobart TAS\nWork type: Part time\nEmail me new jobs\nRiver monitoring in Tasmania TAS\nFrequency: Weekly\nEmail me new jobs",
+  "fields": [
+    {"tag": "INPUT", "type": "checkbox", "label": "Email me new jobs", "checked": true, "visible": true},
+    {"tag": "INPUT", "type": "checkbox", "label": "Email me new jobs", "checked": false, "visible": true},
+    {"tag": "INPUT", "type": "checkbox", "label": "Email me new jobs", "checked": true, "visible": true}
+  ],
+  "links": [
+    "Marine technician in Tasmania TAS -> https://au.seek.com/jobs?classification=9001&tracking=example",
+    "Hydrographer in Hobart TAS -> https://au.seek.com/jobs",
+    "River monitoring in Tasmania TAS -> https://au.seek.com/jobs"
+  ],
+  "buttons": ["Profile Avatar", "Remove", "Remove", "Remove"],
+  "testids": []
+}

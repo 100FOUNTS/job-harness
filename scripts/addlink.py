@@ -5,8 +5,9 @@ it on the board like any discovered job.
   (the panel's "Paste a job link" box calls add_link() the same way)
 
 What it does, in order:
-  1. Reads the ad. SEEK, LinkedIn and WA Government URLs go through discover's own readers (same key format,
-     seek:<id>, linkedin:<id>, wagov:<slug>). Any other URL is fetched like a browser would (normal user agent, no login,
+  1. Reads the ad. SEEK, LinkedIn, WA, SA and NT Government, Careers Vic and SmartJobs QLD go through discover's own
+     readers. The keys are seek:<id>, linkedin:<id>, wagov:<slug>, sagov:<id>, ntgov:<id> and jobtools:<board>/<id>.
+     Any other URL is fetched like a browser would (normal user agent, no login,
      no captcha or anti-bot workarounds): schema.org JobPosting JSON-LD first, then <title>/og: tags and the visible text.
      If the page cannot be read (blocked, 4xx, login wall) it says so and asks for the ad text instead (--text-file, or
      the panel's "paste the ad text" box). Pasted text never touches the network. Key for other links: link:<sha1(url)[:12]>.
@@ -30,10 +31,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import nullcontext
+from html.parser import HTMLParser
 from typing import Any
 
+from applyroute import indeed_host, indeed_id, indeed_route, indeed_search
 from common import UA, cand_dir, read_json, save_json, today
 from guard import clean, suspicious
+from sources import jobtools
 from sources.seek import GQL as SEEK_GQL
 
 MAX_BYTES = 2_000_000
@@ -67,8 +71,10 @@ def normalise_url(url: str) -> str:
     host = u.hostname.lower()
     if _private_host(host):
         raise AdError("That address is on your own computer or network, not a job ad on the web.")
-    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True)
-                                    if not TRACKING.match(k)])
+    params = urllib.parse.parse_qsl(u.query, keep_blank_values=True)
+    jobs2web = any(k.lower() == "utm_source" and v.lower() == "j2wemail" for k, v in params)
+    query = urllib.parse.urlencode([(k, v) for k, v in params if not TRACKING.match(k)
+                                    and not (jobs2web and k.lower() == "from" and v.lower() == "email")])
     port = f":{u.port}" if u.port else ""
     return urllib.parse.urlunsplit((u.scheme, host + port, u.path or "/", query, ""))
 
@@ -86,16 +92,31 @@ def _private_host(host: str) -> bool:
 
 
 def recognise(url: str) -> tuple[str, str] | None:
-    """('seek'|'linkedin'|'wagov', id) for the ad pages discover knows, else None."""
+    """(platform, id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
+    if indeed_host(host) and (jid := indeed_id(url)):
+        return "indeed", jid
+    if jid := jobtools.link_id(url):
+        return "jobtools", jid
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
         m = re.match(r"/job/(\d+)", path)
         return ("seek", m.group(1)) if m else None
+    if host in ("gumtree.com.au", "www.gumtree.com.au"):
+        from sources import gumtree
+        jid = gumtree.listing_id(url)
+        return ("gumtree", jid) if jid else None
     if host == "linkedin.com" or host.endswith(".linkedin.com"):
         m = re.match(r"/jobs/view/(?:[^/?#]*-)?(\d{5,})", path)
         q = re.search(r"(?:^|&)currentJobId=(\d{5,})", u.query)
         return ("linkedin", (m or q).group(1)) if (m or q) else None
+    if host in ("iworkfor.sa.gov.au", "www.iworkfor.sa.gov.au") and path == "/page.php":
+        query = urllib.parse.parse_qs(u.query)
+        jid = query.get("AdvertID", [""])[0]
+        return ("sagov", jid) if query.get("pageID") == ["160"] and jid.isdecimal() else None
+    if host == "jobs.nt.gov.au" and path.lower() == "/home/jobdetails":
+        jid = urllib.parse.parse_qs(u.query).get("rtfId", [""])[0]
+        return ("ntgov", jid) if re.fullmatch(r"[0-9]+", jid) else None
     if host == "jobs.wa.gov.au" or host.endswith(".jobs.wa.gov.au"):
         m = re.match(r"/jobs/([\w-]+)/?$", path)
         return ("wagov", m.group(1)) if m and m.group(1) != "search" else None
@@ -103,7 +124,14 @@ def recognise(url: str) -> tuple[str, str] | None:
 
 
 def canonical(platform: str, jid: str) -> str:
+    if platform == "jobtools":
+        board, reference = jid.split("/", 1)
+        return jobtools.detail_url(board, reference)
+    if platform == "indeed":
+        return indeed_search(jid)
     return {"seek": f"https://www.seek.com.au/job/{jid}", "linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
+            "sagov": f"https://www.iworkfor.sa.gov.au/page.php?pageID=160&AdvertID={jid}",
+            "ntgov": f"https://jobs.nt.gov.au/Home/JobDetails?rtfId={jid}",
             "wagov": f"https://search.jobs.wa.gov.au/jobs/{jid}"}[platform]
 
 
@@ -131,14 +159,31 @@ def _unescape_html(s: str) -> str:
     return html.unescape(s) if "&lt;" in s and "<" not in s else s       # some sites escape the markup inside the JSON
 
 
+def _check_generic(url: str) -> None:
+    host = urllib.parse.unquote(urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
+    if (_private_host(host) or host in ("jobs.nt.gov.au", "jobs.careers.vic.gov.au", "smartjobs.qld.gov.au", "gumtree.com.au")
+            or host.endswith(".gumtree.com.au")):
+        raise AdError("Use the direct job details link or paste the ad text.", need_text=True)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_generic(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_reader = urllib.request.build_opener(_SafeRedirect())
+
+
 def fetch_html(url: str) -> str:
+    _check_generic(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml",
                                                "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _reader.open(req, timeout=20) as r:
             final = r.geturl() if hasattr(r, "geturl") else url
-            if final and _private_host((urllib.parse.urlsplit(final).hostname or "").lower()):
-                raise AdError("That link redirects to an address on your own network.")
+            if final:
+                _check_generic(final)
             raw = r.read(MAX_BYTES + 1)
             charset = (r.headers.get_content_charset() if hasattr(r.headers, "get_content_charset") else None) or "utf-8"
     except AdError:
@@ -261,7 +306,7 @@ def from_text(text: str, title: str = "", company: str = "") -> dict[str, Any]:
             "salary": "", "description": desc, "warn": bad}
 
 
-# ---------- SEEK, LinkedIn, WA Government: discover's readers + the metadata they do not return ----------
+# ---------- Discover's readers and metadata for pasted vacancy links ----------
 
 def _seek_meta(jid: str) -> dict[str, Any]:
     q = {"operationName": "jobDetails", "variables": {"jobId": jid}, "query":
@@ -305,6 +350,44 @@ def from_linkedin(jid: str) -> dict[str, Any]:
             "location": grab("topcard__flavor--bullet"), "description": desc, "listed": today(), "closes": "", "salary": ""}
 
 
+def from_sagov(jid: str) -> dict[str, Any]:
+    from sources import sagov
+    found = sagov.search({}, 0)
+    if found and "_error" in found[0]:
+        raise AdError(f"I WORK FOR SA did not show me that ad ({found[0]['_error']}). Paste the text of the ad instead.",
+                      need_text=True)
+    item = next((j for j in found if j.get("id") == jid), None)
+    if item is None:
+        raise AdError("I WORK FOR SA does not list that ad (it may have closed). Paste the text of the ad instead.",
+                      need_text=True)
+    if not item["url"].startswith(sagov.AD):    # applied for on the employer's own site: the board has no ad text
+        facts = [item["title"], f"Agency: {item['company']}" if item["company"] else "",
+                 f"Location: {item['location']}" if item["location"] else "",
+                 f"Salary: {item['salary']}" if item.get("salary") else "",
+                 f"Classification: {item['classification']}" if item.get("classification") else "",
+                 f"Work type: {item['work_type']}" if item.get("work_type") else "",
+                 f"The full advert is on the employer's own site: {item['url']}"]
+        return {"closes": ""} | item | {"description": "\n".join(f for f in facts if f)}
+    desc = sagov.detail(jid)
+    if not desc:
+        raise AdError("I WORK FOR SA did not show me that ad. Paste the text of the ad instead.", need_text=True)
+    return {"closes": ""} | item | {"description": desc}
+def from_ntgov(jid: str) -> dict[str, Any]:
+    from sources import ntgov
+    job = next((j for j in ntgov.search({}, 0) if j.get("id") == jid), None)
+    if not job or not (desc := ntgov.detail(jid)):
+        raise AdError("NT Government Jobs did not show me that ad. Paste the text of the ad instead.", need_text=True)
+    return job | {"description": desc}
+
+
+def from_jobtools(jid: str) -> dict[str, Any]:
+    _, ad, _ = jobtools.read_ad(jid)
+    if not ad.get("title") or not ad.get("description"):
+        raise AdError("Careers Vic or SmartJobs QLD did not show me that ad. Paste the text of the ad instead.",
+                      need_text=True)
+    return ad
+
+
 def from_wagov(jid: str) -> dict[str, Any]:
     import discover
     from sources import wagov
@@ -321,19 +404,80 @@ def from_wagov(jid: str) -> dict[str, Any]:
             "salary": _salary(ld), "description": desc}
 
 
+class IndeedBadge(HTMLParser):
+    """Collect badge and CTA text from the selected result, ignoring badges on other jobs."""
+
+    def __init__(self, jid, raw):
+        super().__init__()
+        self.jid = jid
+        self.stack = []
+        self.labels = []
+        self.feed(raw)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+                   "source", "track", "wbr"}:
+            return
+        attrs = dict(attrs)
+        hidden = ((self.stack and self.stack[-1][2]) or tag in {"script", "style", "template", "noscript"}
+                  or "hidden" in attrs or attrs.get("aria-hidden") == "true"
+                  or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", attrs.get("style") or "", re.I))
+        active = (attrs.get("data-jk") == self.jid or attrs.get("data-testid") == "primary-apply-action"
+                  or bool(self.stack and self.stack[-1][1]))
+        self.stack.append((tag, active and not hidden, hidden))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def handle_data(self, data):
+        if self.stack and self.stack[-1][1]:
+            self.labels.append(data.strip())
+
+
 def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> dict[str, Any]:
     """The ad as a job dict (key, platform, id, title, company, url, description, ...). Raises AdError."""
     url = normalise_url(url)
     if not url and not (text or "").strip():
         raise AdError("Paste a job link, or the text of the ad.")
     rec = recognise(url) if url else None
+    route = {}
     if (text or "").strip():                                  # the person gave the text: no network at all
         job = from_text(text, title, company)
+        if rec and rec[0] == "indeed":
+            route = indeed_route({"badges": text.splitlines()})
+    elif rec and rec[0] == "indeed":
+        search = indeed_search(rec[1], title, url)
+        raw = fetch_html(search)
+        job = from_page(search, raw)
+        route = indeed_route({"badges": IndeedBadge(rec[1], raw).labels})
+    elif rec and rec[0] == "gumtree":
+        from sources import gumtree
+        path = urllib.parse.urlsplit(url).path
+        try:
+            code, raw = gumtree._get(path)
+        except ValueError as exc:
+            raise AdError("Gumtree blocked the request. Paste the ad text.", need_text=True) from exc
+        if code != 200:
+            raise AdError("Could not read the Gumtree ad. Paste the ad text.", need_text=True)
+        posting = job_posting(raw)
+        if posting and posting.get("title") and posting.get("description"):
+            desc, warn = guard_text(posting["description"])
+            job = {"title": gumtree.base.plain(posting["title"]), "description": desc, "warn": warn,
+                   "company": gumtree.base.plain(_name(posting.get("hiringOrganization"))), "location": _place(posting)}
+        else:
+            job = from_page(url, raw)
     elif rec:
-        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov}[rec[0]](rec[1])
+        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov, "sagov": from_sagov,
+               "ntgov": from_ntgov, "jobtools": from_jobtools}[rec[0]](rec[1])
         from prepare import GUARD_MARK
         job["warn"] = GUARD_MARK in job["description"]
     else:
+        if urllib.parse.urlsplit(url).hostname == "jobs.nt.gov.au":
+            raise AdError("Paste the NT Government job details link or the ad text.", need_text=True)
         job = from_page(url, fetch_html(url))
     if title.strip():
         job["title"] = title.strip()
@@ -341,10 +485,17 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
         job["company"] = company.strip()
     platform = rec[0] if rec else "link"
     host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.") if url else ""
-    out_url = canonical(*rec) if rec else url
+    if platform == "gumtree":
+        from sources import gumtree
+        gumtree.remember(rec[1], url)
+        out_url = gumtree.HOST + urllib.parse.urlsplit(url).path
+    elif platform == "indeed":
+        out_url = indeed_search(rec[1], job["title"], url)
+    else:
+        out_url = canonical(*rec) if rec else url
     return job | {"key": key_for(url, text), "platform": platform, "id": (rec[1] if rec else link_key(url, text)[5:]),
                   "url": out_url, "teaser": "", "bullets": [], "easy_apply": False,
-                  **({"source": host} if platform == "link" and host else {})}
+                  **route, **({"source": host} if platform == "link" and host else {})}
 
 
 # ---------- scoring, jobs.db, tracker, package ----------

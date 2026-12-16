@@ -5,7 +5,7 @@ Windows Task Scheduler (schtasks), Linux systemd user timer (a crontab line is p
   job schedule uninstall <slug>
   job schedule status <slug>
   job schedule run-now <slug>          one run immediately, without the random delay (for testing)
-  add --print to any of them to see what would be installed or run, without doing it
+  add --dry-run (or --print) to any of them to see what would be installed or run, without doing it
 
 Installed as a plugin, the OS scheduler never points at the plugin folder (a plugin update replaces it): it calls a
 small launcher in the data folder (run.sh / run.cmd) that reads the current code folder from <data dir>/.harness_root.
@@ -57,6 +57,8 @@ def launcher_text(name: str) -> str:
     py = osutil.python()[0]
     if name == "win":
         return f"""@echo off
+setlocal DisableDelayedExpansion
+chcp 65001 >nul
 rem job-harness launcher: finds the current plugin folder, so a plugin update never breaks the schedule.
 set "D=%~dp0"
 set "ROOT="
@@ -72,7 +74,7 @@ set A=%A% "%~1"
 shift
 goto next
 :run
-"{py}" "%ROOT%\\scripts\\%S%.py" %A%
+"{py.replace('%', '%%')}" "%ROOT%\\scripts\\%S%.py" %A%
 exit /b %errorlevel%
 :missing
 echo %date% %time% job-harness: the plugin folder in "%D%.harness_root" is missing or gone. Open Claude Code and run `job setup`. >> "%D%launcher.log"
@@ -103,15 +105,30 @@ def write_launcher(name: str) -> Path:
     f = launcher_path(name)
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(launcher_text(name), encoding="utf-8")
-    f.chmod(0o755)
+    if name != "win":
+        f.chmod(0o755)
     remember_root()
     return f
+
+
+MASK_TOKEN = False       # --print must never show the scheduler token (an agent can run it)
+
+
+def scheduled_flags(slug: str, runner: str, scheduled: bool) -> list[str]:
+    """`--scheduled <token>` for the agent runner the OS scheduler starts. The token is created in the private folder
+    when the person installs the schedule (see apply.schedule_token). Without one the run is simply not scheduled."""
+    if not (scheduled and runner == "agent"):
+        return []
+    import apply
+    token = "<scheduler-token>" if MASK_TOKEN else apply.schedule_token(slug)
+    return ["--scheduled", token] if token else []
 
 
 def run_argv(slug: str, runner: str, with_env: bool = False, scheduled: bool = False) -> list[str]:
     """Our own interpreter + runner; Task Scheduler has no environment, so JOB_* travel as --env arguments.
     scheduled + plugin: the launcher in the data folder instead (the code path changes with every plugin update)."""
     env = [x for k, v in sorted(job_env().items()) if k.startswith("JOB_") for x in ("--env", f"{k}={v}")] if with_env else []
+    env += scheduled_flags(slug, runner, scheduled)
     if scheduled and plugin_mode():
         return [str(launcher_path(osutil.os_name())), *(["--agent"] if runner == "agent" else []), slug, *env]
     return [*osutil.python(), str(runner_py(runner)), slug, *env]
@@ -190,6 +207,7 @@ def package_hint(slug: str) -> str:
 def plist(slug: str, hour: int, minute: int, runner: str = "prepare") -> str:
     script = ROOT / ("scripts/run_prepare.sh" if runner == "prepare" else "scripts/run_daily.sh")
     args = f"<string>/bin/zsh</string><string>{script}</string><string>{slug}</string>"
+    args += "".join(f"<string>{x}</string>" for x in scheduled_flags(slug, runner, True))
     if plugin_mode():
         args = "".join(f"<string>{x}</string>" for x in ["/bin/sh", *run_argv(slug, runner, scheduled=True)])
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -206,6 +224,11 @@ def plist(slug: str, hour: int, minute: int, runner: str = "prepare") -> str:
 
 
 def install(a: argparse.Namespace, name: str) -> None:
+    global MASK_TOKEN
+    MASK_TOKEN = bool(a.print)
+    if a.runner == "agent" and not a.print:
+        import apply
+        apply.schedule_token(a.slug, create=True)
     pl = plan_install(a.slug, a.hour, a.minute, a.runner, name)
     if a.print:
         for path, text in pl["files"].items():
@@ -222,6 +245,8 @@ def install(a: argparse.Namespace, name: str) -> None:
     for argv, ignore in pl["cmds"]:
         r = sh(argv)
         if r.returncode and not ignore:
+            if name == "win":
+                raise SystemExit(r.stderr or r.stdout or "Task Scheduler could not create the task.")
             return print(r.stderr or r.stdout)
     if pl["note"]:
         return print(pl["note"])
@@ -236,9 +261,11 @@ def main() -> None:
     ap.add_argument("--hour", type=int, default=9); ap.add_argument("--minute", type=int, default=0)
     ap.add_argument("--runner", choices=["prepare", "agent"], default="prepare",
                     help="prepare = scripts only (default); agent = Claude + browser (run_daily)")
-    ap.add_argument("--print", action="store_true", help="show what would be installed or run, change nothing")
+    ap.add_argument("--print", "--dry-run", action="store_true", help="show what would be installed or run, change nothing")
     a = ap.parse_args()
     name = osutil.os_name()
+    if a.cmd == "install" and name == "win" and not (0 <= a.hour <= 23 and 0 <= a.minute <= 59):
+        ap.error("Use a local hour from 0 to 23 and a minute from 0 to 59.")
     if a.cmd == "install":
         return install(a, name)
     if a.cmd == "run-now":

@@ -145,7 +145,7 @@ def ads(slug: str, keys: list[str]) -> dict[str, dict[str, Any]]:
     db = cand_dir(slug) / "jobs.db"
     if not db.exists() or not keys:
         return {}
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     q = ",".join("?" * len(keys))
     rows = {r["key"]: dict(r) for r in con.execute(f"SELECT * FROM jobs WHERE key IN ({q})", keys)}
@@ -188,7 +188,11 @@ def reached(app: dict[str, Any], statuses: set[str]) -> bool:
 
 
 MIN_ANSWERED = 10                 # applications with an answer before the numbers mean anything
-PLATFORM_NAME = {"seek": "SEEK", "linkedin": "LinkedIn", "wagov": "WA Government Jobs", "link": "links you pasted"}
+PLATFORM_NAME = {"seek": "SEEK", "linkedin": "LinkedIn", "indeed": "Indeed", "jora": "Jora",
+                 "wagov": "WA Government Jobs", "apsjobs": "APSJobs", "actgov": "ACT Government Jobs",
+                 "sagov": "I WORK FOR SA", "ntgov": "NT Government Jobs", "jobtools": "Careers Vic / SmartJobs QLD",
+                 "ethicaljobs": "EthicalJobs", "gumtree": "Gumtree", "pageup": "PageUp", "dayforce": "Dayforce",
+                 "workable-connector": "Jobs by Workable", "link": "links you pasted"}
 FOLLOW_UP_DAYS = 10
 
 
@@ -304,7 +308,7 @@ def dropped(slug: str, days: int = 7) -> list[dict[str, Any]]:
     if not db.exists():
         return []
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, title, company, location, url, reason, last_seen, platform FROM jobs "
                        "WHERE verdict='rejected' AND last_seen >= ? ORDER BY last_seen DESC, title LIMIT 400",
                        (since,)).fetchall()
@@ -350,7 +354,7 @@ def maybes(slug: str, days: int = 7, n: int = 10) -> list[dict[str, Any]]:
     ex = [re.compile(r"\b(" + "|".join(re.escape(w) for w in ws) + r")\b", re.I)
           for ws in [targets.get("exclude_title", []), *[t.get("exclude_title", []) for t in targets.get("tracks", [])]] if ws]
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, title, company, url, last_seen, teaser, bullets, substr(description, 1, 6000) FROM jobs "
                        "WHERE verdict='rejected' AND reason LIKE 'title does not match%' AND last_seen >= ? "
                        "ORDER BY last_seen DESC LIMIT 3000", (since,)).fetchall()
@@ -396,7 +400,7 @@ def companies(slug: str, days: int = 60) -> list[dict[str, Any]]:
     if not db.exists():
         return []
     since = (date.today() - timedelta(days=days)).isoformat()
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     rows = con.execute("SELECT key, company, title, location, verdict, fit, last_seen, url, platform, track FROM jobs "
                        "WHERE last_seen >= ? AND company IS NOT NULL AND company != ''", (since,)).fetchall()
     con.close()
@@ -491,6 +495,7 @@ def since_of(a: dict[str, Any], sent: str) -> str:
 
 def data(slug: str) -> dict[str, Any]:
     from blocks import recent as blocks_recent
+    from jobdb import pending_alerts
     from visits import city_of
     items = package_items(slug)
     all_apps = load(slug)
@@ -505,6 +510,7 @@ def data(slug: str) -> dict[str, Any]:
         sent = a.get("submitted") or next((h["date"][:10] for h in a["history"] if h["status"] in SENT), "")
         apps.append({"key": a["key"], "title": a["title"], "company": a.get("company") or "", "url": a["url"],
                      "platform": a["platform"], "status": a["status"], "col": column(a["status"]), "fit": a.get("fit"),
+                     "indeed_ready": a["status"] == "dry-run" and a.get("method") == "indeed-apply",
                      "track": a.get("track") or "", "location": a.get("location") or "", "city": city_of(a.get("location") or ""),
                      "date": a["date"],
                      "sent": sent, "since": since_of(a, sent), "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
@@ -525,6 +531,8 @@ def data(slug: str) -> dict[str, Any]:
                       "followups": [f for f in followups(slug) if f["action"] != "waiting (already chased)"],
                       "pending_answers": pending_answers, "blocks": blocks_recent(7, 10)},
             "funnel": funnel(slug, all_apps), "dropped": dropped(slug),
+            "pending_alerts": [{k: j[k] for k in ("key", "url", "title", "company", "location", "teaser", "count")}
+                               | {"has_description": bool(j["description"])} for j in pending_alerts(slug, grouped=True)],
             "dropped_by_you": dropped_by_you(all_apps), "maybes": maybes(slug),
             "suggestions": [{"phrase": x["phrase"], "track": x["track"]} for x in suggest.pending(slug)], "companies": comps,
             "favorites": favs, "candidates": list_candidates(), "support_url": setting("JOB_SUPPORT_URL", SUPPORT_URL),
@@ -539,9 +547,17 @@ def ui_lang(slug: str, asked: str | None = None) -> str:
     return "es" if read_json(cand_dir(slug) / "intake.json", {}).get("ui_language") == "es" else "en"
 
 
-def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
+def package_url(slug: str, relative: Path) -> str:
+    return "/files/" + urllib.parse.quote(f"{slug}/{relative.as_posix()}")
+
+
+def detail(slug: str, key: str, lang: str | None = None, *, include_network: bool = True) -> dict[str, Any]:
+    import network
     from employers import line as employer_line
     from sponsors import describe
+    from adcontacts import extract_from_job
+    from sponsor_evidence import evidence, lines
+    from sponsorship import FIXED_TERM_NOTES
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
     if not app:
@@ -553,18 +569,25 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     if d:
         for f in sorted([*d.glob("*.pdf"), *d.glob("*.docx"), *d.glob("tailored/*.md")]):
             rel = f.relative_to(pkg_root(slug))
-            docs.append({"name": f.name, "url": "/files/" + urllib.parse.quote(f"{slug}/{rel}"),
+            docs.append({"name": f.name, "url": package_url(slug, rel),
                          "kind": "cv" if "Resume" in f.name else "letter" if "Cover" in f.name else "notes",
                          "pdf": f.suffix == ".pdf"})
     c = cover(slug, app, ad)
     desc = ad.get("description") or ad.get("teaser") or ""
     lang = ui_lang(slug, lang)
-    return {"key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
+    display = evidence(app | {k: v for k, v in ad.items() if v}, cand_dir(slug) / "jobs.db")
+    company = app.get("company") or ad.get("company") or ""
+    connections = network.at_employer(slug, company) if include_network else []
+    return {"sponsor_evidence": lines(display, lang),
+            "fixed_term_eligibility": FIXED_TERM_NOTES[lang] if it.get("fixed_term_eligibility") else "",
+            "key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
+            "indeed_ready": app["status"] == "dry-run" and app.get("method") == "indeed-apply",
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
             "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
+            "contacts": extract_from_job(ad), "connections": network.display_connections(connections),
             "coverage": c, "description": desc, "summary": app.get("summary") or "",
             "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or "", "by": h.get("by") or ""}
                         for h in reversed(app.get("history", []))],
@@ -580,7 +603,7 @@ def rescue(slug: str, key: str, pick: str | None = None) -> dict[str, Any]:
     If it was dropped only for its title, the track is the one picked (else the one with most keyword hits) and the
     title's role phrase is saved as a filter suggestion (suggestions.json); targets.json is never touched."""
     from tracker import add
-    con = sqlite3.connect(f"file:{cand_dir(slug) / 'jobs.db'}?mode=ro", uri=True)
+    con = sqlite3.connect((cand_dir(slug) / 'jobs.db').resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     row = con.execute("SELECT * FROM jobs WHERE key=?", (key,)).fetchone()
     con.close()
@@ -959,7 +982,7 @@ def start_tunnel(port: int, timeout: float = TUNNEL_TIMEOUT) -> tuple[Any, str]:
     if not exe:
         raise TunnelError(CLOUDFLARED_HELP)
     proc = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"], stdin=subprocess.DEVNULL,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", bufsize=1)
     try:
         return proc, read_tunnel_url(proc, timeout)
     except BaseException:
@@ -1110,7 +1133,7 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
-LOCAL_ACTIONS = ("/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
+LOCAL_ACTIONS = ("/request-risk", "/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
 REVIEW_GETS = ("/api/review", "/api/proposal", "/api/document", "/api/ai", "/api/guide", "/doc")
 REVIEW_POSTS = ("/comment", "/comment-resolve", "/proposal-approve", "/proposal-changes", "/answer", "/ai-app", "/agent-mode")
 CHECKS_LOCK = threading.Lock()
@@ -1276,6 +1299,7 @@ def set_panel_mode(slug: str, body: dict[str, Any]) -> dict[str, Any]:
 def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[str, Any]:
     import gates
 
+    import methods
     records = list(reversed(gates.load_all(slug)))
     pending = [g for g in records if g["status"] == "pending"]
     if summary:
@@ -1292,7 +1316,11 @@ def approvals_data(slug: str, can_decide: bool, summary: bool = False) -> dict[s
                           "seal_ok": ok, "broken": broken, "rejected": g.get("rejected"),
                           "signed_by": {k: signed[k] for k in ("by", "method", "via", "date", "harness_version")
                                         if k in signed}})
-    return {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
+    try:
+        policy = {"methods": methods.effective(slug)}
+    except SystemExit as exc:
+        policy = {"methods_error": str(exc)}
+    return policy | {"approvals": approvals, "pending": len(pending), "can_decide": can_decide,
             "passphrase_set": credentials.configured()}
 
 
@@ -1488,7 +1516,9 @@ class Handler(BaseHTTPRequestHandler):
                 if signing:
                     gates.sign_with_passphrase(slug, gid, value, "panel")
                 else:
-                    gates.reject(slug, gid, value, pending_only=True)
+                    phrase = body.get("passphrase")
+                    gates.reject(slug, gid, value, pending_only=True, via="panel",
+                                 passphrase=phrase if isinstance(phrase, str) else None)
         except credentials.Refused as e:
             return self.json({"ok": False, "reason": e.reason, "error": str(e)},
                              {"locked": 429, "incorrect": 403, "setup": 409}[e.reason])
@@ -1536,6 +1566,8 @@ class Handler(BaseHTTPRequestHandler):
             f = (root / Path(*rel.parts[1:])).resolve()
             if root not in f.parents or not f.is_file():
                 return self.send(404, b"not found")
+            if (root / "followups" / "reachouts") in f.parents and not self.local_client():
+                return self.send(404, b"not found")
             return self.send(200, f.read_bytes(), text_type(f),
                              {"Content-Security-Policy": "sandbox"} if f.suffix.lower() in ACTIVE_SUFFIXES else None)
         if u.path == "/api/contract":
@@ -1559,7 +1591,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/data":
             return self.json(self.page_data(slug))
         if u.path == "/api/job":
-            return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
+            return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0],
+                                    include_network=self.local_client()))
         if u.path == "/api/approvals":
             return self.json(approvals_data(slug, self.can_decide_approvals(), q.get("summary") == ["1"]))
         if u.path == "/api/status":
@@ -1630,6 +1663,15 @@ class Handler(BaseHTTPRequestHandler):
         slug, key = body.get("slug"), body.get("key")
         if slug not in list_candidates():
             return self.send(404, b"unknown candidate")
+        if self.path == "/request-risk":
+            import gates
+            import methods
+            typ = body.get("type")
+            if not any(r["approval"] == typ and typ and r["implemented"] for r in methods.catalog()):
+                return self.json({"ok": False, "reason": "input"}, 400)
+            with WRITE:
+                gid = gates.request(slug, typ, [], "Account risk / Riesgo de cuenta: " + typ)
+            return self.json({"ok": True, "id": gid})
         if self.path in ("/sign", "/reject"):
             return self.post_approval(slug, body)
         try:
@@ -1785,7 +1827,7 @@ def main() -> None:
         print("Warning: anyone on this wifi who has that link can see your whole board (names, employers, CVs, letters) and change it. "
               "Do not share it. It stops working when you stop the panel. The 'open folder' button only works on this computer.")
     else:
-        url = f"http://127.0.0.1:{a.port}/"
+        url = f"http://127.0.0.1:{srv.server_port}/"
         print(f"panel: {url}  (Ctrl+C to stop)")
         if not a.no_open:
             osutil.open_path(url)

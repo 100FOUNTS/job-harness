@@ -2,6 +2,7 @@
 
 The JSON fixtures in tests/fixtures are real responses from public company feeds (Anthropic on Greenhouse, Palantir on
 Lever, Rokt on Workable, SmartRecruiters on SmartRecruiters, Linear on Ashby), trimmed and without personal data."""
+import io
 import json
 import os
 import shutil
@@ -10,6 +11,7 @@ import tempfile
 import types
 import unittest
 import unittest.mock
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -29,7 +31,7 @@ class Net:
     def __init__(self, routes):
         self.routes, self.urls = routes, []
 
-    def __call__(self, url, timeout=25):
+    def __call__(self, url, timeout=25, *, follow_redirects=True, read_error_body=False):
         self.urls.append(url)
         for frag, (code, body) in self.routes.items():
             if frag in url:
@@ -47,7 +49,8 @@ def days_ago(n):
 class TestRegistry(unittest.TestCase):
     def test_every_source_is_registered_and_valid(self):
         self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "adzuna", "greenhouse", "lever", "workable",
-                                                "smartrecruiters", "ashby"})
+                                                "smartrecruiters", "ashby", "pageup", "dayforce", "actgov", "jobtools",
+                                                "sagov", "ntgov", "apsjobs", "ethicaljobs", "gumtree"})
         for name, mod in sources.REGISTRY.items():
             self.assertEqual(sources.problems(mod), [], name)
             self.assertEqual(mod.NAME, name)
@@ -55,7 +58,7 @@ class TestRegistry(unittest.TestCase):
             self.assertTrue(mod.DESCRIPTION and mod.COUNTRY)
 
     def test_optional_functions(self):
-        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters"):
+        for n in [x for x in sources.names() if x != "adzuna"]:
             self.assertTrue(sources.has(n, "detail") and sources.has(n, "alive"), n)
         self.assertFalse(sources.has("adzuna", "detail"))
         self.assertFalse(sources.has("nope", "detail"))
@@ -102,7 +105,7 @@ class TestDocExample(unittest.TestCase):
         ns = {"unittest": unittest, "Net": Net, "sources": sources}
         exec(compile(test, "test_examplenz.py", "exec"), ns)
         with unittest.mock.patch.dict(sources.REGISTRY, {"examplenz": mod}), unittest.mock.patch.object(sources, "examplenz", mod, create=True):
-            r = unittest.TextTestRunner(stream=open(os.devnull, "w"), verbosity=0).run(
+            r = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(
                 unittest.defaultTestLoader.loadTestsFromTestCase(ns["TestExampleNZ"]))
         self.assertTrue(r.wasSuccessful(), r.failures + r.errors)
 
@@ -373,8 +376,6 @@ class TestOlderSources(unittest.TestCase):
             j = sources.seek.search({"platform": "seek", "keywords": "gis"}, 3)[0]
         self.assertEqual((j["id"], j["company"], j["url"], j["classification"]),
                          ("9", "Acme", "https://www.seek.com.au/job/9", "Science"))
-        with Net({"seek.com.au/api": (403, "")}).patch():
-            self.assertEqual(sources.seek.search({"keywords": "gis"}, 3), [{"_error": "seek gis: HTTP 403"}])
         with unittest.mock.patch("sources.base.post_json", return_value={"data": {"jobDetails": {"job": {"content": "<p>Hello</p>"}}}}):
             self.assertEqual(sources.seek.detail("9"), "Hello")
         job = {"data": {"jobDetails": {"job": {"isExpired": False, "status": "Active", "expiresAt": {"dateTimeUtc": "2026-12-01T00:00:00Z"}}}}}
@@ -384,6 +385,35 @@ class TestOlderSources(unittest.TestCase):
             self.assertEqual(sources.seek.alive("9"), (False, None))
         with unittest.mock.patch("sources.base.post_json", return_value=None):
             self.assertEqual(sources.seek.alive("9"), (None, None))
+
+    def test_seek_stops_after_a_search_block_until_the_next_run(self):
+        import discover
+
+        seek = sources.seek
+        cases = [((403, ""), "HTTP 403"), ((200, "Attention Required! | Cloudflare"), seek.BLOCKED),
+                 ((503, '<div class="cf-wrapper">Checking browser</div>'), seek.BLOCKED)]
+        for response, first_error in cases:
+            with self.subTest(response=response), unittest.mock.patch.object(seek, "_suspended", False), \
+                    unittest.mock.patch("sources.base.http_get", return_value=response) as get, \
+                    unittest.mock.patch("sources.base.post_json") as post:
+                self.assertEqual(seek.search({"keywords": "gis"}, 3), [{"_error": f"seek gis: {first_error}"}])
+                get.assert_called_once()
+                get.reset_mock()
+                for keyword in ("water", "engineer"):
+                    error = seek.search({"keywords": keyword}, 3)[0]["_error"]
+                    self.assertEqual(error, f"seek {keyword}: blocked or challenged: stopped without calling the API")
+                    self.assertRegex(error, discover.BLOCKED_ERROR)
+                get.assert_not_called()
+                self.assertEqual(seek.detail("9"), "")
+                post.assert_not_called()
+
+                seek.start_run()
+                get.return_value = 200, '{"data": [{"id": 9}]}'
+                self.assertEqual(seek.search({"keywords": "gis"}, 3)[0]["id"], "9")
+                get.assert_called_once()
+                post.return_value = {"data": {"jobDetails": {"job": {"content": "<p>Hello</p>"}}}}
+                self.assertEqual(seek.detail("9"), "Hello")
+                post.assert_called_once()
 
     def test_linkedin_search_detail_alive(self):
         card = ('<ul><li><div data-entity-urn="urn:li:jobPosting:555"><h3 class="base-search-card__title">GIS Analyst</h3>'
@@ -460,13 +490,14 @@ class TestDiscoverDispatch(unittest.TestCase):
         with unittest.mock.patch.dict(sources.REGISTRY, {"demo": demo}), net.patch(), unittest.mock.patch("time.sleep"), \
                 unittest.mock.patch.object(discover, "RETRY_WAITS", []):
             r = discover.discover("ana", 0, dry=True)
+            available = ", ".join(sources.names())
         keys = sorted(j["key"] for j in r["new_jobs"])
         self.assertEqual(len(keys), 2)
         self.assertEqual(keys[0], "demo:1")
         self.assertTrue(keys[1].startswith("greenhouse:acme/"))
         self.assertEqual([j["search"] for j in r["new_jobs"]], ["x", "acme"])      # a company feed is labelled by its company
         self.assertEqual(len(r["errors"]), 1)
-        self.assertTrue(r["errors"][0].startswith("unknown platform 'nowhere' (available: adzuna, ashby, greenhouse"))
+        self.assertEqual(r["errors"][0], f"unknown platform 'nowhere' (available: {available})")
         with unittest.mock.patch.dict(sources.REGISTRY, {"demo": demo}):
             self.assertEqual(discover.detail("demo", "7"), "full ad 7")
             self.assertEqual(discover.alive("demo:7"), (False, "2026-01-01"))
@@ -475,10 +506,114 @@ class TestDiscoverDispatch(unittest.TestCase):
 
     def test_thin_wrappers_still_work(self):
         import discover
-        for name, fn in (("seek", discover.seek_detail), ("linkedin", discover.linkedin_detail), ("wagov", discover.wagov_detail)):
+        for name, fn in (("seek", discover.seek_detail), ("linkedin", discover.linkedin_detail), ("wagov", discover.wagov_detail), ("ntgov", discover.ntgov_detail)):
             with unittest.mock.patch.object(sources.get(name), "detail", lambda i, n=name: f"{n}:{i}"):
                 self.assertEqual(fn("5"), f"{name}:5")
         self.assertEqual(discover.GUARD_MARK, base.GUARD_MARK)               # prepare.py imports it from discover
+
+    def test_per_search_counts_in_json_text_and_report(self):
+        import discover
+        import report
+        from common import read_json, run_dir
+
+        self.targets([{"platform": "seek", "keywords": "Water", "where": "Perth WA"},
+                      {"platform": "seek", "keywords": "Engineer", "where": "Adelaide SA"},
+                      {"platform": "greenhouse", "board": "acme", "location": "Australia"}])
+        def ad(i):
+            return base.feed_item("seek", "", i)
+
+        error = "greenhouse acme: HTTP 400"
+        replies = [[ad(1), ad(2), ad(3)], [ad(3)], [{"_error": error}]]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with unittest.mock.patch.object(discover, "fetch", side_effect=replies), unittest.mock.patch("time.sleep"), \
+                unittest.mock.patch.object(discover, "seen_keys", return_value={"seek:1"}), \
+                unittest.mock.patch.object(discover, "settled", return_value={"seek:2"}), \
+                unittest.mock.patch.object(sys, "argv", ["discover", "ana"]), redirect_stdout(stdout), redirect_stderr(stderr):
+            discover.main()
+        result = json.loads(stdout.getvalue())
+        self.assertEqual((result["new_jobs"], result["already_known"], result["errors"]), (1, 2, [error]))
+        rows = result["searches"]
+        self.assertEqual([(r["platform"], r["location"], r["returned"], r["new"], r["already_known"], r["error"])
+                          for r in rows], [("seek", "Perth WA", 3, 1, 2, None),
+                                           ("seek", "Adelaide SA", 1, 1, 0, None),
+                                           ("greenhouse", "Australia", 0, 0, 0, error)])
+        self.assertEqual(rows[0]["keywords"], "Water")
+        self.assertEqual(rows[2]["board"], "acme")
+        saved = read_json(run_dir("ana") / "jobs.json")
+        self.assertEqual(saved["searches"], rows)
+        daily = report.build("ana", saved["date"])
+        for line in ("seek / Water / Perth WA", "seek / Engineer / Adelaide SA", "greenhouse / acme / Australia"):
+            self.assertIn(line, stderr.getvalue())
+            self.assertIn(line, daily)
+        self.assertEqual(len(stderr.getvalue().splitlines()), 3)
+        self.assertIn("3 ads, 1 new, 2 already seen", daily)
+        self.assertIn(error, daily)
+
+    def test_alert_only_when_every_search_on_the_platform_is_blocked(self):
+        import discover
+        import report
+
+        self.targets([{"platform": "seek", "keywords": "Water"}, {"platform": "seek", "keywords": "Engineer"},
+                      {"platform": "linkedin", "keywords": "Water"}])
+        cases = [((403, ""), ["seek"], 2), ((200, {"data": []}), [], 3), ((404, ""), [], 3)]
+        for water, blocked, requests in cases:
+            with self.subTest(water=water), unittest.mock.patch.object(sources.seek, "_suspended", False):
+                net = Net({"linkedin.com": (404, ""), "keywords=Water": water,
+                           "keywords=Engineer": (200, "<title>Attention Required! | Cloudflare</title>")})
+                with net.patch(), unittest.mock.patch("time.sleep"):
+                    result = discover.discover("ana", 3)
+                self.assertEqual(result["blocked_platforms"], blocked)
+                self.assertEqual(len(net.urls), requests)
+                daily = report.build("ana", result["date"])
+                lines = [line for line in daily.splitlines() if "email alerts" in line]
+                self.assertEqual(len(lines), len(blocked))
+                if blocked:
+                    self.assertIn("SEEK", lines[0])
+                    self.assertIn("reduce request volume", lines[0])
+                    self.assertIn("blocked or challenged: stopped without calling the API", daily)
+
+    def test_retry_rounds_skip_seek_block_errors_and_retry_transients(self):
+        import discover
+
+        self.targets([{"platform": "seek", "keywords": "Water"}, {"platform": "seek", "keywords": "Engineer"},
+                      {"platform": "linkedin", "keywords": "GIS"}])
+        for code, body in ((403, ""), (503, "<title>Attention Required! | Cloudflare</title>")):
+            with self.subTest(code=code), unittest.mock.patch.object(sources.seek, "_suspended", False), \
+                    unittest.mock.patch.object(discover, "RETRY_WAITS", [1, 2, 3]), unittest.mock.patch("time.sleep"), \
+                    unittest.mock.patch.object(sources.seek, "search", wraps=sources.seek.search) as seek_search:
+                linkedin = iter([(429, ""), (0, ""), (502, ""), (200, '<li>urn:li:jobPosting:9</li>')])
+                net = Net({"seek.com.au": (code, body)})
+                with unittest.mock.patch("sources.base.http_get", side_effect=lambda url, **opts:
+                                         next(linkedin) if "linkedin.com" in url else net(url, **opts)):
+                    result = discover.discover("ana", 3, dry=True)
+                self.assertEqual(seek_search.call_count, 2)
+                self.assertEqual(len(net.urls), 1)
+                self.assertEqual(result["retried"], ["GIS"] * 3)
+                self.assertEqual([j["key"] for j in result["new_jobs"]], ["linkedin:9"])
+                self.assertEqual(result["blocked_platforms"], ["seek"])
+                for row in result["searches"][:2]:
+                    self.assertRegex(row["error"], discover.BLOCKED_ERROR)
+                    self.assertIsNone(discover.TRANSIENT.search(row["error"]))
+
+    def test_search_block_also_stops_seek_graphql_in_separate_triage(self):
+        import discover
+        import triage
+
+        targets = {"tracks": [{"id": "sw", "title_include": ["engineer"], "keywords": {"core": [], "support": []},
+                              "searches": [{"platform": "seek", "keywords": "Engineer"},
+                                           {"platform": "seek", "keywords": "Water"}]}]}
+        (self.d / "targets.json").write_text(json.dumps(targets), encoding="utf-8")
+        net = Net({"keywords=Engineer": (200, {"data": [{"id": 9, "title": "Data Engineer"}]}),
+                   "keywords=Water": (403, "")})
+        with unittest.mock.patch.object(sources.seek, "_suspended", False), \
+                net.patch(), unittest.mock.patch("time.sleep"), unittest.mock.patch("sources.base.post_json", return_value=None) as post:
+            discovery = discover.discover("ana", 3)
+            self.assertEqual(discovery["blocked_platforms"], [])  # The first search returned ads.
+            # The daily runner launches triage in a fresh process with no in-memory discovery state.
+            sources.seek.start_run()
+            result = triage.triage("ana", discovery["date"], 40, rejudge_days=0)
+        self.assertEqual([(j["key"], j["description"]) for j in result["shortlist"]], [("seek:9", "")])
+        post.assert_not_called()
 
     def test_missing_adzuna_keys_do_not_stop_the_run(self):
         import discover

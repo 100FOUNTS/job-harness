@@ -17,4 +17,19 @@ const cleanDates = (s) => String(s ?? "")
 const orgLine = (e) => [e.org, e.dates ? cleanDates(e.dates) : "", e.type ? String(e.type).trim() : ""]
   .filter((x) => x !== undefined && x !== null && x !== "").join("  |  ");
 
-module.exports = { cleanDates, orgLine };
+const layouts = ["classic", "compact", "technical"];
+
+function cvLayout({ layout = "classic" }) {
+  if (!layouts.includes(layout)) {
+    console.error(`Unknown CV layout ${JSON.stringify(layout)}. Expected one of: ${layouts.join(", ")}.`);
+    process.exit(1);
+  }
+  return {
+    compact: layout === "compact",
+    technical: layout === "technical",
+  };
+}
+
+const inlineSkills = (skills) => skills.map(([label, value]) => `${label}: ${value}`).join("  |  ");
+
+module.exports = { cleanDates, orgLine, cvLayout, inlineSkills };

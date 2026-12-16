@@ -267,6 +267,23 @@ class Gates(Stored):
         self.assertEqual(q["blocked_hosts"], ["jobs.delta.com"])
         self.assertEqual(q["to_probe_keys"], ["seek:4"])
 
+    def test_gumtree_and_ethicaljobs_forms_are_left_to_the_person(self):
+        from tracker import add, set_status
+        self.seed()
+        extra = [("gumtree:7", "gumtree", ""), ("ethicaljobs:org/8", "ethicaljobs", "form"),
+                 ("ethicaljobs:org/9", "ethicaljobs", "")]
+        record_seen("ana", [self.job(k, p) for k, p, _ in extra], "2026-11-01")
+        for k, p, ats in extra:
+            add("ana", {"key": k, "title": f"Role {k}", "company": "Co", "url": "u", "platform": p})
+            set_status("ana", k, "prepared")
+            applyroute.record("ana", k, "external", ats)
+        q = applyroute.queue("ana")
+        self.assertEqual(q["manual_only"], ["gumtree:7", "ethicaljobs:org/8"])
+        self.assertEqual(q["open_jobs"], 9)
+        self.assertNotIn("gumtree:7", q["to_probe_keys"])
+        self.assertNotIn("ethicaljobs:org/8", q["to_probe_keys"])
+        self.assertIn("ethicaljobs:org/9", q["to_probe_keys"])    # an EthicalJobs ad sent to the employer's own site
+
     def test_the_hosts_to_allow_are_the_portals_plus_the_employers_found(self):
         self.seed()
         h = applyroute.hosts_to_allow("ana")

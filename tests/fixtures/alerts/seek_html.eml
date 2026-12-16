@@ -1,0 +1,25 @@
+From: SEEK Job Alerts <jobmail@s.seek.com.au>
+To: reader@example.test
+Subject: 2 new jobs for ecology
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="synthetic-fixture-boundary"
+
+--synthetic-fixture-boundary
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+This part contains an opaque link: https://email.s.seek.com.au/uni/ss/c/fake
+
+--synthetic-fixture-boundary
+MIME-Version: 1.0
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<div hidden><a href=3D"https://www.seek.com.au/job/80000900">Hidden fake</a><=
+/div><a href=3D"https://email.s.seek.com.au/uni/ss/c/fake?url=3Dhttps%3A%2F%2=
+Fwww.seek.com.au%2Fjob%2F80000003%3FsavedSearchID%3Dfake-html-search"><div>Ec=
+ology Officer</div><div>Mock Reserve</div><div>Broome WA</div></a><a href=3D"=
+https://evil.example.test/?url=3Dhttps://email.s.seek.com.au/uni/ss/c/fake?ur=
+l=3Dhttps%3A%2F%2Fwww.seek.com.au%2Fjob%2F80000003">Decoy</a>
+
+--synthetic-fixture-boundary--

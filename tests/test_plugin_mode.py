@@ -356,7 +356,8 @@ class TestSetupTools(Base):
         self.assertFalse(doctor.gather()["docx_module"])
         (self.data / "tools/node_modules/docx").mkdir(parents=True)
         (self.data / "tools/apply/node_modules/playwright").mkdir(parents=True)
-        with mock.patch.object(doctor, "reach", return_value=False), mock.patch.object(doctor, "chrome_flag", return_value=False):
+        with mock.patch.object(doctor, "seek_search_status", return_value="unreachable"), \
+                mock.patch.object(doctor, "chrome_flag", return_value=False):
             r = doctor.gather()
         self.assertTrue(r["docx_module"])
         self.assertTrue(r["playwright (apply/)"])
@@ -378,11 +379,14 @@ class TestNodeCalls(Base):
             docs.export_pdf(Path("a.json"), "cv", self.tmp / "a.pdf")
         self.assertEqual(len(seen), 2)
         for exe, env in seen:
-            self.assertEqual(exe, "node")
+            self.assertEqual(exe, "/usr/bin/node" if sys.platform == "win32" else "node")
             self.assertEqual(env["JOB_NODE_MODULES"], str(self.data / "tools/node_modules"))
 
     def test_apply_script_gets_the_apply_modules(self):
+        from test_submit_guards import accept_seek_risk
         self.plugin()
+        self.candidate()
+        accept_seek_risk("ana")
         captured = {}
 
         def run(cmd, **kw):
@@ -396,6 +400,8 @@ class TestNodeCalls(Base):
                 mock.patch("subprocess.run", side_effect=run):
             apply.apply("ana", True)
         self.assertEqual(captured["env"]["JOB_NODE_MODULES"], str(self.data / "tools/apply/node_modules"))
+        self.assertNotIn("JOB_PYTHON", captured["env"])
+        self.assertEqual(json.loads(captured["input"]), sys.executable)
         self.assertEqual(captured["cwd"], apply.APPLY)
 
 

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import os
 import platform
@@ -12,14 +13,101 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
+import zlib
+from calendar import monthrange
+from datetime import date
 from pathlib import Path
 
+import osutil
 import pdftext
+import methods
 import sources
-from common import UA, apply_tools_dir, plugin_mode, setting, tools_dir
+from common import apply_tools_dir, macos_ca_bundle, plugin_mode, reference_dir, setting, sponsors_file, tools_dir
 
 MIN_PY, MIN_NODE = (3, 9), 20
+SPONSOR_MAX_AGE_MONTHS = 18
+WGEA_MAX_AGE_MONTHS = 24
+REBUILD_EMPLOYERS = "job employers build (use current source data)"
+IMPORT_SPONSORS = "job sponsors import --from <path-to-migrations> (use current sponsor lists)"
+
+
+def newest_sponsor_date(lists: list | dict, kind: str) -> date:
+    dates = []
+    for label in lists:
+        match = re.fullmatch(kind + r" (\d{4}-\d{2}-\d{2})$", str(label))
+        if match:
+            try:
+                dates.append(date.fromisoformat(match[1]))
+            except ValueError:
+                continue
+    return max(dates)
+
+
+def wgea_cutoff(year: str) -> date:
+    # The WGEA source records a reporting year such as 2024-25.
+    match = re.fullmatch(r"(\d{4})-(\d{2})", year)
+    if not match or int(match[2]) != (int(match[1]) + 1) % 100:
+        raise ValueError("Invalid WGEA reporting year")
+    return date(int(match[1]) + 1, 6, 30)
+
+
+def freshness_check(label: str, cutoff: date, months: int, today: date, fix: str) -> tuple[bool, str, str]:
+    year, month = divmod(cutoff.month - 1 + months, 12)
+    year += cutoff.year
+    month += 1
+    expires = date(year, month, min(cutoff.day, monthrange(year, month)[1]))
+    stale = today > expires
+    age = f", older than {months} months" if stale else ""
+    return not stale, f"{label} (as at {cutoff}{age})", fix
+
+
+def reference_checks(today: date) -> list[tuple[bool, str, str]]:
+    checks = []
+    reference = reference_dir() / "employers.json.gz"
+    try:
+        with gzip.open(reference, "rt", encoding="utf-8") as f:
+            directory = json.load(f)
+    except FileNotFoundError:
+        checks.append((False, "Employer reference data missing (reference/employers.json.gz)", REBUILD_EMPLOYERS))
+    except (OSError, EOFError, ValueError, zlib.error):
+        checks.append((False, "Employer reference data unreadable (reference/employers.json.gz)", REBUILD_EMPLOYERS))
+    else:
+        try:
+            sponsors = directory["sources"]["sponsors"]
+        except (KeyError, TypeError):
+            sponsors = {}
+        checks.extend(sponsor_checks(sponsors, "Reference", today, REBUILD_EMPLOYERS))
+        label = "WGEA employer data"
+        try:
+            cutoff = wgea_cutoff(directory["sources"]["wgea"]["year"])
+        except (KeyError, TypeError, ValueError):
+            checks.append((False, f"{label} (no usable cut-off date)", REBUILD_EMPLOYERS))
+        else:
+            checks.append(freshness_check(label, cutoff, WGEA_MAX_AGE_MONTHS, today, REBUILD_EMPLOYERS))
+
+    local_label = "Local sponsor lists (data/sponsors.json, takes priority over reference sponsor lists)"
+    try:
+        local = json.loads(sponsors_file().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError):
+        checks.append((False, f"{local_label} unreadable", IMPORT_SPONSORS))
+    else:
+        checks.extend(sponsor_checks(local, local_label, today, IMPORT_SPONSORS))
+    return checks
+
+
+def sponsor_checks(source: dict, prefix: str, today: date, fix: str) -> list[tuple[bool, str, str]]:
+    checks = []
+    for kind in ("active", "accredited"):
+        label = f"{prefix} {kind} sponsors"
+        try:
+            cutoff = newest_sponsor_date(source["lists"], kind)
+        except (KeyError, TypeError, ValueError):
+            checks.append((False, f"{label} (no usable cut-off date)", fix))
+        else:
+            checks.append(freshness_check(label, cutoff, SPONSOR_MAX_AGE_MONTHS, today, fix))
+    return checks
 
 
 def check(cmd: list[str]) -> bool:
@@ -39,7 +127,7 @@ def package_dir() -> Path:
 
 def node_version() -> int:
     try:
-        out = subprocess.run(["node", "-v"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
+        out = subprocess.run([osutil.node(), "-v"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
         return int(re.match(r"v(\d+)", out.strip()).group(1))
     except Exception:
         return 0
@@ -51,12 +139,20 @@ def writable(d: Path) -> bool:
     return os.access(d, os.W_OK)
 
 
-def reach(url: str) -> bool:
-    try:
-        urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=15).close()
-        return True
-    except Exception:
-        return False
+def seek_search_status() -> str:
+    seek = sources.seek
+    url = seek.search_url({"keywords": "engineer", "page_size": 1}, 3)
+    code, body = sources.base.http_get(url, timeout=15, follow_redirects=False, read_error_body=True)
+    if seek.search_blocked(code, body):
+        return seek.BLOCKED
+    return "ok" if code == 200 and seek.search_data(body) is not None else "unreachable"
+
+
+def macos_tls_hint() -> str | None:
+    if sys.platform == "darwin" and (bundle := macos_ca_bundle()).is_file():
+        return (f"A TLS certificate check needed the macOS keychain fallback ({bundle}). "
+                "Update Python's CA bundle if its default trust store is missing system roots.")
+    return None
 
 
 def install_hint(tool: str) -> str:
@@ -73,15 +169,31 @@ def install_hint(tool: str) -> str:
 
 def chrome_flag() -> bool:
     try:
-        return "--chrome" in subprocess.run(["claude", "--help"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
+        return "--chrome" in subprocess.run([shutil.which("claude") or "claude", "--help"], capture_output=True, encoding="utf-8", errors="replace", timeout=15).stdout
     except Exception:
         return False
+
+
+def long_paths_enabled() -> bool | None:
+    """Read the Windows policy without changing it or requiring elevation."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            return winreg.QueryValueEx(key, "LongPathsEnabled")[0] == 1
+    except (ImportError, OSError):
+        return None
 
 
 def gather() -> dict:
     nv, mods = node_version(), {m: (tools_dir() / "node_modules" / m).exists() for m in ("docx", "pdfkit", "pdfjs-dist")}
     pkg = package_dir()
-    plists = sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
+    seek_status = seek_search_status()
+    windows = os_name() == "windows"
+    plists = [] if windows else sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
+    extra = {}
+    if windows:
+        extra = {"windows_long_paths": long_paths_enabled(), "chrome": bool(osutil.chrome_path()),
+                 "npm": bool(shutil.which("npm.cmd"))}
     return {
         "python": ".".join(map(str, sys.version_info[:3])),
         "python_ok": sys.version_info[:2] >= MIN_PY,
@@ -99,15 +211,21 @@ def gather() -> dict:
         "claude --chrome flag": chrome_flag(),
         "playwright (apply/)": (apply_tools_dir() / "node_modules/playwright").exists(),
         "launchd schedules": plists,
-        "network: seek search": reach("https://www.seek.com.au/"),
+        **extra,
+        "network: seek search": seek_status == "ok",
+        "network: seek search status": seek_status,
+        "macos_tls_hint": macos_tls_hint(),
         "cloudflared": bool(shutil.which("cloudflared")),
         "sources": sources.info(),
+        "reference_data": reference_checks(date.today()),
     }
 
 
 def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, str]]]:
     """(ok, what, fix) for the required and the optional checks."""
     node_fix = install_hint("node")
+    seek_status = r.get("network: seek search status", "ok" if r["network: seek search"] else "unreachable")
+    seek_hint = "use SEEK email alerts" if seek_status == sources.seek.BLOCKED else "check your internet connection"
     docs_ok = r["docx_module"] and r["pdfkit_module (headless PDF)"] and r["pdfjs_module"]
     required = [
         (r["python_ok"], f"Python {r['python']} (3.9 or newer)", install_hint("python")),
@@ -121,11 +239,20 @@ def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, 
         (r["claude_cli"], "Claude Code (onboarding, judgment steps)", "npm install -g @anthropic-ai/claude-code"),
         (r["claude --chrome flag"], "Claude in Chrome (profile/alerts stages, LinkedIn extraction; connect with /chrome in Claude Code)",
          "install Claude Code, then run /chrome in it"),
-        (r["playwright (apply/)"], "Playwright (only for SEEK Quick Apply)", "job setup --apply-tools"),
-        (r["network: seek search"], "Network to SEEK", "check your internet connection"),
+        (r["playwright (apply/)"], "Playwright module (only for SEEK Quick Apply)", "job setup --apply-tools"),
+        (r["network: seek search"], f"Network to SEEK search ({seek_status})", seek_hint),
         (r.get("cloudflared", False), "cloudflared (only for the panel away from home: job panel --remote)",
          "brew install cloudflared (macOS) or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"),
     ]
+    optional.extend(r.get("reference_data", []))
+    if "windows_long_paths" in r:
+        optional.extend([
+            (r["npm"], "npm for installing document tools", node_fix),
+            (r["chrome"], "Google Chrome for Playwright (SEEK Quick Apply)", "install Google Chrome and reopen PowerShell"),
+            (r["windows_long_paths"] is True, "Windows long paths enabled" +
+             (" (could not check)" if r["windows_long_paths"] is None else ""),
+             r"Use a short folder such as C:\Jobs or ask your administrator to enable Win32 long paths."),
+        ])
     return required, optional
 
 
@@ -146,11 +273,17 @@ def show(r: dict) -> int:
         for ok, what, fix in rows:
             print(f"  {mark(ok, opt)} {what}" + ("" if ok else f"\n      fix: {fix}"))
         print()
+    if hint := r.get("macos_tls_hint"):
+        print(hint)
+        print()
     print("Job sources (platform names for targets.json searches; docs/ADDING-A-SOURCE.md)")
     for x in r.get("sources", []):
         note = "" if x["configured"] else f"\n      not configured: {x['setup'] or 'see docs/ADDING-A-SOURCE.md'}"
         print(f"  {mark(x['configured'], True)} {x['name']} [{'any country' if x['country'] == '*' else x['country']}] {x['description']}{note}")
     print()
+    for slug, rows in r.get("methods", {}).items():
+        print(f"Access methods ({slug})")
+        methods.show(rows)
     bad = sum(not ok for ok, _, _ in required)
     print("Ready to prepare applications" if not bad else f"{bad} thing{'s' if bad > 1 else ''} to fix first")
     return bad
@@ -158,9 +291,13 @@ def show(r: dict) -> int:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("slug", nargs="?")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args()
+    from common import list_candidates
     r = gather()
+    slugs = [a.slug] if a.slug else list_candidates()
+    r["methods"] = {s: methods.effective(s) for s in slugs} or {"defaults": methods.effective()}
     if a.json:
         print(json.dumps(r, indent=2))
     else:

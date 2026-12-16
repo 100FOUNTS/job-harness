@@ -2,14 +2,15 @@
 
   job apply <slug> [--dry]           apply to today's `prepared` SEEK jobs within quota
   job login <slug> seek              open the dedicated Chrome profile on SEEK's login page (once, by the person)
-  python3 scripts/apply.py <slug> check --permit TOKEN [--consume]
-                                     {"ok": true|false, "why": ...}: may a real SEEK submission happen now?
-                                     apply_seek.js asks this itself before a "submit" run, so calling the Node script
-                                     directly (without `job apply`) cannot skip the go-live and send permit checks.
+  python3 scripts/apply.py <slug> check --permit TOKEN [--consume] [--platform linkedin --key linkedin:123]
+                                     {"ok": true|false, "why": ...}: may a real submission happen now?
+                                     apply_seek.js and harness_browser.js ask this themselves right before the final
+                                     click, so calling a Node script directly (without `job apply` or the MCP server)
+                                     cannot skip the go-live, consent, quota and send permit checks.
 
 Effective submission requires: state.mode in (easy, full) AND a valid go-live AND a one-time send permit. Agent shells fall back to dry-run
 when go-live requires a human signature. Use --dry to fill forms without sending.
-Otherwise the form is filled up to the review step (dry-run). LinkedIn Easy Apply: not automated (account risk).
+Otherwise the form is filled up to the review step (dry-run). LinkedIn Easy Apply uses the scheduled MCP browser only.
 
 Resumés: with candidates/<slug>/seek_cvs.json ({"<track>": "<file name already saved on SEEK>"}) the area's resumé is
 selected and only the tailored letter is uploaded, so the SEEK profile default never changes (an upload always becomes
@@ -19,21 +20,24 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import random
 import re
 import secrets
 import subprocess
+import sys
 import time
 from pathlib import Path
 
+import methods
 import osutil
 from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, private_dir, read_json, run_dir, save_json
-from gates import human_floor, valid_approval
+from gates import human_floor, legacy_snapshot, valid_approval
 from passphrase import atomic_file
 from state import load_state
-from tracker import load, origin, quota, set_status
+from tracker import load, origin, quota, record_dispatch, set_status
 
 APPLY = ROOT / "apply"
 
@@ -84,7 +88,7 @@ def permit_expires(path: Path) -> float:
         return 0
 
 
-def create_permit(slug: str) -> str:
+def create_permit(slug: str, *, key: str = "") -> str:
     token = secrets.token_hex(32)
     path = permit_path(slug, token)
     now = time.time()
@@ -97,16 +101,30 @@ def create_permit(slug: str) -> str:
                 claim.unlink(missing_ok=True)
         except FileNotFoundError:
             pass
-    atomic_file(path, json.dumps({"expires": now + PERMIT_SECONDS}).encode("utf-8"), create_only=True)
+    grant = {"expires": now + PERMIT_SECONDS, "python": sys.executable}   # the verifier a Node helper must be given
+    if key:
+        grant.update(key=key, run=os.environ.get("HARNESS_LINKEDIN_RUN"))
+    atomic_file(path, json.dumps(grant).encode("utf-8"), create_only=True)
     return token
 
 
-def check_permit(slug: str, token: str, *, consume: bool = False) -> bool:
-    if not re.fullmatch(r"[0-9a-f]{64}", token):
+def check_permit(slug: str, token: str, *, consume: bool = False, key: str = "") -> bool:
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{64}", token):
         return False
     path = permit_path(slug, token)
     if not permit_expires(path) > time.time():
         path.unlink(missing_ok=True)
+        return False
+
+    def matches():
+        try:
+            grant = json.loads(path.read_bytes())
+            return (grant.get("key", "") == key and grant["expires"] > time.time()
+                    and (not key or (scheduled_run(slug) and grant.get("run") == os.environ["HARNESS_LINKEDIN_RUN"])))
+        except (OSError, ValueError, AttributeError, KeyError, TypeError):
+            return False
+
+    if not matches():
         return False
     if not consume:
         return True
@@ -117,7 +135,7 @@ def check_permit(slug: str, token: str, *, consume: bool = False) -> bool:
         return False
     try:
         # Re-read under the exclusive claim: another process may have consumed it since the first check.
-        if not permit_expires(path) > time.time():
+        if not matches():
             return False
         path.unlink()
         return True
@@ -135,23 +153,128 @@ def agent_submit_blocked() -> bool:
 AGENT_DRY_REASON = "Scripted submission needs your own terminal or schedule while go-live requires a human signature."
 
 
-def can_submit(slug: str) -> tuple[bool, str]:
-    """May a real SEEK submission happen now? Mode easy/full, a signed and intact go-live, SEEK quota left."""
+RUN_SECONDS = 12 * 60 * 60
+
+
+def schedule_token_path(slug: str) -> Path:
+    return private_dir() / "schedule" / f"{slug}.token"
+
+
+def schedule_token(slug: str, *, create: bool = False) -> str:
+    """Secret written when the person installs the agent schedule (job schedule install) and handed back by the
+    scheduler's own command line. A manual `run_daily.py --scheduled` without it is not a scheduled run."""
+    path = schedule_token_path(slug)
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        if not create:
+            return ""
+    try:
+        atomic_file(path, secrets.token_hex(32).encode("ascii"), create_only=True)
+    except FileExistsError:
+        pass
+    return schedule_token(slug)
+
+
+def schedule_token_ok(slug: str, given) -> bool:
+    known = schedule_token(slug)
+    return bool(known) and isinstance(given, str) and hmac.compare_digest(known, given)
+
+
+def run_proof_path(slug: str) -> Path:
+    return private_dir() / "runs" / f"{slug}.json"
+
+
+def start_run(slug: str, given) -> str:
+    """Called by run_daily once it holds the run lock: a one-run nonce bound to that lock (content and timestamp) and
+    to the start time. Returns "" unless the scheduler token is right and this process owns the lock."""
+    from run_prepare import lock_path
+    if not schedule_token_ok(slug, given):
+        return ""
+    lock = lock_path(slug)
+    try:
+        if lock.read_text() != str(os.getpid()):
+            return ""
+        nonce = secrets.token_hex(32)
+        proof = {"nonce": hashlib.sha256(nonce.encode()).hexdigest(), "lock": str(os.getpid()),
+                 "lock_mtime_ns": lock.stat().st_mtime_ns, "started": time.time()}
+        atomic_file(run_proof_path(slug), json.dumps(proof).encode("utf-8"))
+    except OSError:
+        return ""
+    return nonce
+
+
+def end_run(slug: str) -> None:
+    run_proof_path(slug).unlink(missing_ok=True)
+
+
+def scheduled_run(slug, nonce=None):
+    """True only inside the scheduler-started run that holds the lock, still within its time window, no STOP file."""
+    from run_prepare import lock_path, stopped
+    nonce = os.environ.get("HARNESS_LINKEDIN_RUN", "") if nonce is None else nonce
+    try:
+        if not isinstance(nonce, str) or not re.fullmatch(r"[0-9a-f]{64}", nonce):
+            return False
+        proof = json.loads(run_proof_path(slug).read_bytes())
+        lock = lock_path(slug)
+        return (hmac.compare_digest(proof["nonce"], hashlib.sha256(nonce.encode()).hexdigest())
+                and lock.read_text() == proof["lock"] and lock.stat().st_mtime_ns == proof["lock_mtime_ns"]
+                and 0 <= time.time() - proof["started"] < RUN_SECONDS and not stopped(slug))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def can_submit(slug: str, platform: str = "seek") -> tuple[bool, str]:
+    """Check mode, seals, method and quota. The caller also checks the one-time permit."""
+    if platform not in ("seek", "linkedin"):
+        return False, f"{platform} has no automatic submission method."
     mode = load_state(slug)["mode"]
     if mode not in ("easy", "full"):
         return False, f"mode is {mode}, not easy/full"
     ok, why = valid_approval(slug, "go-live")
     if not ok:
         return False, why
-    if agent_submit_blocked():
+    if platform == "linkedin":
+        method = next(r for r in methods.effective(slug, "apply") if r["platform"] == platform)
+        if not method["enabled"]:
+            return False, f"LinkedIn Easy Apply disabled ({method['reason']}): {method['approval']}"
+        if not scheduled_run(slug):
+            return False, "LinkedIn requires an active scheduled run."
+    elif (refusal := methods.seek_refusal(slug)):
+        return False, refusal
+    elif agent_submit_blocked():
         return False, AGENT_DRY_REASON
-    q = quota(slug, "seek")
+    q = quota(slug, platform)
     if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
         return False, f"limit reached: {q}"
     return True, why
 
 
+def authorise(slug: str, platform: str = "seek", key: str = "", token: str = "", *, consume: bool = False) -> tuple[bool, str]:
+    """The one check every final click asks (browser.py before and the Node helpers at the click). With consume the
+    send permit is spent and, for LinkedIn, the dispatch is written to the tracker before the click can happen."""
+    ok, why = can_submit(slug, platform)
+    if not ok:
+        return False, why
+    scope = {}
+    if platform == "linkedin":
+        row = next((r for r in load(slug) if r["key"] == key), None)
+        if (not row or row.get("platform") != "linkedin" or row["status"] != "prepared"
+                or row.get("submitted") or row.get("browser_submission_uncertain")):
+            return False, "This LinkedIn job is not tracked as prepared, or it was already sent."
+        scope = {"key": key}
+    if not check_permit(slug, token, consume=consume, **scope):
+        return False, "A valid, unused send permit is required."
+    if consume and platform == "linkedin":
+        record_dispatch(slug, key)
+    return True, why
+
+
 def apply(slug: str, force_dry: bool) -> list[dict]:
+    legacy_snapshot()  # Freeze pre-MAC approvals before the read-only method lookup.
+    refusal = methods.seek_refusal(slug)
+    if refusal:
+        raise SystemExit(refusal)
     live = load_state(slug)["mode"] in ("easy", "full") and valid_approval(slug, "go-live")[0] and not force_dry
     if live and agent_submit_blocked():
         print(f"Dry-run: {AGENT_DRY_REASON}")
@@ -174,16 +297,20 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
                 continue
             cv_choice = [saved[a["track"]]]
         env = node_env(apply_tools_dir()) or dict(os.environ)
+        env.pop("JOB_PYTHON", None)
         env.pop("JOB_SUBMIT_PERMIT", None)
         token = create_permit(slug) if live else ""
         if token:
             env["JOB_SUBMIT_PERMIT"] = token
         try:
-            r = subprocess.run(["node", str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
-                                "submit" if live else "dry", str(profile_dir(slug)), a["key"], *cv_choice],
+            r = subprocess.run([osutil.node(), str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
+                                "submit" if live else "dry", "--launcher-stdin", str(profile_dir(slug)), a["key"], *cv_choice],
+                               input=json.dumps(sys.executable),
                                capture_output=True, encoding="utf-8", cwd=APPLY, timeout=600, env=env)
         finally:
             if token:
+                if not permit_path(slug, token).exists():     # spent at the click gate: a send was attempted
+                    record_dispatch(slug, a["key"])
                 permit_path(slug, token).unlink(missing_ok=True)
         try:
             res = json.loads(r.stdout.strip().splitlines()[-1])
@@ -206,13 +333,15 @@ def main() -> None:
     ap.add_argument("slug"); ap.add_argument("action", nargs="?", default="run", choices=["run", "login", "check"])
     ap.add_argument("site", nargs="?", default="seek"); ap.add_argument("--dry", action="store_true")
     ap.add_argument("--permit", default=""); ap.add_argument("--consume", action="store_true")
+    ap.add_argument("--platform", default="seek", choices=["seek", "linkedin"]); ap.add_argument("--key", default="")
     a = ap.parse_args()
     if a.action == "login":
         login(a.slug, a.site); return
     if a.action == "check":
-        ok, why = can_submit(a.slug)
-        if ok and not check_permit(a.slug, a.permit, consume=a.consume):
-            ok, why = False, "A valid, unused send permit is required."
+        try:
+            ok, why = authorise(a.slug, a.platform, a.key, a.permit, consume=a.consume)
+        except (SystemExit, Exception) as exc:                 # fail closed
+            ok, why = False, f"the harness check failed: {exc}"
         print(json.dumps({"ok": ok, "why": why})); return
     res = apply(a.slug, a.dry)
     save_json(run_dir(a.slug) / "apply.json", {"results": res})        # the report reads it (e.g. a lost SEEK session)

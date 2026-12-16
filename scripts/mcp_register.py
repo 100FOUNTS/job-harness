@@ -39,7 +39,7 @@ def installed(app, path):
 
 
 def cli(args):
-    return subprocess.run(args, capture_output=True, text=True, timeout=5, check=False)
+    return subprocess.run([shutil.which(args[0]) or args[0], *args[1:]], capture_output=True, encoding="utf-8", errors="replace", timeout=5, check=False)
 
 
 def claude_command(action):
@@ -91,7 +91,8 @@ def codex_config(old, remove):
     if foreign:
         raise ValueError("A foreign [mcp_servers.job] already exists. Remove or rename it first.")
     block = (f"{START}\n[mcp_servers.job]\ncommand = {json.dumps(COMMAND[0], ensure_ascii=False)}\n"
-             f"args = {json.dumps(COMMAND[1:], ensure_ascii=False)}\nstartup_timeout_sec = 15\n{END}\n")
+             f"args = {json.dumps(COMMAND[1:], ensure_ascii=False)}\nstartup_timeout_sec = 15\n"
+             f"env_vars = ['HARNESS_LINKEDIN_RUN', 'HARNESS_LINKEDIN_PERMITS']\n{END}\n")
     newline = "\r\n" if "\r\n" in old else "\n"
     block = block.replace("\n", newline)
     if blocks:

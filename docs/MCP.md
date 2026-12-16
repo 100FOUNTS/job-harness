@@ -55,6 +55,10 @@ Call `status` first. It lists candidate slugs when called without arguments. Eve
 | Tool | Result or action |
 | --- | --- |
 | `status` | Candidate context, next action, modes, pending counts and panel address. |
+| `import_jobs` | Write official Indeed, Jora or Workable results to today’s discovery file before triage. |
+| `import_alert_email` | Import one supplied RFC822 job-alert email (up to 512,000 UTF-8 bytes) into discovery. Reads the supplied text only and writes the import locally. |
+| `workable_profile_review` | Read-only comparison of Jobs by Workable profile JSON (up to 200,000 UTF-8 bytes) with the master CVs. Returns proposals only. Ask the person to approve the exact text before editing through the connector. |
+| `workable_applications_review` | Read-only comparison of Jobs by Workable applications JSON (up to 200,000 UTF-8 bytes) with the tracker. Returns proposals only. Show them to the person and apply changes only after explicit approval. |
 | `list_jobs` | Tracker records with an optional status and limit. |
 | `get_job` | Saved ad, tracker record and package file paths. |
 | `read_file` | UTF-8 text within the candidate folder, up to 200 KB. |
@@ -83,6 +87,7 @@ Install Playwright with `job setup --apply-tools`. The browser tools use the sam
 | --- | --- | --- |
 | `browser_open` | `url`, optional `key` | Open an HTTPS page. A tracked job key with a package path enables step screenshots in the job's package. |
 | `browser_snapshot` | | Read visible controls, form IDs, values, options, headings and errors. Take a fresh snapshot after navigating or moving to another step. |
+| `browser_prepare_indeed` | `key` | Prepare one step of a tracked Indeed Apply job in the person's Chrome. Requires the person's signed `riesgo-indeed-indeed-apply` approval. Repeat while the result is `in-progress`. Stops at review, challenges or unanswered fields. The person sends in Chrome. |
 | `browser_fill` | `id`, `value` | Type into a text field or set a textarea value and fire its input and change events. |
 | `browser_choose` | `id`, `option` | Select an exact option by label or value, or select a radio option by its ID. |
 | `browser_check` | `id`, `on` | Set a checkbox to true or false. |
@@ -92,9 +97,9 @@ Install Playwright with `job setup --apply-tools`. The browser tools use the sam
 | `browser_submit` | `key`, `id` | Send only for the job key and site bound by `browser_open`, with an intact go-live, remaining quota and an unused send permit. |
 | `browser_close` | | Close the session and release the profile. |
 
-LinkedIn supports opening and reading pages. Paste any changes yourself and leave the notification and sharing options unticked. The tools inspect the main page. Forms built inside iframes, shadow DOM or separate windows may need the person to complete them.
+LinkedIn allows edits only inside a tracked [Easy Apply](METHODS.md) flow. Open the canonical job URL with its key. Leave profile changes, sharing and notifications unticked. Stop at review unless the scheduled agent has the job permit, signed `riesgo-linkedin-easy-apply`, intact go-live, easy/full mode and quota. Hand login, CAPTCHA, anti-bot and verification prompts to the person. The tools inspect the main page. Forms built inside iframes, shadow DOM or separate windows may need the person to complete them.
 
-A normal MCP session has no send permit. The tool uses a one-time `JOB_SUBMIT_PERMIT` provided by the person's authorized run. The harness records a confirmed send as `submitted` and an uncertain send as `manual-review`. Check the employer site after an uncertain send. Treat screenshots as part of the candidate's application data, since they can show personal information.
+A normal MCP session has no send permit. SEEK uses a one-time `JOB_SUBMIT_PERMIT`. LinkedIn permits are scoped to one prepared job and expire when the agent exits or after two hours, whichever comes first. The harness records a confirmed send as `submitted` and an uncertain send as `manual-review`. Check the employer site after an uncertain send. Treat screenshots as part of the candidate's application data, since they can show personal information.
 
 ## Panel comments
 

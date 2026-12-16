@@ -248,7 +248,7 @@ class DocumentTests(ReviewBase):
         pkg = self.tmp / "pkgs" / "ana" / "2026-12-01"
         (pkg / "acme").mkdir(parents=True)
         (pkg / "acme" / "Ana_Resume.pdf").write_bytes(b"%PDF-1.4")
-        (pkg / "items.json").write_text(json.dumps({"items": [{"key": "k", "title": "Engineer", "company": "Acme", "dir": "acme"}]}))
+        (pkg / "items.json").write_text(json.dumps({"items": [{"key": "k", "title": "Engineer", "company": "Acme", "dir": "acme"}]}), encoding="utf-8")
         got = self.call("/api/review?slug=ana")[1]["documents"]
         by = {d["target"]: d for d in got}
         self.assertEqual(by["docs/master/Ana_Test_Resume.pdf"]["group"], "master")
@@ -300,7 +300,7 @@ class DocumentTests(ReviewBase):
         self.assertEqual(self.call("/api/document?slug=ana&target=docs/cv_main.json")[1]["versions"][1]["id"], "cv_main.json.prev")
 
     def test_only_documents_are_reachable(self):
-        (self.d / "answers.json").write_text("{}")
+        (self.d / "answers.json").write_text("{}", encoding="utf-8")
         for target in ("answers.json", "intake.json", "docs/../intake.json", "../ana/intake.json", "/etc/passwd", "docs/nope.pdf", "",
                        "packages/../../etc/passwd", "docs"):
             with self.subTest(target=target):
@@ -370,7 +370,7 @@ class AiAndModeTests(ReviewBase):
 
     def test_pick_saves_and_reports_level_command_and_registration(self):
         (self.tmp / "data").mkdir()
-        (self.tmp / "data" / "settings.json").write_text('{"env": {"JOB_X": "1"}, "agent_mode": "guided"}')
+        (self.tmp / "data" / "settings.json").write_text('{"env": {"JOB_X": "1"}, "agent_mode": "guided"}', encoding="utf-8")
         self.assertEqual(self.call("/ai-app", {"app": "codex-cli"})[0], 200)
         self.assertEqual(self.settings(), {"env": {"JOB_X": "1"}, "agent_mode": "guided", "ai_app": "codex-cli"})
         state = {"installed": True, "registered": False, "command_exists": False, "signed_in": "yes", "known": True}
@@ -414,7 +414,7 @@ class AiAndModeTests(ReviewBase):
 
     def test_developer_needs_the_passphrase_and_this_computer(self):
         (self.tmp / "data").mkdir()
-        (self.tmp / "data" / "settings.json").write_text('{"env": {"JOB_X": "1"}}')
+        (self.tmp / "data" / "settings.json").write_text('{"env": {"JOB_X": "1"}}', encoding="utf-8")
         self.assertEqual(self.call("/agent-mode", {"mode": "developer"})[0], 403)
         self.assertEqual(self.call("/agent-mode", {"mode": "developer", "passphrase": "wrong"})[1]["reason"], "incorrect")
         self.assertNotIn("agent_mode", self.settings())
