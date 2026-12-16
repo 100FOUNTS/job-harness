@@ -23,6 +23,8 @@ Ad text: the `get_job` tool (developer mode: `job db $slug show <key>`). If it c
 Inputs as that agent describes, plus the keyword table: the `coverage` tool (developer mode: `job coverage $slug <track cv_pdf> --job <key> --json`). "have it" terms go in where they are true; "gap" terms never go in the CV.
 Output: `<package>/<dir>/tailored/cv.json` and `letter.json`. Claude Code writes them directly. Any other agent, or guided mode: save each draft with the `propose_cv` tool (kind `tailored`, the job `key`): it runs the truth checks and returns the problems; fix them and call it again. When it is clean the proposal is saved and the steps that build documents (5 and 6) wait until the person or a developer-mode session runs them: say so plainly.
 
+Keep the master CV’s optional top-level `layout` in `tailored/cv.json` unless the person chooses another design for this job. Valid values are `classic` (default), `compact` and `technical`. The letter is unchanged.
+
 ## 3. Review (agent `tailor-reviewer`, fresh context)
 Claude Code: the sub-agent. Any other agent: do not review your own draft. Ask the person to run `job review $slug <key> --engine claude|codex` (a fresh read-only session of the engine they pick; it saves `tailored/review-<engine>.md`) and read that file; if it cannot run, say plainly that the independent review did not happen.
 Give the reviewer the paths only (ad, the two JSONs, intake.json, facts.json, master CV JSON, coverage table). It returns edits and employer notes. It never sees the writer's reasoning.

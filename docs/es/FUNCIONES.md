@@ -26,6 +26,16 @@ Después la corrida marca como sin respuesta las postulaciones sin noticias, esc
 
 Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi calzaron en la semana aparecen en *Maybe worth a look*, y rescatar una le enseña un título nuevo al filtro.
 
+### Diseños del CV
+
+Añade `"layout": "compact"` en el nivel superior de `docs/cv_<track>.json` del candidato o en `tailored/cv.json` para una sola postulación. Vuelve a generar el CV para aplicar el diseño al DOCX y al PDF.
+
+- `classic` conserva el diseño original y se usa por defecto si omites el campo.
+- `compact` reduce los márgenes y el espaciado y agrupa las habilidades en un párrafo para intentar que el CV ocupe una o dos páginas.
+- `technical` coloca las habilidades antes del resumen y agranda el texto de las viñetas de experiencia y proyectos.
+
+Los tres usan una columna y mantienen el contenido, las verificaciones y el máximo de tres páginas. Cualquier otro valor impide generar el CV. La carta queda igual.
+
 ## Encontrar ofertas
 - **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
 - **Empresas que contratan en Australia.** Ejecuta `job ats-boards --niche gis` y pega una búsqueda en `searches` del perfil objetivo en `targets.json`. El [catálogo](../../reference/README.md#ats_boardsjson) recoge ofertas con ubicación australiana detectadas en las API públicas el 16 de diciembre de 2026. Las búsquedas abarcan todas las ubicaciones. En esas cinco API no encontramos portales de grandes consultoras de agua e ingeniería como GHD, Aurecon, Arup, WSP, Jacobs, Stantec y AECOM. La mayoría usa Workday, PageUp o sistemas propios. Consulta esos portales o configura alertas.

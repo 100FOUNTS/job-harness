@@ -26,6 +26,16 @@ The run then marks quiet applications as no-response, writes follow-up drafts an
 
 Ads it dropped stay visible in the panel, with the reason. The best near misses of the week are listed under *Maybe worth a look*, and rescuing one teaches the filter a new title.
 
+### CV layouts
+
+Set `"layout": "compact"` at the top level of the candidate’s `docs/cv_<track>.json` or in `tailored/cv.json` for one application. Rebuild the CV to apply it to both DOCX and PDF.
+
+- `classic` keeps the original layout and is the default when you omit the field.
+- `compact` uses narrower margins, tighter spacing and inline skill groups to aim for one or two pages.
+- `technical` puts Key Skills above the summary and enlarges the bullets for experience and projects.
+
+All three use one column and keep the same content, checks and three-page limit. Other values fail the build. The cover letter stays the same.
+
 ## Finding jobs
 - **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters, with an entry like `{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`. You can also add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [ADDING-A-SOURCE.md](ADDING-A-SOURCE.md).
 - **Australian employer boards.** Run `job ats-boards --niche gis` and paste a search into a track’s `searches` in `targets.json`. The [catalogue](../reference/README.md#ats_boardsjson) records Australian locations seen in public API responses on 16 December 2026. Searches cover the whole board. The five APIs showed no boards for major water and engineering consultancies such as GHD, Aurecon, Arup, WSP, Jacobs, Stantec and AECOM. Most use Workday, PageUp or their own sites. Try those portals or set up alerts.
