@@ -16,7 +16,7 @@ Run `codex login` and follow its own sign-in (ChatGPT account). `codex login sta
 
 ## What works, and what does not
 - **Works:** The safe tools, the skills, `AGENTS.md`, `job review ... --engine codex`, and the daily AI step. To make Codex the daily engine set `JOB_ENGINE=codex` (see `job schedule`).
-- **Does not:** There is no Claude in Chrome, so browser steps are done by you and recorded by the AI. The Claude hook is not there; the code rules (signature, limits, truth checks) still hold.
+- **Does not:** There is no Claude in Chrome. For [LinkedIn Easy Apply](../METHODS.md), use the local job MCP browser tools. When a step needs your personal Chrome extension, the AI tells you what to do and you do it yourself, then tell it what happened and it records it. The Claude hook is not there; the code rules (signature, limits, truth checks) still hold.
 
 ## Your first sentence
 Open the app in your data folder and paste:

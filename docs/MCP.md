@@ -56,6 +56,9 @@ Call `status` first. It lists candidate slugs when called without arguments. Eve
 | --- | --- |
 | `status` | Candidate context, next action, modes, pending counts and panel address. |
 | `import_jobs` | Write official Indeed, Jora or Workable results to today’s discovery file before triage. |
+| `import_alert_email` | Import one supplied RFC822 job-alert email (up to 512,000 UTF-8 bytes) into discovery. Reads the supplied text only and writes the import locally. |
+| `workable_profile_review` | Read-only comparison of Jobs by Workable profile JSON (up to 200,000 UTF-8 bytes) with the master CVs. Returns proposals only. Ask the person to approve the exact text before editing through the connector. |
+| `workable_applications_review` | Read-only comparison of Jobs by Workable applications JSON (up to 200,000 UTF-8 bytes) with the tracker. Returns proposals only. Show them to the person and apply changes only after explicit approval. |
 | `list_jobs` | Tracker records with an optional status and limit. |
 | `get_job` | Saved ad, tracker record and package file paths. |
 | `read_file` | UTF-8 text within the candidate folder, up to 200 KB. |
@@ -84,6 +87,7 @@ Install Playwright with `job setup --apply-tools`. The browser tools use the sam
 | --- | --- | --- |
 | `browser_open` | `url`, optional `key` | Open an HTTPS page. A tracked job key with a package path enables step screenshots in the job's package. |
 | `browser_snapshot` | | Read visible controls, form IDs, values, options, headings and errors. Take a fresh snapshot after navigating or moving to another step. |
+| `browser_prepare_indeed` | `key` | Prepare one step of a tracked Indeed Apply job in the person's Chrome. Requires the person's signed `riesgo-indeed-indeed-apply` approval. Repeat while the result is `in-progress`. Stops at review, challenges or unanswered fields. The person sends in Chrome. |
 | `browser_fill` | `id`, `value` | Type into a text field or set a textarea value and fire its input and change events. |
 | `browser_choose` | `id`, `option` | Select an exact option by label or value, or select a radio option by its ID. |
 | `browser_check` | `id`, `on` | Set a checkbox to true or false. |
