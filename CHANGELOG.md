@@ -14,9 +14,6 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - CVs now support optional `compact` and `technical` layouts in DOCX and PDF. Omit `layout` to keep the original `classic` design.
 - Target proposals now offer niche sources for explicit opt-in. Suggestions check the live registry, flag access restrictions and separate alerts and agent-run connectors from searches.
 - `job sources-suggest <slug>` recommends Australian niche job sources and shows ready-to-paste searches for supported portals. It leaves targets unchanged.
-### Fixed
-- Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
-- Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
 - Job cards open a private sponsorship summary with dated ad quotes, employer ad history and Home Affairs list matches. The same evidence appears in application package summaries.
 - `job sponsor-history <slug>` summarises sponsorship evidence by employer from ads you have seen, with dates and linked quotes. These labels do not establish employer policy.
 - An ad-only visa sponsorship classifier reports explicit offers, refusals, conditional language and work eligibility requirements with literal quotes.
@@ -26,22 +23,29 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Dayforce employer Job Feeds with local keyword filtering, cached descriptions and a documented robots.txt policy flag.
 - ACT Government Jobs discovery from a configurable public RSS feed, with a 20-second crawl delay and local keyword filtering.
 - **Careers Vic and Queensland SmartJobs.** The public `jobtools` source discovers government vacancies with `board: "vic"` or `board: "qld"` and identifies application routes from the vacancy page.
-
 - I WORK FOR SA (`sagov`) searches public South Australian government vacancies by keyword and location, checks closing dates and identifies portal or external applications.
 - **NT Government Jobs** (`ntgov`) searches public vacancies by keyword and optional location, checks closing dates and identifies eRecruit, direct agency and external program applications. Attachments are excluded.
-
 - APSJobs searches for Australian Public Service vacancies, with agency filters, full ad text, closing dates and external application routes, including Chris21.
-
 - Optional EthicalJobs Australia discovery with taxonomy filters, closing dates and manual application routes. Terms §9 restricts copying and distribution.
 - Optional Gumtree Jobs Australia searches and listing checks. Gumtree requires written permission for scraping. Applications stay manual through a Gumtree account.
 - Import Indeed, Jora and Jobs by Workable connector results before triage via `job import` or the `import_jobs` MCP tool. The assistant searches and the harness records sightings offline.
-
 - [LinkedIn Easy Apply](docs/METHODS.md) can submit prepared jobs through the scheduled MCP browser with personal risk consent, go-live, a job-specific permit and quota. Off by default. Login and verification prompts return to the person.
 - [Per-person access methods](docs/METHODS.md) in `job methods`, `job doctor` and the bilingual panel. Discovery skips disabled searches. Scripted SEEK Quick Apply requires personal risk consent, with compatibility for existing valid go-live approvals when settings are absent.
+
+### Security
+- The final LinkedIn click re-checks the job's own permit, go-live, quota and scheduled run with the harness's Python verifier and fails closed. The browser hook checks the active candidate and the target site, not only the wording of the action.
+- Daily quota counts every dispatch of the period from a permanent record, including uncertain results and applications whose status changed later.
+- Rejecting or revoking a personal risk approval needs the person (passphrase, terminal or panel), like granting it. A repeated request is recorded as superseded, never as a refusal, so existing SEEK Quick Apply consent stays active.
+- The SEEK helper takes its verifier from the launcher, never from `JOB_PYTHON`, and refuses to run on its own.
+- Discovery stops a source for the rest of the run after a challenge page, and pasted links never fetch paths a source's policy excludes.
+
 ### Fixed
+- Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
+- Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
 - Windows setup and launchers handle Python selection, npm, Playwright, Unicode paths and long package names. Doctor checks Chrome, npm and Windows long path support.
 - Panel links and read-only database access handle Windows paths and special characters. JSON and CLI tools use explicit UTF-8.
 - Windows Task Scheduler reports installation failures. Preview a task with `job schedule install ana --dry-run` (also available as `--print`).
+- Cover letters name the board where the ad was published and fall back to the employer's careers page, never to LinkedIn.
 - The scripted application runner now passes its Python interpreter to Node. Existing go-live approvals covering the changed code need a new human signature before submission.
 
 ## [0.12.1] - 2026-12-10

@@ -24,6 +24,12 @@ _last_request = None
 _suspended = False
 
 
+def start_run() -> None:
+    """A new discovery run: a challenge seen in an earlier run in this process no longer stops Gumtree."""
+    global _suspended
+    _suspended = False
+
+
 def _url(path: str) -> str:
     # Only the two public page shapes. No arbitrary hosts, escapes, queries or robots exclusions.
     if ("ecg-api" in path.lower() or "/search/" in path or "/date/" in path or "/wp-json/" in path

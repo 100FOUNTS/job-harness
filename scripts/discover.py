@@ -74,7 +74,9 @@ TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
 
 
 def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
-    sources.apsjobs.start_run()
+    for name in sources.names():                       # per-run state: cached listings, a source stopped by a challenge
+        if sources.has(name, "start_run"):
+            sources.REGISTRY[name].start_run()
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
     disabled = {r["platform"]: r for r in methods.effective(slug, "read") if not r["enabled"]}

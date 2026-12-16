@@ -198,10 +198,18 @@ def board(slug: str) -> list[dict[str, Any]]:
     return out
 
 
+def manual_only(j: dict[str, Any]) -> bool:
+    """Applications the person always sends by hand: every Gumtree ad (the site forbids automated use without written
+    permission) and EthicalJobs' own application form (reCAPTCHA)."""
+    return j["platform"] == "gumtree" or (j["platform"] == "ethicaljobs" and j.get("ats") == "form")
+
+
 def queue(slug: str) -> dict[str, Any]:
     """What is left for the person and what the harness can do alone: logins grouped by portal (one sign-in per portal, then
     the form-filler continues for every ad of that employer), jobs still to probe, and jobs ready to fill."""
-    jobs = board(slug)
+    every = board(slug)
+    manual = [j["key"] for j in every if manual_only(j)]
+    jobs = [j for j in every if not manual_only(j)]
     logins: dict[str, dict[str, Any]] = {}
     for j in jobs:
         if j["gate"] == "login":
@@ -209,7 +217,7 @@ def queue(slug: str) -> dict[str, Any]:
             g["jobs"].append(f"{j['company']} — {j['title']} ({j['key']})")
     ready = [j["key"] for j in jobs if j["gate"] == "open" or j["route"] == "quick"]
     to_probe = [j["key"] for j in jobs if j["route"] != "quick" and not j["gate"]]
-    return {"open_jobs": len(jobs), "ready_to_fill": len(ready), "to_probe": len(to_probe), "to_probe_keys": to_probe,
+    return {"open_jobs": len(every), "manual_only": manual, "ready_to_fill": len(ready), "to_probe": len(to_probe), "to_probe_keys": to_probe,
             "login_queue": sorted(logins.values(), key=lambda g: -len(g["jobs"])),
             "captcha": [j["key"] for j in jobs if j["gate"] == "captcha"],
             "blocked_hosts": sorted({j["host"] for j in jobs if j["gate"] == "blocked" and j["host"]})}
