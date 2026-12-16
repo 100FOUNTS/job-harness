@@ -60,16 +60,29 @@ def build(slug: str, day: str) -> str:
     if (alert := login_alert(slug, day)):
         lines[2:2] = [f"## {alert}", ""]
     counts = Counter(j["email_board"] for j in jobs["new_jobs"] if j.get("email_board"))
-    if counts:
+    alerts = read_json(run_dir(slug, day) / "alerts.json", {})
+    if counts or alerts:
         lines += ["## Email alerts", ""]
-        lines += [f"- {BOARDS[board][0]}: {count}" for board, count in sorted(counts.items())] + [""]
-    pending = pending_alerts(slug)
-    if pending:
-        lines += [f"## {PENDING_ALERT} ({len(pending)})", "",
-                  f"Save the full ad with `job alerts {slug} describe <key> --file <text-file>`, then run `job triage {slug}`.", ""]
+        lines += [f"- {BOARDS[board][0]}: {count} new" for board, count in sorted(counts.items())]
+        if alerts:
+            duplicates, non_alerts = alerts["duplicates"], alerts["messages"].get("non-alert", 0)
+            lines.append(f"- {alerts['parsed']} extracted · {duplicates} duplicate{'s' if duplicates != 1 else ''}"
+                         f" · {non_alerts} non-alert email{'s' if non_alerts != 1 else ''}")
+            if unresolved := alerts["messages"].get("unresolved"):
+                lines.append(f"- {unresolved} alert email{'s' if unresolved != 1 else ''} had no readable ads")
+        lines.append("")
+    pending = pending_alerts(slug, grouped=True)
+    dropped = sl.get("pending_description_dropped", 0)
+    if pending or dropped:
+        lines += [f"## {PENDING_ALERT} ({len(pending)})", ""]
+        if dropped:
+            lines += [f"{dropped} older pending alert {'entry' if dropped == 1 else 'entries'} omitted to limit manual review.", ""]
+        if pending:
+            lines += [f"Save the full ad with `job alerts {slug} describe <key> --file <text-file>`, then run `job triage {slug}`.", ""]
         for j in pending:
             title = re.sub(r"([\\\[\]])", r"\\\1", j["title"])
-            lines.append(f"- [{title}](<{j['url']}>) · {j['company']} · `{j['key']}`")
+            count = f" · ×{j['count']}" if j["count"] > 1 else ""
+            lines.append(f"- [{title}](<{j['url']}>) · {j['company']} · `{j['key']}`{count}")
             if j["teaser"]:
                 lines.append(f"  {j['teaser']}")
         lines.append("")

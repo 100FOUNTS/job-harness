@@ -1733,7 +1733,7 @@ function board() {
   const pending = D.pending_alerts || [];
   const alerts = pending.length ? `<section class="panel"><h2>${esc(t("alerts.read"))}</h2><ul>${pending.map(j => `
     <li><a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
-    ${esc([j.company, j.location].filter(Boolean).join(" · "))}
+    ${esc([j.company, j.location, j.count > 1 ? `×${j.count}` : ""].filter(Boolean).join(" · "))}
     ${j.teaser ? `<div>${esc(j.teaser)}</div>` : ""}
     <div>${esc(j.has_description ? t("alerts.saved") :
       t("alerts.save", {command: `job alerts ${D.slug} describe ${j.key} --file <text-file>`}))}</div></li>`).join("")}</ul></section>` : "";

@@ -19,7 +19,7 @@ import re
 import sqlite3
 from typing import Any, Iterable
 
-from common import cand_dir, read_json
+from common import cand_dir, read_json, today
 
 FIELDS = ("platform", "title", "company", "location", "url", "listed", "salary", "work_type", "classification",
           "search", "teaser", "easy_apply")
@@ -39,9 +39,10 @@ CREATE TABLE IF NOT EXISTS sightings (key TEXT, day TEXT, PRIMARY KEY (key, day)
 CONNECTOR_METHOD = "official-connector"
 CONNECTOR_SOURCES = {"indeed": "Indeed", "jora": "Jora", "workable": "Jobs by Workable"}
 # Verdicts worth judging again even under the same targets: they depended on the day, not on the ad
-TRANSIENT = ("over shortlist cap", "description unavailable", "title does not match any target track (not read")
+TRANSIENT = ("over shortlist cap", "pending description cap", "description unavailable",
+             "title does not match any target track (not read")
 REPOST_SIMILARITY = 0.7          # RPS reposted with a longer company blurb: 0.77; same employer, other role: ≤ 0.65
-TRIAGE_RULES_VERSION = 2         # Give recent rejections one re-judgement when the filter changes.
+TRIAGE_RULES_VERSION = 3         # Give recent rejections one re-judgement when the filter changes.
 
 
 class Connection(sqlite3.Connection):
@@ -149,19 +150,22 @@ def settled(slug: str, targets: dict[str, Any]) -> set[str]:
         return {r["key"] for r in rows if not r["reason"].startswith(TRANSIENT)}
 
 
-def rejudge_candidates(slug: str, targets: dict[str, Any], days: int) -> list[dict[str, Any]]:
-    """Ads last seen in the last `days` days, rejected under other targets or filter rules (except blocked employers), rebuilt as
-    triage input. A requirement or twin rejection is judged again too: the clause rules can change, the stored text stays.
-    Judged again, they are recorded under today's targets: once only."""
+def rejudge_candidates(slug: str, targets: dict[str, Any], days: int, *, day: str | None = None) -> list[dict[str, Any]]:
+    """Rebuild recent rejections under older rules, and email repeats previously rejected for the shortlist cap."""
     from datetime import date, timedelta
-    since = (date.today() - timedelta(days=days)).isoformat()
-    keep = ("company excluded",)
+    from tracker import seen_keys
+
+    day = day or today()
+    since = (date.fromisoformat(day) - timedelta(days=days)).isoformat()
+    tracked = seen_keys(slug)
     with connect(slug) as con:
-        rows = con.execute("SELECT * FROM jobs WHERE verdict='rejected' AND judged_with IS NOT ? AND last_seen >= ?",
-                           (targets_hash(targets), since)).fetchall()
+        rows = con.execute("SELECT * FROM jobs WHERE verdict='rejected' AND "
+                           "((judged_with IS NOT ? AND last_seen >= ?) OR "
+                           "(reason='over shortlist cap' AND email_board IS NOT NULL AND last_seen=? AND first_seen<?))",
+                           (targets_hash(targets), since, day, day)).fetchall()
     out = []
     for r in rows:
-        if (r["reason"] or "").startswith(keep):
+        if (r["reason"] or "").startswith("company excluded") or (r["reason"] == "over shortlist cap" and r["key"] in tracked):
             continue
         out.append(job_from_row(r))
     return out
@@ -198,7 +202,7 @@ def email_boards(slug: str) -> set[str]:
         return {r[0] for r in con.execute("SELECT DISTINCT email_board FROM jobs WHERE email_board IS NOT NULL")}
 
 
-def pending_alerts(slug: str) -> list[dict[str, Any]]:
+def pending_alerts(slug: str, *, grouped: bool = False) -> list[dict[str, Any]]:
     if not (cand_dir(slug) / "jobs.db").is_file():
         return []
     from tracker import seen_keys
@@ -206,7 +210,13 @@ def pending_alerts(slug: str) -> list[dict[str, Any]]:
     tracked = seen_keys(slug)
     with connect(slug, readonly=True) as con:
         rows = con.execute("SELECT * FROM jobs WHERE verdict='pending-description' ORDER BY last_seen DESC, key")
-        return [job_from_row(r) for r in rows if r["key"] not in tracked]
+        jobs = [job_from_row(r) for r in rows if r["key"] not in tracked]
+    if grouped:
+        from triage import pending_alert_entries, pending_alert_groups
+
+        targets = read_json(cand_dir(slug) / "targets.json", {"tracks": []})
+        return pending_alert_entries(pending_alert_groups(jobs, targets))
+    return jobs
 
 
 def save_alert_description(slug: str, key: str, raw: str) -> None:

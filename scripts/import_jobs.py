@@ -12,7 +12,7 @@ from common import cand_dir, list_candidates, read_json, run_dir, save_json
 from jobdb import CONNECTOR_METHOD as METHOD, CONNECTOR_SOURCES as PLATFORMS, EMAIL_FIELDS, pending_alerts, record_seen, settled
 from sources.base import GUARD_MARK, description_item, feed_item, guarded, iso, plain
 import tracker
-from triage import dedupe_key, judge
+from triage import by_description_possible, dedupe_key, judge, title_track
 
 EMPTY = ("", None, [], {})
 
@@ -57,10 +57,11 @@ def normalise(platform, row, *, email=False):
 
         ats = ats_of(url) or {"successfactors": "successfactors", "workday": "workday",
                               "pageup": "pageup"}.get(row["email_board"], "")
+        listed = iso(field("listed"))[:10] or iso(field("posted"))
         return feed_item(
             platform, "", jid, key=f"{platform}:{jid}", source=field("source"), source_method=EMAIL_METHOD,
             search=EMAIL_METHOD, tracks=[], title=title, url=url, company=plain(field("company")),
-            location=plain(field("location")), salary=plain(field("salary")), listed=iso(field("posted")),
+            location=plain(field("location")), salary=plain(field("salary")), listed=listed,
             teaser=guarded(field("snippet"))[:1200],
             **({"apply_route": "external", "apply_ats": ats} if ats else {}),
             **{name: plain(field(name)) for name in EMAIL_FIELDS if name != "unresolved_url"},
@@ -98,6 +99,9 @@ def merge(old, new):
         # Keep provenance on the queued copy even if the other listing has richer metadata.
         origin = old if old.get("email_board") else new
         out.update({k: origin[k] for k in ("source", "source_method", "email_board") if k in origin})
+        # Keep a publication date from discovery when available, otherwise use the latest alert date.
+        out["listed"] = (next((j["listed"] for j in (old, new) if j.get("listed") and not j.get("email_board")), "")
+                         or max(old.get("listed") or "", new.get("listed") or ""))
     return out
 
 
@@ -154,7 +158,7 @@ def merge_discovery(slug, batch, total):
     twins = {}
     for j in existing:
         if j.get("company"):
-            twins.setdefault(dedupe_key(j.get("title") or "", j["company"]), []).append(_place(j.get("location")))
+            twins.setdefault(dedupe_key(j.get("title") or "", j["company"]), []).append(j)
     added = 0
     for key, job in batch.items():
         if key in queued:
@@ -165,13 +169,19 @@ def merge_discovery(slug, batch, total):
             continue
         twin = dedupe_key(job["title"], job["company"])
         place = _place(job["location"])
-        if job["company"] and any(_same_place(place, p) for p in twins.get(twin, [])):
+        matches = [j for j in twins.get(twin, []) if _same_place(place, _place(j.get("location")))]
+        if job["company"] and matches:
             # Triage must see eligibility clauses missing from the shorter copy.
-            if not judge(job, targets)[1].startswith("requirement excluded"):
+            # Keep fallback alert variants for the pending list's group count.
+            groupable = (job.get("email_board") and all(j.get("email_board") and j["key"] in queued for j in matches)
+                         and not title_track(job["title"], targets["tracks"])
+                         and by_description_possible(job["title"], targets, email=True))
+            if not groupable and not judge(job, targets)[1].startswith("requirement excluded"):
                 continue
         queue.append(job)
+        queued[key] = job
         if job["company"]:
-            twins.setdefault(twin, []).append(place)
+            twins.setdefault(twin, []).append(job)
         added += 1
     record_seen(slug, (queued.get(key, job) for key, job in batch.items()), day)
     result["already_known"] = result.get("already_known", 0) + len(batch) - added

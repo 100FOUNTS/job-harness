@@ -7,6 +7,7 @@ import json
 import mailbox
 import re
 import sys
+from collections import Counter
 from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr
@@ -22,6 +23,8 @@ from sources.base import plain
 MAX_EMAIL_BYTES = 512_000
 URL = re.compile(r'https?://[^\s<>"\[\]()]+', re.I)
 POSTED = re.compile(r"^(?:posted(?: on|:)?\s+.+|recently posted|\d+\+?\s+(?:minute|hour|day|week)s? ago)$", re.I)
+SEEK_SECTION = re.compile(r"^jobs you (?:may|might) have missed\b", re.I)
+SEEK_PREFERENCE = re.compile(r"^matches your preferences?\b", re.I)
 NON_ALERT = re.compile(
     r"\b(?:application (?:update|outcome|confirmation|status|received|unsuccessful)|"
     r"(?:confirm(?:ation)? of|responded to|new activity in|thank you for|we received|we have received|"
@@ -317,6 +320,10 @@ def card_jobs(board, rows, body, *, html=False):
             for line in lines:
                 if line.lower() == "logo" or re.search(r"based on your (?:saved search|alert) for", line, re.I):
                     before.clear()
+                elif board == "seek" and SEEK_SECTION.match(line):
+                    before.clear()
+                elif board == "seek" and (SEEK_PREFERENCE.match(line) or (not before and POSTED.fullmatch(line))):
+                    continue
                 elif not re.match(r"^(?:hi\b|we[’']ve found\b|view job recommendations|%%|seek$)", line, re.I):
                     before.append(line)
             continue
@@ -444,6 +451,7 @@ def parse_email(raw):
         text = part_text(message.get_body(("plain",)))
         html = part_text(message.get_body(("html",)))
         board, alert = classify(message, text or html)
+        sent = getattr(message["Date"], "datetime", None)
     except (RecursionError, UnicodeError, ValueError) as exc:
         raise ValueError("invalid RFC822 message") from exc
     if not alert:
@@ -461,6 +469,8 @@ def parse_email(raw):
             jobs = list(link_jobs(board, text_rows(text), text))
     unique = {}
     for job in jobs:
+        if sent:
+            job["listed"] = sent.date().isoformat()
         old = unique.get(job["key"], {})
         old.update({k: v for k, v in job.items() if v and not old.get(k)})
         unique[job["key"]] = old
@@ -468,8 +478,10 @@ def parse_email(raw):
 
 
 def ingest(slug, messages):
+    from common import cand_dir, read_json, run_dir, save_json
     from import_jobs import import_alert_jobs
     from methods import EMAIL_METHOD, effective
+    from visits import _flock
 
     enabled = {row["platform"] for row in effective(slug, "read") if row["id"] == EMAIL_METHOD and row["enabled"]}
     counts, jobs = {}, []
@@ -477,12 +489,21 @@ def ingest(slug, messages):
         parsed = parse_email(raw)
         kind = parsed["kind"]
         if kind == "alert":
-            if parsed["board"] in enabled:
+            if not parsed["jobs"]:
+                kind = "unresolved"
+            elif parsed["board"] in enabled:
                 jobs.extend(parsed["jobs"])
             else:
                 kind = "disabled"
         counts[kind] = counts.get(kind, 0) + 1
-    return {"messages": counts, "parsed": len(jobs), **import_alert_jobs(slug, jobs)}
+    result = {"messages": counts, "parsed": len(jobs), **import_alert_jobs(slug, jobs)}
+    path = run_dir(slug, result["date"]) / "alerts.json"
+    with _flock(cand_dir(slug) / ".discovery.lock"):
+        previous = read_json(path, {})
+        totals = {key: previous.get(key, 0) + result[key] for key in ("parsed", "duplicates", "imported")}
+        message_totals = Counter(previous.get("messages", {})) + Counter(counts)
+        save_json(path.with_suffix(".tmp"), totals | {"messages": dict(message_totals)}).replace(path)
+    return result
 
 
 def supplied_messages(path):

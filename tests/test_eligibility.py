@@ -74,6 +74,39 @@ class TestEligibilityClauses(unittest.TestCase):
                 self.assertIsNone(got[0])
                 self.assertTrue(got[1].startswith("requirement excluded"), got)
 
+    def test_plural_and_alternative_spellings_of_configured_requirements(self):
+        for text in (
+            "Open to Australian citizens only",
+            "Only Australian citizens and permanent residents may apply",
+            "You must hold Australian PR",
+            "Applicants must be citizens of Australia",
+            "Citizens or permanent residents",
+            "Australian citizens or permanent residents",
+            "Applicants must hold Australian permanent residence",
+            "Current security clearances are required",
+            "Australian citizens and permanent visa holders may apply.",
+        ):
+            with self.subTest(text=text):
+                self.assertTrue(verdict("Environmental Officer", text)[1].startswith("requirement excluded"))
+        for text in (
+            "Citizenship or valid work rights are accepted.",
+            "Australian citizens or valid work rights holders may apply.",
+            "Australian citizens, permanent residents and visa holders may apply.",
+            "Australian citizenship is not required.",
+            "Security clearances are not required.",
+            "You must hold Australian PR. Temporary visa holders may be considered for fixed-term roles.",
+            "You will manage Australian PR campaigns for our clients.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(verdict("Environmental Officer", text), ("env", "ok"))
+
+    def test_candidate_exclusions_remain_literal_and_opt_in(self):
+        targets = TARGETS | {"exclude_text": ["rotating roster", "NV1"]}
+        self.assertEqual(verdict("Environmental Officer", "Australian citizens only.", targets), ("env", "ok"))
+        self.assertEqual(verdict("Environmental Officer", "A rotating roster is required.", targets),
+                         (None, "requirement excluded ('rotating roster')"))
+        self.assertIsNone(verdict("Environmental Officer", "Negative Vetting Level 1 is mandatory.", targets)[0])
+
     def test_the_alternative_must_sit_in_the_same_clause(self):
         text = ("Strong attention to detail, not essential: GIS experience desirable. Mentoring of juniors across the team and clients "
                 "and a great culture with plenty of social events for everyone at the company. Australian citizenship is essential for this role")
@@ -161,6 +194,15 @@ class TestYears(unittest.TestCase):
             with self.subTest(years=years):
                 self.assertEqual(verdict("Senior Environmental Officer", f"Requires {years} years of experience."),
                                  (None, f"requires {minimum}+ years (max 5)"))
+
+    def test_large_minimums_and_single_minimums_in_titles(self):
+        from triage import min_years_required
+        self.assertEqual(verdict("Environmental Officer", "Requires 30+ years experience."),
+                         (None, "requires 30+ years (max 5)"))
+        self.assertEqual(verdict("Environmental Officer (10+ years)", ""), (None, "requires 10+ years (max 5)"))
+        self.assertEqual(min_years_required("Requires 50 years of experience."), 50)
+        self.assertIsNone(min_years_required("Requires 51 years of experience."))
+        self.assertIsNone(min_years_required("", title="Environmental Officer (2 years fixed term)"))
 
     def test_description_only_track_keeps_the_years_filter(self):
         targets = TARGETS | {"tracks": [{"id": "env", "title_include": ["environmental"],

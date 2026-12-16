@@ -32,8 +32,35 @@ CONNECTOR = re.compile(r"\b(?:or|and\s*/\s*or)\b|/", re.I)
 NOT_PERMANENT_AFTER = re.compile(r"^\W*(?:\w+\W+){0,5}?(?:permanent(?:ly)?|indefinite(?:ly)?|ongoing)\b", re.I)
 NEGATED = re.compile(r"\b(?:not\s+(?:be\s+)?(?:a\s+)?(?:required|essential|necessary|mandatory|requirement|needed)|no\s+need|"
                      r"(?:does|do|did)\s*n['’]?o?t\s+need|need\s+not|(?:is|are)n['’]t\s+(?:required|essential|necessary)|without\s+the\s+need)\b", re.I)
-CITIZENSHIP_OR_PR = re.compile(r"\b(?:citizen(?:s|ship)?|permanent\s+residen(?:ts?|cy|ce)|(?-i:PR))\b", re.I)
-CLEARANCE_WORD = re.compile(r"\b(?:clearance|vetting|NV\s*[12]|PV|AGSVA)\b", re.I)
+CITIZEN = r"citizen(?:s|ship)?"
+RESIDENCY = r"permanent[\s-]+residen(?:ts?|cy|ce)"
+PR = r"(?-i:PR)"
+NV = r"NV[\s-]*{level}|negative[\s-]+vetting[\s-]+(?:level[\s-]+)?(?:{level}|{word})"
+CITIZENSHIP_OR_PR = re.compile(rf"\b(?:{CITIZEN}|{RESIDENCY}|{PR})\b", re.I)
+CLEARANCE_WORD = re.compile(r"\b(?:clearances?|vetting|NV[\s-]*[12]|PV|AGSVA)\b", re.I)
+
+AU_CITIZEN = rf"(?:Australian\s+{CITIZEN}|{CITIZEN}\s+of\s+Australia)"
+AU_PR = (rf"(?:(?:hold|have|possess)\s+Australian\s+{PR}|Australian\s+{PR}"
+         r"(?=\s+(?:holders?|only|(?:(?:is|are)\s+)?(?:required|mandatory|essential))\b))")
+
+REQUIREMENT_VARIANTS = {
+    **dict.fromkeys(("australian citizen", "australian citizens", "australian citizenship"), AU_CITIZEN),
+    **dict.fromkeys(("permanent resident", "permanent residents", "permanent residency", "permanent residence"),
+                    rf"(?:{RESIDENCY}|{AU_PR})"),
+    "citizenship is required": r"citizenship\s+(?:is\s+)?(?:required|mandatory|essential)",
+    "baseline clearance": r"baseline[\s-]+(?:security[\s-]+)?clearances?",
+    "security clearance": r"security[\s-]+clearances?",
+    "nv1": NV.format(level=1, word="one"),
+    "nv2": NV.format(level=2, word="two"),
+}
+
+
+def requirement_pattern(phrases: list[str]) -> re.Pattern[str] | None:
+    """Expand known eligibility terms only when configured, keeping other exclusions literal."""
+    alternatives = dict.fromkeys(REQUIREMENT_VARIANTS.get(phrase.casefold(), re.escape(phrase)) for phrase in phrases)
+    return re.compile(r"\b(?:" + "|".join(alternatives) + r")\b", re.I) if alternatives else None
+
+
 FIXED_TERM_NOTES = {
     "en": "The ad states a citizenship or permanent residency requirement. Temporary visa holders may be considered for fixed-term roles.",
     "es": "El aviso menciona un requisito de ciudadanía o residencia permanente. Las personas con visa temporal podrían optar a cargos a plazo fijo.",
@@ -46,6 +73,9 @@ FIXED_TERM_CONSIDERATION = re.compile(
     r"(?:be\s+(?:considered|eligible)|apply)\s+for\s+(?:(?:a|an|the|similar|other)\s+)?"
     rf"{TEMPORARY_TERM}(?:\s*(?:/|,|or\b|and\b)\s*{TEMPORARY_TERM})*"
     r"\s+(?:appointments?|opportunities|opportunity|positions?|roles?|jobs?|employment|contracts?)\b", re.I)
+VISA_HOLDERS_INCLUDED = re.compile(r"\band\s+(?:temporary\s+)?(?:work\s+)?visa holders?\s+"
+                                  r"(?:are\s+welcome|(?:may|can)\s+apply)\b"
+                                  r"(?!\s+(?:to|for)\s+(?:other|different|separate|another)\b)", re.I)
 
 
 def fixed_term_opening_after(text: str, pos: int) -> bool:
@@ -97,7 +127,8 @@ def requirement_hit(text: str, ex_text: re.Pattern[str]) -> re.Match[str] | None
     offered with a way in for a temporary visa holder ('Australian citizenship or rights to work in Australia').
     Judged on the clause around the phrase (ads often lose their punctuation), never on the whole ad."""
     for m in ex_text.finditer(text):
-        if is_citizenship_requirement(m.group()) and fixed_term_opening_after(text, m.end()):
+        citizenship = is_citizenship_requirement(m.group())
+        if citizenship and fixed_term_opening_after(text, m.end()):
             continue
         start, end = sentence_span(text, m.start())
         sentence, p = text[start:end], m.start() - start
@@ -105,6 +136,8 @@ def requirement_hit(text: str, ex_text: re.Pattern[str]) -> re.Match[str] | None
         nearby = FIXED_TERM_CONSIDERATION.sub(lambda match: " " * len(match.group()), sentence)
         nearby = nearby[max(0, p - 90):p + len(m.group()) + 140]
         if NEGATED.search(sentence[max(0, p - 60):p + len(m.group()) + 80]) or offers_alternative(nearby):
+            continue
+        if citizenship and VISA_HOLDERS_INCLUDED.search(sentence[m.end() - start:]):
             continue
         return m
     return None

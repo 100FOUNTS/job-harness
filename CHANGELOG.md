@@ -48,6 +48,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Discovery stops a source for the rest of the run after a challenge page, and pasted links never fetch paths a source's policy excludes.
 
 ### Fixed
+- Triage recognises plurals and common variants of configured citizenship, permanent residency and clearance exclusions while allowing explicit work-rights alternatives and fixed-term openings.
+- Triage reads experience requirements up to 50 years and parenthetical minimums such as `(10+ years)` in titles.
+- SEEK alert headers leave job-card fields aligned. Email dates place alerts in recency order, and repeat alerts can put ads back into triage after a shortlist-cap rejection.
+- Pending alert descriptions require specific title evidence for fallback matches, group similar titles by employer and cap the oldest fallback entries while retaining title matches.
+- Daily reports include alert extraction, duplicate and non-alert email totals, and identify alerts with no readable ads.
 - Triage keeps ads that pair a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles. The shortlist, package summary and panel flag the opening, and the ranking deducts 10 points.
 - Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
 - Experience ranges in ads use their lower bound, including titles ending in ranges such as `5–10+ years`.
