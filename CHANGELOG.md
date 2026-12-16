@@ -7,6 +7,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 ## [Unreleased]
 
 ### Added
+- Review Jobs by Workable profile and application JSON via `job workable` or the corresponding read-only MCP tools. Compare profiles with master CVs and propose tracker changes with Workable connector evidence for approval.
 - `job doctor` warns when employer reference data is missing or when the WGEA and sponsor snapshots are out of date. It also checks locally imported sponsor lists, which take priority over the shipped lists.
 - `job sources <slug> [--days N] [--json]` reports ad coverage, exclusive and shared shortlisted groups, and application outcomes by platform.
 - `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.

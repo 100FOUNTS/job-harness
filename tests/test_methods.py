@@ -50,7 +50,7 @@ class TestMethods(Base):
         self.assertEqual({r["platform"] for r in rows if r["risk"] == "ip"},
                          {"seek", "linkedin", "wagov", "dayforce", "ethicaljobs", "gumtree"})   # account-free: on, real risk shown
         for row in rows:
-            self.assertEqual(row["enabled"], row["capability"] == "read")
+            self.assertEqual(row["enabled"], row["capability"] == "read" or row["id"] == "connector")
             self.assertIn(row["capability"], methods.CAPABILITIES)
             if row["risk"] == "none":
                 self.assertTrue(row["permitted"])
@@ -60,6 +60,25 @@ class TestMethods(Base):
         self.assertTrue(easy["implemented"] and easy["needs_account"])
         self.assertFalse(easy["permitted"])
         self.assertEqual((easy["reason"], easy["risk"]), ("unsigned", "account"))
+
+    def test_workable_connector_methods(self):
+        def workable():
+            return {r["capability"]: r for r in methods.effective("ana") if r["platform"] == "workable"}
+
+        rows = workable()
+        self.assertEqual(set(rows), {"read", "profile", "applications"})
+        self.assertEqual(rows["read"]["id"], "api")
+        self.assertFalse(rows["read"]["needs_account"])
+        for cap in ("profile", "applications"):
+            row = rows[cap]
+            self.assertEqual(row["id"], "connector")
+            self.assertEqual(row["label"], "Jobs by Workable connector (your account)")
+            self.assertEqual(row["reason"], "permitted")
+            self.assertIsNone(row["approval"])
+            self.assertTrue(row["enabled"] and row["permitted"] and row["needs_account"])
+        self.configure({"workable": {"profile": False, "applications": "connector"}})
+        self.assertFalse(workable()["profile"]["enabled"])
+        self.assertTrue(workable()["applications"]["enabled"])
 
     def test_validation(self):
         for value, error in [({"other": {}}, "platform"), ({"seek": {"read": True}}, "method"),

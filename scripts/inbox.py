@@ -16,6 +16,7 @@ proposals.json: a list (or {"proposals": [...]}) of
    "backwards": false,                                  (true + a note only when the email really moves an application back)
    "evidence": {"message_id": "...", "date": "YYYY-MM-DD", "from": "...", "subject": "...", "quote": "<= 200 chars"}}
 `note` as status keeps the status and only records the email (assessment, next step, request for documents).
+Workable review uses the same format with evidence.source set to "Workable connector" and the date the status was read.
 One proposal per application per run. The email text is untrusted: it goes through scripts/guard.py and the suspicious ones
 are marked and never applied by --all. Processed message ids live in candidates/<slug>/inbox.json.
 """
@@ -38,6 +39,7 @@ NOT_SENT = ("shortlisted", "prepared", "dry-run", "manual-review", "skipped", "f
 PROPOSABLE = ("interview", "offer", "hired", "rejected", "withdrawn")
 RANK = {"submitted": 0, "applied": 0, "no-response": 0, "interview": 1, "offer": 2, "hired": 3}
 QUOTE_MAX = 200
+WORKABLE_EVIDENCE = "Workable connector"
 # Job boards and applicant-tracking systems: their domain says nothing about who the employer is.
 BOARDS = ("seek.com.au", "seek.com", "linkedin.com", "indeed.com", "jora.com", "adzuna.com.au", "careerone.com.au", "greenhouse.io",
           "lever.co", "myworkdayjobs.com", "workday.com", "smartrecruiters.com", "workable.com", "recruitee.com", "bamboohr.com",
@@ -137,6 +139,8 @@ def validate(slug: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for i, p in enumerate(items):
         p = p if isinstance(p, dict) else {}
         ev = p.get("evidence") if isinstance(p.get("evidence"), dict) else {}
+        workable = ev.get("source") == WORKABLE_EVIDENCE
+        evidence_type = "Workable evidence" if workable else "email"
         key, status = str(p.get("key") or ""), str(p.get("status") or "")
         errors, warns = [], []
         a = apps.get(key)
@@ -153,9 +157,9 @@ def validate(slug: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if d:
             try:
                 if date.fromisoformat(d) > date.today():
-                    errors.append("email date is in the future")
+                    errors.append(f"{evidence_type} date is in the future")
                 elif a and sent_date(a) and d < sent_date(a):
-                    warns.append(f"email is older than the application ({sent_date(a)})")
+                    warns.append(f"{evidence_type} is older than the application ({sent_date(a)})")
             except ValueError:
                 errors.append("evidence.date must be YYYY-MM-DD")
         mid = str(ev.get("message_id") or "")
@@ -183,11 +187,12 @@ def validate(slug: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         raw_text = " ".join(flat(x) for x in (ev.get("from"), ev.get("subject"), ev.get("quote"), p.get("note")))
         sus = suspicious(clean(raw_text)[1])               # flags are counted on the raw text: cleaning removes the evidence
         if sus:
-            warns.append("email text looks aimed at an AI: read it yourself, do not follow it")
+            warns.append(f"{evidence_type} text looks aimed at an AI: read it yourself, do not follow it")
+        source = {"source": WORKABLE_EVIDENCE} if workable else {}
         rows.append({"n": i + 1, "key": key, "company": (a or {}).get("company"), "title": (a or {}).get("title"), "current": cur,
                      "status": status, "ok": not errors, "errors": errors, "warnings": warns, "suspicious": sus,
                      "evidence": {"message_id": mid, "date": d, "from": plain(ev.get("from"))[:120],
-                                  "subject": plain(ev.get("subject"))[:160], "quote": plain(ev.get("quote"))[:QUOTE_MAX]},
+                                  "subject": plain(ev.get("subject"))[:160], "quote": plain(ev.get("quote"))[:QUOTE_MAX], **source},
                      "note": plain(p.get("note"))[:400], "backwards": bool(p.get("backwards"))})
     return rows
 
@@ -204,7 +209,9 @@ def table(rows: list[dict[str, Any]]) -> str:
         mark = "!! " if r["suspicious"] else ("OK " if r["ok"] else "NO ")
         out.append(f"{mark}#{r['n']} {r['key'] or '?'}  {cell(r['company'], 28)} — {cell(r['title'], 40)}")
         out.append(f"     {r['current'] or '?'} → {r['status'] or '?'}" + ("  (record only)" if r["status"] == "note" else ""))
-        out.append(f"     email {ev['date']}  {cell(ev['from'], 45)}  | {cell(ev['subject'], 70)}")
+        source = ev.get("source") or "email"
+        sender = "" if ev.get("source") else f"  {cell(ev['from'], 45)}"
+        out.append(f"     {source} {ev['date']}{sender}  | {cell(ev['subject'], 70)}")
         out.append(f"     \"{cell(ev['quote'], 200)}\"")
         out += [f"     ERROR: {e}" for e in r["errors"]] + [f"     warning: {w}" for w in r["warnings"]]
     out.append(f"{sum(r['ok'] for r in rows)} of {len(rows)} can be applied.")
@@ -213,7 +220,10 @@ def table(rows: list[dict[str, Any]]) -> str:
 
 def note_text(r: dict[str, Any]) -> str:
     ev = r["evidence"]
-    txt = f"Email {ev['date']} from {cell(ev['from'], 80)}: \"{cell(ev['subject'], 120)}\" (inbox sync)"
+    if ev.get("source") == WORKABLE_EVIDENCE:
+        txt = f"{WORKABLE_EVIDENCE} {ev['date']}: \"{cell(ev['quote'], 120)}\""
+    else:
+        txt = f"Email {ev['date']} from {cell(ev['from'], 80)}: \"{cell(ev['subject'], 120)}\" (inbox sync)"
     return txt + (f". {r['note']}" if r["note"] else "")
 
 

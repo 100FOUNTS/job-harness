@@ -79,6 +79,25 @@ class TestMCPServer(unittest.TestCase):
         self.call("import_jobs", platform="seek", jobs=[row], expect_error=True)
         self.call("import_jobs", platform="jora", jobs=[{}], expect_error=True)
 
+    def test_workable_account_reviews_are_read_only_and_size_limited(self):
+        names = {"workable_profile_review", "workable_applications_review"}
+        tools = self.rpc("tools/list")["result"]["tools"]
+        self.assertEqual({tool["name"] for tool in tools if tool["name"] in names and tool["annotations"]["readOnlyHint"]}, names)
+        tracker_file = self.candidate / "tracker.json"
+        before = tracker_file.read_bytes()
+        result = self.call("workable_profile_review", payload='{"profile":{"headline":"Engineer"}}')
+        self.assertEqual(result["source"], "Workable connector")
+        result = self.call("workable_applications_review", payload={"applications": [
+            {"company": "Example", "jobTitle": "Engineer", "stage": "Interview"},
+            {"company": "Other", "jobTitle": "Analyst", "status": "Applied"},
+        ]})
+        self.assertEqual(result["proposals"][0]["key"], "one")
+        self.assertFalse(result["validation"][0]["ok"])
+        self.assertEqual(result["additions"][0]["title"], "Analyst")
+        for name in names:
+            self.assertIn("200000 bytes", self.call(name, payload={"ignored": "é" * 100_000}, expect_error=True))
+        self.assertEqual(tracker_file.read_bytes(), before)
+
     def test_protocol(self):
         for version in ("2024-11-05", "2025-03-26", "2025-06-18", "future"):
             result = self.rpc("initialize", {"protocolVersion": version, "clientInfo": {"name": "Test"}})["result"]
@@ -96,7 +115,7 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(browser_tools, {f"browser_{action}" for action in (
             "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
         )})
-        self.assertEqual(len(names - browser_tools), 19)
+        self.assertEqual(len(names - browser_tools), 21)
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
             self.assertFalse(tool["annotations"]["destructiveHint"])
