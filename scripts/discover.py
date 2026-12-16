@@ -1,7 +1,7 @@
 """Discover new jobs from the candidate's saved searches, without a browser and without the LLM.
 
 Each search names its `platform`; the portal code lives in scripts/sources/ (one small module per portal, see
-docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, adzuna and the company feeds greenhouse, lever, workable,
+docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, ntgov, adzuna and the company feeds greenhouse, lever, workable,
 smartrecruiters, ashby. A handful of requests per day, spaced out, like a person opening their alerts.
 
   job discover <slug> [--max-age-days 3] [--dry]
@@ -48,6 +48,10 @@ def linkedin_detail(job_id: str) -> str:
 
 def wagov_detail(job_id: str) -> str:
     return detail("wagov", job_id)
+
+
+def ntgov_detail(job_id: str) -> str:
+    return detail("ntgov", job_id)
 
 
 def alive(key: str) -> tuple[bool | None, str | None]:

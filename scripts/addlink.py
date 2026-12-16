@@ -5,8 +5,8 @@ it on the board like any discovered job.
   (the panel's "Paste a job link" box calls add_link() the same way)
 
 What it does, in order:
-  1. Reads the ad. SEEK, LinkedIn and WA Government URLs go through discover's own readers (same key format,
-     seek:<id>, linkedin:<id>, wagov:<slug>). Any other URL is fetched like a browser would (normal user agent, no login,
+  1. Reads the ad. SEEK, LinkedIn, WA and NT Government URLs go through discover's own readers (same key format,
+     seek:<id>, linkedin:<id>, wagov:<slug>, ntgov:<id>). Any other URL is fetched like a browser would (normal user agent, no login,
      no captcha or anti-bot workarounds): schema.org JobPosting JSON-LD first, then <title>/og: tags and the visible text.
      If the page cannot be read (blocked, 4xx, login wall) it says so and asks for the ad text instead (--text-file, or
      the panel's "paste the ad text" box). Pasted text never touches the network. Key for other links: link:<sha1(url)[:12]>.
@@ -86,7 +86,7 @@ def _private_host(host: str) -> bool:
 
 
 def recognise(url: str) -> tuple[str, str] | None:
-    """('seek'|'linkedin'|'wagov', id) for the ad pages discover knows, else None."""
+    """('seek'|'linkedin'|'wagov'|'ntgov', id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
@@ -96,6 +96,9 @@ def recognise(url: str) -> tuple[str, str] | None:
         m = re.match(r"/jobs/view/(?:[^/?#]*-)?(\d{5,})", path)
         q = re.search(r"(?:^|&)currentJobId=(\d{5,})", u.query)
         return ("linkedin", (m or q).group(1)) if (m or q) else None
+    if host == "jobs.nt.gov.au" and path.lower() == "/home/jobdetails":
+        jid = urllib.parse.parse_qs(u.query).get("rtfId", [""])[0]
+        return ("ntgov", jid) if re.fullmatch(r"[0-9]+", jid) else None
     if host == "jobs.wa.gov.au" or host.endswith(".jobs.wa.gov.au"):
         m = re.match(r"/jobs/([\w-]+)/?$", path)
         return ("wagov", m.group(1)) if m and m.group(1) != "search" else None
@@ -104,6 +107,7 @@ def recognise(url: str) -> tuple[str, str] | None:
 
 def canonical(platform: str, jid: str) -> str:
     return {"seek": f"https://www.seek.com.au/job/{jid}", "linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
+            "ntgov": f"https://jobs.nt.gov.au/Home/JobDetails?rtfId={jid}",
             "wagov": f"https://search.jobs.wa.gov.au/jobs/{jid}"}[platform]
 
 
@@ -131,14 +135,30 @@ def _unescape_html(s: str) -> str:
     return html.unescape(s) if "&lt;" in s and "<" not in s else s       # some sites escape the markup inside the JSON
 
 
+def _check_generic(url: str) -> None:
+    host = urllib.parse.unquote(urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
+    if _private_host(host) or host == "jobs.nt.gov.au":
+        raise AdError("Use the direct job details link or paste the ad text.", need_text=True)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_generic(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_reader = urllib.request.build_opener(_SafeRedirect())
+
+
 def fetch_html(url: str) -> str:
+    _check_generic(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml",
                                                "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _reader.open(req, timeout=20) as r:
             final = r.geturl() if hasattr(r, "geturl") else url
-            if final and _private_host((urllib.parse.urlsplit(final).hostname or "").lower()):
-                raise AdError("That link redirects to an address on your own network.")
+            if final:
+                _check_generic(final)
             raw = r.read(MAX_BYTES + 1)
             charset = (r.headers.get_content_charset() if hasattr(r.headers, "get_content_charset") else None) or "utf-8"
     except AdError:
@@ -305,6 +325,14 @@ def from_linkedin(jid: str) -> dict[str, Any]:
             "location": grab("topcard__flavor--bullet"), "description": desc, "listed": today(), "closes": "", "salary": ""}
 
 
+def from_ntgov(jid: str) -> dict[str, Any]:
+    from sources import ntgov
+    job = next((j for j in ntgov.search({}, 0) if j.get("id") == jid), None)
+    if not job or not (desc := ntgov.detail(jid)):
+        raise AdError("NT Government Jobs did not show me that ad. Paste the text of the ad instead.", need_text=True)
+    return job | {"description": desc}
+
+
 def from_wagov(jid: str) -> dict[str, Any]:
     import discover
     from sources import wagov
@@ -330,10 +358,12 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
     if (text or "").strip():                                  # the person gave the text: no network at all
         job = from_text(text, title, company)
     elif rec:
-        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov}[rec[0]](rec[1])
+        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov, "ntgov": from_ntgov}[rec[0]](rec[1])
         from prepare import GUARD_MARK
         job["warn"] = GUARD_MARK in job["description"]
     else:
+        if urllib.parse.urlsplit(url).hostname == "jobs.nt.gov.au":
+            raise AdError("Paste the NT Government job details link or the ad text.", need_text=True)
         job = from_page(url, fetch_html(url))
     if title.strip():
         job["title"] = title.strip()

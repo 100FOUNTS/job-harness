@@ -14,7 +14,8 @@ El [README](README.md) es la versión corta. Esta página detalla cada función.
 
 ## La corrida diaria
 Todos los días, a la hora que elijas, el harness:
-1. **busca** ofertas nuevas en tus búsquedas guardadas (el JSON de búsqueda de SEEK, las páginas públicas de LinkedIn, WA Government Jobs). Lo hace sin navegador, sin iniciar sesión y sin IA.
+1. **busca** ofertas nuevas en tus búsquedas guardadas (el JSON de búsqueda de SEEK, las páginas públicas de LinkedIn, WA Government Jobs, NT Government Jobs). Lo hace sin navegador, sin iniciar sesión y sin IA.
+   Para NT, añade `{"platform":"ntgov","keywords":"officer","location":"Darwin"}` a `searches`. La ubicación es opcional. Se leen el objetivo y la ficha pública, sin descargar adjuntos. Para postular, revisa si el aviso pide una cuenta de eRecruit, un correo a la agencia o visitar la página del programa.
 2. **filtra** según tus reglas: títulos objetivo, nivel, años pedidos, requisitos de ciudadanía o habilitación y ubicación. Los títulos calzan con pequeñas variaciones ("web developer" también encuentra "Web/UI Developer"). Si un título es demasiado genérico, lee el aviso y lo deja si nombra tus habilidades principales.
 3. **ordena** por **calce** (tus palabras clave en el aviso) más **probabilidad** (nivel del título, años pedidos, áreas que no son la tuya, credenciales o licencias que te faltan, lugares preferidos). Puedes subir o bajar una línea completa o algunos títulos.
 4. **prepara** hasta 15 ofertas: un CV y una carta para cada una (docx y PDF), revisados para que no tengan cifras inventadas ni rompan tus reglas.

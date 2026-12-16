@@ -14,7 +14,8 @@ The [README](../README.md) gives the short version. This page has the details of
 
 ## The daily run
 Every day, at the hour you choose, the harness:
-1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs). It uses no browser, no login and no AI.
+1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs, NT Government Jobs). It uses no browser, no login and no AI.
+   For NT, add `{"platform":"ntgov","keywords":"officer","location":"Darwin"}` to `searches`. Location is optional. Discovery reads the objective and public job details and skips attachments. Check the ad for an eRecruit sign-in, an agency email or a program page.
 2. **filters** them by your rules: target titles, seniority, years asked, citizenship or clearance requirements and location. Titles match with small variations ("web developer" also finds "Web/UI Developer"). When a title is too generic, it reads the ad and keeps it if it names your core skills.
 3. **ranks** them by **fit** (your keywords found in the ad) plus **odds** (title level, years asked, fields you are not in, credentials or licences you lack, preferred places). You can move a whole track, or some titles, down or up.
 4. **prepares** up to 15 jobs: a CV and cover letter for each (docx and PDF), checked for invented figures and rule breaks.
