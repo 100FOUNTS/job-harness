@@ -7,16 +7,16 @@ arguments: [slug]
 
 # Daily cycle — candidate **$slug**
 
-This is the agent-driven cycle (modes `dry-run`/`live`, with Claude in Chrome). The default daily schedule (mode `prepare`) does not use it: that run is scripts only (no AI, no browser) and ends with the package for the person to apply from. Under the plugin the command is `/job-harness:job-daily`.
+This is the agent-driven cycle (Chrome dry-run/live, scheduled MCP Easy Apply in easy/full). The default daily schedule (mode `prepare`) does not use it: that run is scripts only (no AI, no browser) and ends with the package for the person to apply from. Under the plugin the command is `/job-harness:job-daily`.
 
 **Reaching the harness.** If the `job` MCP tools are available (in Claude Code: `mcp__job__*`; the server is `job mcp`), use them first: each step below names the tool, then the shell command for developer mode / Claude Code. A step with no tool says so: run the command only if you have a shell, otherwise tell the person what is needed and carry on with the rest.
 
-The engine that runs this cycle is the person's choice (`JOB_ENGINE`: `claude` or `codex`; `job schedule` and `scripts/run_daily.py` launch it). The agent mode defaults to guided. The owner can opt in locally with `job settings set agent_mode developer`. Codex, and Claude in guided mode, have only the `job mcp` tools: no shell, no sub-agents, no browser. There, do steps 0, 1b, 2 and 5 yourself, write drafts with `propose_cv`, record outcomes with `track_set`, and put every step that needs a shell or a browser in the report as `manual-review`/"for the person", never skipped silently.
+The engine that runs this cycle is the person's choice (`JOB_ENGINE`: `claude` or `codex`; `job schedule` and `scripts/run_daily.py` launch it). The agent mode defaults to guided. The owner can opt in locally with `job settings set agent_mode developer`. Codex, and Claude in guided mode, have only the `job mcp` tools: no shell, no sub-agents, no Chrome extension. There, do steps 0, 1b, 2, 4 (MCP only) and 5 yourself, write drafts with `propose_cv`, record outcomes with `track_set`, and put every step that needs a shell or a browser in the report as `manual-review`/"for the person", never skipped silently.
 
 Run unattended. No questions to the user: anything uncertain becomes `manual-review` with a reason. Stay cheap: scripts do data, you only judge and write.
 
 ## 0. Preflight
-1. The `status` tool (developer mode: `job status $slug --json`) → `mode`, `go_live`, `quota`. **Effective mode = live only if mode is live AND go_live is true**; otherwise dry-run.
+1. The `status` tool (developer mode: `job status $slug --json`) → `mode`, `go_live`, `quota`. **Chrome effective mode = live only if mode is live AND go_live is true**; otherwise dry-run.
 2. If `candidates/$slug/STOP` exists (try `read_file` on it, which fails when it is missing; with a shell, look for the file) → write the report and stop.
 
 ## 1. Data (scripts, no LLM)
@@ -38,7 +38,9 @@ If `ok` is false: give the problems back to the writer once; still failing → `
 Success → `job track $slug set <key> prepared --cv <pdf> --letter <pdf>` (`track_set` with status `prepared` when only the tool is available).
 
 ## 4. Apply (agent `form-filler`, browser) — one job at a time
-Claude Code with Claude in Chrome: the sub-agent. Any other engine, or no Chrome: there is no browser here; do not try to drive one or log in anywhere. Mark each ready job `manual-review` with the note "apply yourself: <url>" (`track_set`) and list them in the report; the person applies and records the outcome (the panel, or `track_set`).
+For LinkedIn Easy Apply use the job MCP browser tools yourself. Open the tracked URL with its key. Check contact details, use `browser_typeahead`, verify textareas and untick employer/headline changes. Use only approved answers. Missing or ambiguous answers require `manual-review`. Stop and hand login, CAPTCHA, anti-bot or verification prompts to the person. Only `browser_submit` may send, in scheduled easy/full with signed `riesgo-linkedin-easy-apply`, intact go-live, quota and a one-time permit for this prepared job. Otherwise stop at review. Jobs prepared during this run have no permit yet. Leave them prepared for the next schedule. Keep the harness's recorded outcome and never retry an uncertain send.
+
+For other forms use the Claude in Chrome sub-agent. With neither browser available, do not try to drive one or log in anywhere. Mark each ready job `manual-review` with the note "apply yourself: <url>" (`track_set`) and list them in the report; the person applies and records the outcome (the panel, or `track_set`).
 Pass: the job URL, the PDFs, `answers.json`, `intake.json`, and the effective mode.
 - Before the first job (developer mode / Claude Code: no `job mcp` tool for this yet): `job routes $slug --hosts` and put the sites it lists in the report's "allow these in Chrome" line (Claude in Chrome asks per site; a refused site stops that job half way). `job answer $slug gaps` lists the common questions with no answer yet: every one of them stops a form that asks it (the `pending_questions` tool lists the questions waiting for the person; ask a new one with `ask_person`).
 - Order: ready jobs first (`job routes $slug --queue`: `ready_to_fill`), then `to_probe` (the form-filler clicks Apply and records the gate). A host already known as `login` is not probed again: the job goes to the login queue.

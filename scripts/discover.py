@@ -15,7 +15,10 @@ import json
 import os
 import random
 import re
+import sys
 import time
+
+import methods
 from typing import Any
 
 import sources
@@ -67,7 +70,15 @@ TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
 def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
-    pending = [(track["id"], s) for track in targets["tracks"] for s in track["searches"]]
+    disabled = {r["platform"]: r for r in methods.effective(slug, "read") if not r["enabled"]}
+    pending = []
+    for track in targets["tracks"]:
+        for search in track["searches"]:
+            row = disabled.get(search.get("platform"))
+            if row:
+                print(f"Skipping {row['platform']}.read {row['id']}: disabled ({row['reason']})", file=sys.stderr)
+            else:
+                pending.append((track["id"], search))
     errors, retried = [], []
     for rnd in range(len(RETRY_WAITS) + 1):
         if rnd:

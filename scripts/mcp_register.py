@@ -91,7 +91,8 @@ def codex_config(old, remove):
     if foreign:
         raise ValueError("A foreign [mcp_servers.job] already exists. Remove or rename it first.")
     block = (f"{START}\n[mcp_servers.job]\ncommand = {json.dumps(COMMAND[0], ensure_ascii=False)}\n"
-             f"args = {json.dumps(COMMAND[1:], ensure_ascii=False)}\nstartup_timeout_sec = 15\n{END}\n")
+             f"args = {json.dumps(COMMAND[1:], ensure_ascii=False)}\nstartup_timeout_sec = 15\n"
+             f"env_vars = ['HARNESS_LINKEDIN_RUN', 'HARNESS_LINKEDIN_PERMITS']\n{END}\n")
     newline = "\r\n" if "\r\n" in old else "\n"
     block = block.replace("\n", newline)
     if blocks:

@@ -39,6 +39,8 @@ Then the `coverage` tool (developer mode: `job coverage $slug <package>/<dir>/ta
 The tailored PDFs replace the generic ones in `<dir>/` (move the generic ones to `<dir>/generic/` first; nothing is deleted). Save the reviewer's employer notes to `<dir>/tailored/employer.md` (used by `/job-interview`).
 `track_set` with status `prepared` and the note "tailored (writer + reviewer)" (developer mode: `job track $slug set <key> prepared --cv <pdf> --letter <pdf> --note "tailored (writer + reviewer)"`, which also records the PDF paths).
 
+For LinkedIn Easy Apply, `prepared` leaves submission to the gated scheduled run. Never submit during tailoring.
+
 ## 7. Report
 One line per job: company, role, coverage before → after, what the reviewer changed. Lessons → `job learn log --kind harness --area docs` (no tool yet: developer mode, or tell the person).
 

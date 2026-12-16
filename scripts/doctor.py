@@ -16,6 +16,7 @@ import urllib.request
 from pathlib import Path
 
 import pdftext
+import methods
 import sources
 from common import UA, apply_tools_dir, plugin_mode, setting, tools_dir
 
@@ -151,6 +152,9 @@ def show(r: dict) -> int:
         note = "" if x["configured"] else f"\n      not configured: {x['setup'] or 'see docs/ADDING-A-SOURCE.md'}"
         print(f"  {mark(x['configured'], True)} {x['name']} [{'any country' if x['country'] == '*' else x['country']}] {x['description']}{note}")
     print()
+    for slug, rows in r.get("methods", {}).items():
+        print(f"Access methods ({slug})")
+        methods.show(rows)
     bad = sum(not ok for ok, _, _ in required)
     print("Ready to prepare applications" if not bad else f"{bad} thing{'s' if bad > 1 else ''} to fix first")
     return bad
@@ -158,9 +162,13 @@ def show(r: dict) -> int:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("slug", nargs="?")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args()
+    from common import list_candidates
     r = gather()
+    slugs = [a.slug] if a.slug else list_candidates()
+    r["methods"] = {s: methods.effective(s) for s in slugs} or {"defaults": methods.effective()}
     if a.json:
         print(json.dumps(r, indent=2))
     else:

@@ -12,6 +12,8 @@ scripts/sources/
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
 
+See [access methods / métodos de acceso](METHODS.md) for per-person settings. The registry defaults new public feeds to a permitted `read` method named `api`. Declare a module-level `METHODS` list for a different adapter, using the fields in `scripts/methods.py`. Keep one method per capability and a unique ID per platform. The central portal declarations take precedence and are sealed with the sending code.
+
 ## The interface
 
 A source module defines:

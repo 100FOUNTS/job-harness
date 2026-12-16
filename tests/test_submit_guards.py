@@ -16,13 +16,21 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_core import Base  # noqa: E402
 
 
+def accept_seek_risk(slug):
+    import passphrase
+    from gates import request, sign_with_passphrase
+
+    password = "correct horse battery"
+    passphrase.atomic_file(passphrase.password_file(), json.dumps(passphrase.hash_password(password)).encode())
+    sign_with_passphrase(slug, request(slug, "riesgo-seek-quick-apply", [], "risk"), password, "panel")
+
+
 def go_live(slug="ana", mode="easy"):
     from gates import request, sign_with_passphrase
-    import passphrase
     from state import default_state, save_state, set_mode
     save_state(slug, default_state(slug))
     password = "correct horse battery"
-    passphrase.atomic_file(passphrase.password_file(), json.dumps(passphrase.hash_password(password)).encode())
+    accept_seek_risk(slug)
     sign_with_passphrase(slug, request(slug, "go-live", ["intake.json"], "go"), password, "terminal")
     set_mode(slug, mode)
 

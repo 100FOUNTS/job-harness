@@ -382,7 +382,10 @@ class TestNodeCalls(Base):
             self.assertEqual(env["JOB_NODE_MODULES"], str(self.data / "tools/node_modules"))
 
     def test_apply_script_gets_the_apply_modules(self):
+        from test_submit_guards import accept_seek_risk
         self.plugin()
+        self.candidate()
+        accept_seek_risk("ana")
         captured = {}
 
         def run(cmd, **kw):

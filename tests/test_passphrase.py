@@ -155,6 +155,8 @@ class TestPassphrase(Base):
 
     def test_apply_agent_falls_back_unless_owner_opted_out(self):
         self.set_phrase()
+        risk = gates.request("ana", "riesgo-seek-quick-apply", [], "risk")
+        gates.sign_with_passphrase("ana", risk, PHRASE, "panel")
         gates.sign_with_passphrase("ana", self.request(), PHRASE, "terminal")
         state.save_state("ana", state.default_state("ana"))
         state.set_mode("ana", "easy")
@@ -173,10 +175,12 @@ class TestPassphrase(Base):
 
         with patch("apply.origin", return_value="agent"), patch("apply.load", return_value=[job]), \
                 patch("apply.apply_routes", return_value={}), patch("apply.profile_dir", return_value=self.tmp), \
-                patch("apply.set_status"), patch("apply.subprocess.run", side_effect=run_node) as runner, \
+                patch("apply.set_status"), patch("apply.record_dispatch") as dispatch, \
+                patch("apply.subprocess.run", side_effect=run_node) as runner, \
                 patch("sys.stdout", new_callable=io.StringIO) as out:
             apply.apply("ana", False)
             self.assertIn("Dry-run:", out.getvalue())
+            dispatch.assert_not_called()
             self.assertEqual(runner.call_args.args[0][6], "dry")
             with patch.dict(os.environ, JOB_HUMAN_SIGN=""):
                 gid = self.request()
@@ -184,6 +188,7 @@ class TestPassphrase(Base):
                 self.assertTrue(gates.valid_approval("ana", "go-live")[0])
                 apply.apply("ana", False)
             self.assertEqual(runner.call_args.args[0][6], "submit")
+            dispatch.assert_called_once_with("ana", "seek:1")           # the permit was spent at the click gate
 
     def panel_request(self, path, *, body=None, peer="127.0.0.1", token=True, lan=False, remote=False):
         handler = panel.Handler.__new__(panel.Handler)
@@ -200,6 +205,32 @@ class TestPassphrase(Base):
             (handler.do_GET if body is None else handler.do_POST)()
             code, payload = response.call_args.args[:2]
         return code, payload
+
+    def test_panel_requests_and_signs_risk_locally(self):
+        self.set_phrase()
+        body = {"slug": "ana", "type": "riesgo-seek-quick-apply"}
+        for kwargs in ({"remote": True}, {"lan": True}, {"token": False}):
+            self.assertEqual(self.panel_request("/request-risk", body=body, **kwargs)[0], 403)
+        self.assertEqual(self.panel_request("/request-risk", body=body | {"type": "go-live"})[0], 400)
+        code, payload = self.panel_request("/request-risk", body=body)
+        self.assertEqual(code, 200)
+        self.assertFalse(gates.valid_approval("ana", body["type"])[0])
+        signing = {"slug": "ana", "id": json.loads(payload)["id"], "passphrase": PHRASE}
+        self.assertEqual(self.panel_request("/sign", body=signing)[0], 200)
+        self.assertTrue(gates.valid_approval("ana", body["type"])[0])
+
+    def test_panel_rejects_a_risk_approval_only_with_the_passphrase(self):
+        self.set_phrase()
+        body = {"slug": "ana", "type": "riesgo-seek-quick-apply"}
+        gid = json.loads(self.panel_request("/request-risk", body=body)[1])["id"]
+        decline = {"slug": "ana", "id": gid, "note": "No"}
+        self.assertEqual(self.panel_request("/reject", body=decline)[0], 403)                 # no passphrase: refused
+        self.assertEqual(self.panel_request("/reject", body=decline | {"passphrase": "wrong"})[0], 403)
+        self.assertEqual(self.panel_request("/reject", body=decline | {"passphrase": 7})[0], 403)
+        self.assertEqual(gates.find("ana", gid)["status"], "pending")
+        self.assertEqual(self.panel_request("/reject", body=decline | {"passphrase": PHRASE})[0], 200)
+        done = gates.find("ana", gid)
+        self.assertEqual((done["status"], done["rejected"]["by"], done["rejected"]["via"]), ("rejected", "human", "panel"))
 
     def test_panel_sign_requires_loopback_mode_token_and_passphrase(self):
         self.set_phrase()

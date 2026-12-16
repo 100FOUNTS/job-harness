@@ -118,14 +118,49 @@ def shell_writes(cmd: str) -> str:
     return ""
 
 
-def live_allowed() -> bool:
+def active_candidate() -> str:
+    """The person this session works for: JOB_ACTIVE_CANDIDATE (set by the scheduled runner for its agent), else the
+    only candidate there is. With several candidates and no marker it is unknown, and the answer is '' (fail closed)."""
     try:
         from common import list_candidates
+        names = list_candidates()
+        wanted = os.environ.get("JOB_ACTIVE_CANDIDATE", "").strip()
+        if wanted:
+            return wanted if wanted in names else ""
+        return names[0] if len(names) == 1 else ""
+    except Exception:
+        return ""
+
+
+def live_allowed() -> bool:
+    """Is a send allowed for the ACTIVE candidate? Another person's live mode or go-live never counts."""
+    try:
         from gates import valid_approval
         from state import load_state
-        return any(load_state(s)["mode"] == "live" and valid_approval(s, "go-live")[0] for s in list_candidates())
+        slug = active_candidate()
+        return bool(slug) and load_state(slug)["mode"] == "live" and valid_approval(slug, "go-live")[0]
     except Exception:
         return False
+
+
+LINKEDIN_TARGET = re.compile(r"linkedin|licdn\.com|easy apply|solicitud sencilla", re.I)
+
+
+def strings(value) -> list[str]:
+    """Every string anywhere in a tool input: text, URLs and nested batch actions alike."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [t for v in value.values() for t in strings(v)]
+    if isinstance(value, (list, tuple)):
+        return [t for v in value for t in strings(v)]
+    return []
+
+
+def targets_linkedin(inp: dict, texts: str) -> bool:
+    """LinkedIn is named by the action text OR by any URL or field in the call (a click on an open LinkedIn tab may say
+    nothing but "Submit"). The page itself is not visible here, so an unnamed click is judged by the other rules."""
+    return bool(LINKEDIN_TARGET.search(texts) or any(LINKEDIN_TARGET.search(t) for t in strings(inp)))
 
 
 def browser_texts(tool: str, inp: dict) -> list[str]:
@@ -213,6 +248,8 @@ def main() -> None:
         texts = " | ".join(browser_texts(tool, inp))
         if DELETE_UI.search(texts):
             block("The harness never deletes anything in the person's accounts. Tell the user what to delete instead.")
+        if targets_linkedin(inp, texts) and (SUBMIT.search(texts) or re.search(r"enviar solicitud", texts, re.I)):
+            block("Stop at LinkedIn review. Only browser_submit may send during the person's scheduled run.")
         if SUBMIT.search(texts) and not live_allowed():
             block("Dry-run: do not submit. Leave the form filled, record `job track <slug> set <key> dry-run`, "
                   "and move on. Submitting needs mode live with a signed go-live approval.")

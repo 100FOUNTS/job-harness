@@ -108,10 +108,24 @@ def write_launcher(name: str) -> Path:
     return f
 
 
+MASK_TOKEN = False       # --print must never show the scheduler token (an agent can run it)
+
+
+def scheduled_flags(slug: str, runner: str, scheduled: bool) -> list[str]:
+    """`--scheduled <token>` for the agent runner the OS scheduler starts. The token is created in the private folder
+    when the person installs the schedule (see apply.schedule_token). Without one the run is simply not scheduled."""
+    if not (scheduled and runner == "agent"):
+        return []
+    import apply
+    token = "<scheduler-token>" if MASK_TOKEN else apply.schedule_token(slug)
+    return ["--scheduled", token] if token else []
+
+
 def run_argv(slug: str, runner: str, with_env: bool = False, scheduled: bool = False) -> list[str]:
     """Our own interpreter + runner; Task Scheduler has no environment, so JOB_* travel as --env arguments.
     scheduled + plugin: the launcher in the data folder instead (the code path changes with every plugin update)."""
     env = [x for k, v in sorted(job_env().items()) if k.startswith("JOB_") for x in ("--env", f"{k}={v}")] if with_env else []
+    env += scheduled_flags(slug, runner, scheduled)
     if scheduled and plugin_mode():
         return [str(launcher_path(osutil.os_name())), *(["--agent"] if runner == "agent" else []), slug, *env]
     return [*osutil.python(), str(runner_py(runner)), slug, *env]
@@ -190,6 +204,7 @@ def package_hint(slug: str) -> str:
 def plist(slug: str, hour: int, minute: int, runner: str = "prepare") -> str:
     script = ROOT / ("scripts/run_prepare.sh" if runner == "prepare" else "scripts/run_daily.sh")
     args = f"<string>/bin/zsh</string><string>{script}</string><string>{slug}</string>"
+    args += "".join(f"<string>{x}</string>" for x in scheduled_flags(slug, runner, True))
     if plugin_mode():
         args = "".join(f"<string>{x}</string>" for x in ["/bin/sh", *run_argv(slug, runner, scheduled=True)])
     return f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -206,6 +221,11 @@ def plist(slug: str, hour: int, minute: int, runner: str = "prepare") -> str:
 
 
 def install(a: argparse.Namespace, name: str) -> None:
+    global MASK_TOKEN
+    MASK_TOKEN = bool(a.print)
+    if a.runner == "agent" and not a.print:
+        import apply
+        apply.schedule_token(a.slug, create=True)
     pl = plan_install(a.slug, a.hour, a.minute, a.runner, name)
     if a.print:
         for path, text in pl["files"].items():

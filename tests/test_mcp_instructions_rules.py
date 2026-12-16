@@ -22,13 +22,19 @@ KEYWORDS = {
         ("request an approval", "never sign"),
         ("only the person signs", "panel"),
     ),
-    "You do not submit applications.": (("mcp", "never submit", "applications directly"),),
+    "Never submit directly.": (("mcp", "never submit", "applications directly"),),
     "Reply in the person's language.": (("answer", "user", "language"),),
     "Open the panel with job panel.": (("job panel", "local board"),),
-    "Use the browser_ tools for forms; LinkedIn is read-only; submitting only works inside the person's scheduled run.": (
+    "Use the browser_ tools for forms and only browser_submit with a scheduled-run permit for this job, go-live and quota.": (
         ("browser_", "forms"),
-        ("linkedin", "read-only"),
-        ("browser_submit", "scheduled-run permit"),
+        ("browser_submit", "scheduled-run permit", "this job", "go-live", "quota"),
+    ),
+    "LinkedIn is read-only except tracked Easy Apply forms.": (("linkedin", "read-only except tracked easy apply"),),
+    "For LinkedIn stop at review unless the person signed riesgo-linkedin-easy-apply.": (
+        ("stop at review", "person signed", "riesgo-linkedin-easy-apply"),
+    ),
+    "Hand login, CAPTCHA, anti-bot and verification prompts back to the person.": (
+        ("login", "captcha", "anti-bot", "verification", "person"),
     ),
 }
 

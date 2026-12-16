@@ -264,7 +264,7 @@ The hook uses pattern matching. It stops mistakes and casual workarounds, not de
 ## Limitations
 - **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, Australian work-rights questions.
 - **Sites change.** When SEEK, LinkedIn or WA Government Jobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is deliberately not scripted. The default run only reads public search results.
+- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is off by default. [Scheduled sends](docs/METHODS.md) require your signed risk consent and go-live. The default run only reads public search results.
 - **Ranking is scoring, not prediction.** It orders the list; you decide. Read every ad before applying: SEEK sometimes shortens an ad and drops its eligibility paragraph.
 - **External application systems** (Workday, PageUp, ...) usually need an account, so they are left to you.
 - **The schedule** only runs while the computer is on. macOS and systemd catch up on wake.
