@@ -63,13 +63,13 @@ class ReachoutTests(unittest.TestCase):
 
     def test_message_and_ledger(self):
         path = reachout.draft("sam", "one", today=self.day)
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         self.assertTrue(text.startswith("To: Jo@Westco.com.au\nSubject: Enquiry about Surveyor\n"))
         self.assertIn("Sam Lee", text)
         self.assertLessEqual(len(text.split()), 150)
         self.assertNotRegex(text.lower(), "visa|work rights|sponsor|attach|experience")
         self.assertTrue(lint.lint("sam", path, "letter")["ok"])
-        rows = json.loads((path.parent / "ledger.json").read_text())
+        rows = json.loads((path.parent / "ledger.json").read_text(encoding="utf-8"))
         self.assertEqual(rows, [{"date": "2026-01-01", "employer": "WESTCO", "key": "one",
                                  "email": "Jo@Westco.com.au", "file": path.name}])
 
@@ -81,12 +81,12 @@ class ReachoutTests(unittest.TestCase):
                 reachout.draft("sam", key, email)
         self.assertFalse((self.root / "packages").exists())
         self.cli("reachout", "--job", "one", "--contact", "jobs@westco.com.au")
-        self.assertIn("To: jobs@westco.com.au", next(self.root.rglob("*.md")).read_text())
+        self.assertIn("To: jobs@westco.com.au", next(self.root.rglob("*.md")).read_text(encoding="utf-8"))
 
     def test_master_name_wins_with_warning(self):
         self.cv.write_text(json.dumps({"name": "Samuel Lee"}))
         with patch("sys.stderr", new_callable=io.StringIO) as stderr:
-            text = reachout.draft("sam", "one").read_text()
+            text = reachout.draft("sam", "one").read_text(encoding="utf-8")
         self.assertIn("Warning", stderr.getvalue())
         self.assertTrue(text.endswith("Samuel Lee\n"))
         self.assertNotIn("Sam Lee", text)
@@ -109,7 +109,7 @@ class ReachoutTests(unittest.TestCase):
         path = reachout.draft("sam", "one", today=self.day)
         with self.assertRaisesRegex(ValueError, "30 days"):
             reachout.draft("sam", "two", today=self.day + timedelta(days=29))
-        self.assertEqual(len(json.loads((path.parent / "ledger.json").read_text())), 1)
+        self.assertEqual(len(json.loads((path.parent / "ledger.json").read_text(encoding="utf-8"))), 1)
         self.assertTrue(reachout.draft("sam", "two", today=self.day + timedelta(days=30)).exists())
 
     def test_weekly_window(self):

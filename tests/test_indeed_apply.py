@@ -221,7 +221,7 @@ class TestIndeedChromium(IndeedBase):
 
     def test_offline_application_never_clicks_review_buttons(self):
         file = self.tmp / "indeed-fixture.html"
-        sections = {name: (FIXTURES / f"{name}.html").read_text() for name in ("resume", "questions", "review")}
+        sections = {name: (FIXTURES / f"{name}.html").read_text(encoding="utf-8") for name in ("resume", "questions", "review")}
         file.write_text("""<!doctype html><main></main><script>
 const steps = """ + json.dumps(sections) + """;
 const container = document.querySelector('main');

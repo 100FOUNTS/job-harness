@@ -15,12 +15,12 @@ from triage import assign_track
 
 class WorkingHoliday(unittest.TestCase):
     def setUp(self):
-        self.track = json.loads((ROOT / "templates/presets/working_holiday.json").read_text())
+        self.track = json.loads((ROOT / "templates/presets/working_holiday.json").read_text(encoding="utf-8"))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / "ana/targets.json"
         self.path.parent.mkdir()
-        self.targets = json.loads((ROOT / "templates/candidate/targets.json").read_text())
+        self.targets = json.loads((ROOT / "templates/candidate/targets.json").read_text(encoding="utf-8"))
         self.targets["tracks"][0]["cv"] = "docs/custom.json"
         self.path.write_text(json.dumps(self.targets))
 
@@ -55,7 +55,7 @@ class WorkingHoliday(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(list(self.path.parent.iterdir()), [self.path])
         self.assertEqual(self.cli("--apply"), preview)
-        result = json.loads(self.path.read_text())
+        result = json.loads(self.path.read_text(encoding="utf-8"))
         added = result["tracks"].pop()
         self.assertEqual(result, self.targets)
         self.assertEqual(added["cv"], "docs/custom.json")
@@ -76,7 +76,7 @@ class WorkingHoliday(unittest.TestCase):
                 for key in ("cv", "letter"):
                     self.assertIn(f"Warning: missing inherited {key}: {primary[key]}", warnings)
                 self.assertNotIn("cv_pdf", warnings)
-        self.assertEqual(len(json.loads(self.path.read_text())["tracks"]), len(self.targets["tracks"]) + 1)
+        self.assertEqual(len(json.loads(self.path.read_text(encoding="utf-8"))["tracks"]), len(self.targets["tracks"]) + 1)
 
     def test_preserve_customised_track(self):
         self.targets["tracks"].append({"id": "working-holiday", "searches": []})

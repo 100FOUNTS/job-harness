@@ -173,7 +173,7 @@ console.log(JSON.stringify(ctx.out));
     def test_launcher_records_its_interpreter_in_the_permit_and_does_not_forward_job_python(self):
         from apply import create_permit, permit_path
         token = create_permit("ana")
-        self.assertEqual(json.loads(permit_path("ana", token).read_text())["python"], sys.executable)
+        self.assertEqual(json.loads(permit_path("ana", token).read_text(encoding="utf-8"))["python"], sys.executable)
         source = (ROOT / "apply/apply_seek.js").read_text(encoding="utf-8")
         self.assertNotIn("JOB_PYTHON", source)
         self.assertNotIn('"python3"', source)

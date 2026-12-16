@@ -123,7 +123,7 @@ class TestSessionCompare(Base):
         self.assertEqual(merged["tracks"][0]["searches"], self.targets["tracks"][0]["searches"] + [addition["search"]])
         self.assertEqual(merged["tracks"][1], self.targets["tracks"][1])
         self.assertEqual(merged["priority"], self.targets["priority"])
-        self.assertEqual(json.loads((self.d / "targets.json").read_text()), self.targets)
+        self.assertEqual(json.loads((self.d / "targets.json").read_text(encoding="utf-8")), self.targets)
 
     def test_linkedin_filters_retained_and_ambiguous_track_left_open(self):
         page = fixture("linkedin_alerts")

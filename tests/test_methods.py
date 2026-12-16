@@ -287,7 +287,7 @@ class TestMethods(Base):
             self.assertEqual(self.seek()["reason"], "legacy")
         # The command line without an interactive terminal (an agent's shell) is refused too.
         run = subprocess.run([sys.executable, str(ROOT / "scripts/gates.py"), "ana", "reject", pending, "--note", "x"],
-                             capture_output=True, encoding="utf-8", stdin=subprocess.DEVNULL, env=os.environ.copy())
+                             capture_output=True, encoding="utf-8", input="", timeout=60, env=os.environ.copy())   # a closed pipe is never a terminal (NUL can count as one on Windows)
         self.assertNotEqual(run.returncode, 0)
         self.assertIn("Only the person", run.stderr)
         self.assertEqual(gates.find("ana", pending)["status"], "pending")
@@ -408,7 +408,7 @@ class TestMethods(Base):
         self.assertIn("disabled — settings", text.getvalue())
         self.configure({"unknown": {}})
         self.assertIn("unknown platform", panel.approvals_data("ana", True)["methods_error"])
-        html = (ROOT / "templates/panel.html").read_text()
+        html = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
         for key in ("title", "session", "profile", "alerts", "warning", "request", "enabled", "disabled", "unsigned", "legacy", "settings",
                     "signed", "public", "permitted", "unimplemented", "ip", "account", "none"):
             self.assertRegex(html, rf'"methods\.{key}": \["[^"]+", "[^"]+"\]')

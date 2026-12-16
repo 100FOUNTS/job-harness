@@ -79,7 +79,7 @@ class EvidenceTests(Base):
     def test_panel_detail_and_bilingual_rendering(self):
         self.insert(1, "Visa sponsorship available.")
         tracker.add("ana", self.job)
-        page = (ROOT / "templates/panel.html").read_text()
+        page = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
         self.assertIn("esc(j.sponsor_evidence[k])", page)
         for lang, headings in ev.HEADINGS.items():
             detail = panel.detail("ana", "seek:1", lang)
@@ -106,9 +106,9 @@ class EvidenceTests(Base):
         self.assertNotIn("sponsor", before)
         folder = self.tmp / item["dir"]
         self.assertEqual((folder / "Ana_Resume.pdf").read_bytes(), b"fictional CV")
-        self.assertNotIn("sponsor", (folder / "letter.json").read_text())
+        self.assertNotIn("sponsor", (folder / "letter.json").read_text(encoding="utf-8"))
         for path in (folder / "README.md", self.tmp / "SUMMARY.md", self.tmp / "index.html"):
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
             self.assertIn("2025-01-15", text)
             self.assertIn("Visa sponsorship available", text)
             self.assertNotIn("<b>analysts", text)
@@ -119,8 +119,8 @@ class EvidenceTests(Base):
         inputs = review.inputs("ana", item["key"], folder, write=True)
         self.assertTrue({"ad", "cv", "letter"} <= inputs.keys())
         for path in inputs.values():
-            self.assertNotIn("2025-01-15", path.read_text())
-            self.assertNotIn("sponsor_evidence", path.read_text())
+            self.assertNotIn("2025-01-15", path.read_text(encoding="utf-8"))
+            self.assertNotIn("sponsor_evidence", path.read_text(encoding="utf-8"))
 
     def test_fixed_term_note_is_visible_in_triage_package_and_panel_only(self):
         cv_summary = "Analyst experienced in monitoring and audits."
@@ -158,15 +158,15 @@ class EvidenceTests(Base):
                     items = prepare.prepare("ana", 10)
                 self.assertEqual([item["key"] for item in items], [plain["key"], flagged["key"]])
                 pkg = prepare.package_dir("ana")
-                self.assertIn("Temporary visa holders may be considered", (pkg / "SUMMARY.md").read_text())
+                self.assertIn("Temporary visa holders may be considered", (pkg / "SUMMARY.md").read_text(encoding="utf-8"))
                 for lang, fragment in (("en", "Temporary visa holders may be considered"),
                                        ("es", "con visa temporal podrían optar")):
                     self.assertIn(fragment, panel.detail("ana", flagged["key"], lang)["fixed_term_eligibility"])
-                self.assertIn("esc(j.fixed_term_eligibility)", (ROOT / "templates/panel.html").read_text())
+                self.assertIn("esc(j.fixed_term_eligibility)", (ROOT / "templates/panel.html").read_text(encoding="utf-8"))
                 folder = pkg / items[1]["dir"]
                 form_answer = decide("ana", "Tell us about yourself", "textarea", [])["answer"]
                 self.assertIn(cv_summary.rstrip("."), form_answer)
-                cv = next(folder.glob("*_Resume.pdf")).read_text()
+                cv = next(folder.glob("*_Resume.pdf")).read_text(encoding="utf-8")
                 self.assertEqual(cv, cv_summary)
-                for output in (cv, (folder / "letter.json").read_text(), form_answer):
+                for output in (cv, (folder / "letter.json").read_text(encoding="utf-8"), form_answer):
                     self.assertNotRegex(output.lower(), r"visa|work(?:ing)? rights|sponsor|citizen|residen")

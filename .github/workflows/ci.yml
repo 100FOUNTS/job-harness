@@ -7,6 +7,7 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15            # a normal run takes 2 to 4 minutes; a hung test must fail, not hold a runner for hours
     strategy:
       fail-fast: false
       matrix:
