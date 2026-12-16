@@ -180,9 +180,16 @@ def suggest(targets: dict, profile: dict | None = None) -> list[dict]:
 if __name__ == "__main__":
     import argparse
     import json
+    from alerts import SOURCE_ALIASES, suggest as suggest_alerts
     from common import cand_dir, read_json
 
     parser = argparse.ArgumentParser(prog="job sources-suggest", description=__doc__)
     parser.add_argument("slug")
-    folder = cand_dir(parser.parse_args().slug)
-    print(json.dumps(suggest(read_json(folder / "targets.json"), read_json(folder / "intake.json", {})), indent=2))
+    slug = parser.parse_args().slug
+    folder = cand_dir(slug)
+    recommendations = suggest(read_json(folder / "targets.json"), read_json(folder / "intake.json", {}))
+    alert_setup = {row["platform"]: row["setup"] for row in suggest_alerts(slug, recommendations)}
+    for row in recommendations:
+        if setup := alert_setup.get(SOURCE_ALIASES.get(row["source"], row["source"])):
+            row["email_alert"] = setup
+    print(json.dumps(recommendations, indent=2))

@@ -7,6 +7,9 @@
   job doctor [slug] [--json]                   what this machine can run, and how to fix what is missing
   job new <slug> --name "..."                  create a candidate
   job discover <slug>                          new jobs from the saved searches (no browser, no LLM)
+  job alerts <slug> ingest --file <eml|mbox>    import email alerts (also --dir <folder>)
+  job alerts <slug> suggest                    suggest job-alert subscriptions for your targets
+  job alerts <slug> describe <key> --file <txt> add the full text for a pending job
   job sources-suggest <slug>                   suggest niche sources without changing targets
   job suggest <slug> list|clear [phrase]       title words the filter could accept, learnt from your rescues
   job triage <slug>                            deterministic pre-filter → shortlist.json
@@ -97,7 +100,7 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py",
           "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py",
           "track-preset": "track_preset.py", "sources-suggest": "source_suggest.py",
-          "sponsor-history": "sponsor_history.py", "import": "import_jobs.py", "methods": "methods.py",
+          "sponsor-history": "sponsor_history.py", "import": "import_jobs.py", "alerts": "alerts.py", "methods": "methods.py",
           "network": "network.py"}
 
 

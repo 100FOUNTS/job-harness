@@ -1,0 +1,8 @@
+From: alerts@au.jora.com
+To: reader@example.test
+Subject: Your job alert
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<a href="https://au.jora.com/job/Data-Analyst-aaaabbbbccccdddd">Data Analyst</a><a href="https://not-a-board.example.test/jora/job/123">Decoy</a><a href="https://au.indeed.com/jobs?q=Data">Search page</a>

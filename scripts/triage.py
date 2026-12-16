@@ -27,7 +27,7 @@ import time
 from typing import Any
 
 from common import cand_dir, keep_previous, read_json, run_dir, save_json
-from jobdb import descriptions, record_triage, rejudge_candidates, requirement_rejects
+from jobdb import descriptions, pending_alerts, record_triage, rejudge_candidates, requirement_rejects
 from sponsorship import requirement_hit, sentence_at
 
 
@@ -218,6 +218,7 @@ def record_routes(slug: str, short: list[dict[str, Any]]) -> None:
 
 
 def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> dict[str, Any]:
+    import methods
     import sources
     readers = {n: (m.detail, getattr(m, "DETAIL_DELAY", (0.8, 1.8))) for n, m in sources.REGISTRY.items() if sources.has(n, "detail")}
     from blocklist import with_blocklist
@@ -226,10 +227,24 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     if rejudge_days:                                            # targets changed: recent ads rejected under the old ones
         have = {j["key"] for j in jobs}
         jobs += [j for j in rejudge_candidates(slug, targets, rejudge_days) if j["key"] not in have]
+    pending_by_key = {j["key"]: j for j in pending_alerts(slug)}
+    queued = {j["key"] for j in jobs}
+    for j in jobs:
+        if prior := pending_by_key.get(j["key"]):
+            j.update({k: v for k, v in prior.items() if v and not j.get(k)})
+    jobs += [j for k, j in pending_by_key.items() if k not in queued and j["description"]]
     known = descriptions(slug, [j["key"] for j in jobs])        # fetched on an earlier day: no second request
     for j in jobs:
         j["description"] = j.get("description") or known.get(j["key"], "")
-    short, rejected = [], []
+    short, rejected, pending = [], [], []
+    disabled = set()
+    if any(j.get("email_board") for j in jobs):
+        disabled = {r["platform"] for r in methods.effective(slug, "read")
+                    if r["id"] != methods.EMAIL_METHOD and not r["enabled"]}
+
+    def can_read(j):
+        return (j["platform"] in readers and not j.get("unresolved_url")
+                and (not j.get("email_board") or j["platform"] not in disabled))
 
     def reject(j: dict[str, Any], why: str) -> None:
         r = {"key": j["key"], "title": j.get("title"), "company": j.get("company"), "reason": why}
@@ -253,23 +268,35 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     direct, maybes = [], []
     for j in sorted(jobs, key=lambda x: x.get("listed", ""), reverse=True):
         track, why = judge(j, targets)
-        if (not track and why.startswith("title does not match") and not j.get("description")
-                and j["platform"] in readers and by_description_possible(j.get("title", ""), targets)):
+        if (j.get("email_board") and (j.get("unresolved_url") or j["platform"] in disabled)
+                and not j.get("apply_route")):
+            j["apply_route"] = "unknown"
+        if (not track and why.startswith("title does not match") and not j["description"]
+                and (can_read(j) or j.get("email_board"))
+                and (by_description_possible(j["title"], targets)
+                     or (j.get("email_board") and j["title"] == f"Job {j['id']}"))):
             maybes.append(j)
         else:
             direct.append((j, track, why))
     for j, track, why in direct:                                # titles that already match a track: no reading budget
-        if track and len(short) < max_n:
-            if not j.get("description") and j["platform"] in readers:
-                track, why = read(j)
-            if track:
-                short.append(j | {"track": track}); continue
+        if track:
+            if len(short) < max_n:
+                if not j["description"] and can_read(j):
+                    track, why = read(j)
+                if track and (j["description"] or not j.get("email_board")):
+                    short.append(j | {"track": track})
+                    continue
+            if j.get("email_board") and (not j["description"] or (track and j["key"] in pending_by_key)):
+                pending.append(j)
+                continue
         reject(j, why if not track else "over shortlist cap")
     # Generic titles whose ad might still qualify: most promising first, within the daily reading budget
     budget = targets.get("max_detail_fetches", 60)
     maybes.sort(key=lambda x: hits(ad_text(x), targets, words=True), reverse=True)     # stable: recency breaks ties
     for j in maybes:
-        if len(short) >= max_n:
+        if j.get("email_board") and (not can_read(j) or len(short) >= max_n or budget <= 0):
+            pending.append(j)
+        elif len(short) >= max_n:
             reject(j, "title does not match any target track")
         elif budget <= 0:
             reject(j, "title does not match any target track (not read: daily reading budget)")
@@ -278,6 +305,8 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
             track, why = read(j)
             if track:
                 short.append(j | {"track": track})
+            elif j.get("email_board") and not j["description"]:
+                pending.append(j)
             else:
                 reject(j, why)
     # The same ad on the other platform can be shorter (SEEK often drops the eligibility paragraph LinkedIn keeps):
@@ -293,7 +322,9 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
         rejected.append({"key": j["key"], "title": j.get("title"), "company": j.get("company"),
                          "reason": "twin ad " + barred[dedupe_key(j.get("title", ""), j.get("company", ""))]})
     out = {"shortlist": short, "rejected": rejected}
-    record_triage(slug, jobs, short, rejected, targets)
+    if pending:
+        out["pending_description"] = pending
+    record_triage(slug, jobs, short, rejected, targets, pending)
     record_routes(slug, short)
     keep_previous(run_dir(slug, day) / "shortlist.json")
     save_json(run_dir(slug, day) / "shortlist.json", out)
@@ -311,7 +342,8 @@ def main() -> None:
     for x in r["rejected"]:
         k = x["reason"].split(" (")[0].split(" '")[0]
         reasons[k] = reasons.get(k, 0) + 1
-    print(json.dumps({"shortlist": len(r["shortlist"]), "rejected": len(r["rejected"]), "reasons": reasons,
+    print(json.dumps({"shortlist": len(r["shortlist"]), "rejected": len(r["rejected"]),
+                      "pending_description": len(r.get("pending_description", [])), "reasons": reasons,
                       "shortlisted": [f"{j['track']}: {j['title']} — {j.get('company', '')}" for j in r["shortlist"]]},
                      ensure_ascii=False, indent=2))
 

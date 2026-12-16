@@ -7,6 +7,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 ## [Unreleased]
 
 ### Added
+- Import job-alert emails through `job alerts ingest` or `import_alert_email`. The report counts ads by board and the panel shows alerts awaiting a full description. `job alerts suggest` lists subscriptions for the candidate’s targets.
 - `job doctor` warns when employer reference data is missing or when the WGEA and sponsor snapshots are out of date. It also checks locally imported sponsor lists, which take priority over the shipped lists.
 - `job sources <slug> [--days N] [--json]` reports ad coverage, exclusive and shared shortlisted groups, and application outcomes by platform.
 - `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.

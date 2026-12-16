@@ -69,8 +69,10 @@ def normalise_url(url: str) -> str:
     host = u.hostname.lower()
     if _private_host(host):
         raise AdError("That address is on your own computer or network, not a job ad on the web.")
-    query = urllib.parse.urlencode([(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True)
-                                    if not TRACKING.match(k)])
+    params = urllib.parse.parse_qsl(u.query, keep_blank_values=True)
+    jobs2web = any(k.lower() == "utm_source" and v.lower() == "j2wemail" for k, v in params)
+    query = urllib.parse.urlencode([(k, v) for k, v in params if not TRACKING.match(k)
+                                    and not (jobs2web and k.lower() == "from" and v.lower() == "email")])
     port = f":{u.port}" if u.port else ""
     return urllib.parse.urlunsplit((u.scheme, host + port, u.path or "/", query, ""))
 

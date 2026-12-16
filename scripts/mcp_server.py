@@ -94,6 +94,13 @@ def import_jobs(slug, platform, jobs):
     return connector.import_jobs(slug, platform, jobs)
 
 
+@tool("Import one RFC822 job-alert email (up to 512,000 UTF-8 bytes) into discovery. Reads supplied text only.",
+      "slug raw", write=True, raw={"type": "string", "maxLength": 512_000})
+def import_alert_email(slug, raw):
+    from alerts import ingest
+    return ingest(slug, [raw])
+
+
 @tool("List tracked applications and their status.", "slug", status=STRING,
       limit={"type": "integer", "minimum": 1})
 def list_jobs(slug, status=None, limit=200):

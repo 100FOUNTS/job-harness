@@ -1,4 +1,4 @@
-"""Candidate access policy. One current adapter per platform and capability."""
+"""Candidate access policy for read, profile, alerts and apply methods."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,9 @@ import sources
 from common import cand_dir, read_json
 
 CAPABILITIES = ("read", "profile", "alerts", "apply")
+EMAIL_METHOD = "email-alerts"
+EMAIL_PLATFORMS = ("seek", "linkedin", "indeed", "jora", "wagov", "nsw", "tas", "apsjobs", "ethicaljobs",
+                   "gumtree", "workday", "successfactors", "backpacker", "pageup", "eightfold")
 
 
 def method(capability, key, label, *, needs_account=False, permitted=True, implemented=True):
@@ -33,9 +36,12 @@ PORTALS = {
 
 
 def catalog():
-    for platform in sources.names():
-        rows = PORTALS.get(platform) or getattr(sources.get(platform), "METHODS", None) or [
-            method("read", "api", "Public jobs API")]
+    registered = sources.names()
+    for platform in dict.fromkeys((*registered, *EMAIL_PLATFORMS)):
+        rows = list(PORTALS.get(platform) or getattr(sources.get(platform), "METHODS", None) or (
+            [method("read", "api", "Public jobs API")] if platform in registered else []))
+        if platform in EMAIL_PLATFORMS:
+            rows.append(method("read", EMAIL_METHOD, "Email alerts", needs_account=True))
         for row in rows:
             approval = f"riesgo-{platform}-{row['id']}" if row["needs_account"] and not row["permitted"] else None
             yield dict(row, platform=platform, approval=approval)
@@ -51,18 +57,21 @@ def settings(slug):
         raise SystemExit(f"methods.json: {exc}") from exc
     if not isinstance(data, dict):
         raise SystemExit("methods.json: expected a platform object")
-    known = {(r["platform"], r["capability"]): r["id"] for r in catalog()}
+    known = {}
+    for row in catalog():
+        known.setdefault((row["platform"], row["capability"]), []).append(row["id"])
     for platform, choices in data.items():
-        if platform not in sources.names():
+        if not any(p == platform for p, _ in known):
             raise SystemExit(f"methods.json: unknown platform {platform}")
         if not isinstance(choices, dict):
             raise SystemExit(f"methods.json: expected capability object for {platform}")
         for capability, choice in choices.items():
-            key = known.get((platform, capability))
-            if not key:
+            keys = known.get((platform, capability))
+            if not keys:
                 raise SystemExit(f"methods.json: unknown or unavailable capability {platform}.{capability}")
-            if choice is not False and choice != key:
-                raise SystemExit(f"methods.json: unknown method {platform}.{capability}={choice!r}, expected {key} or false")
+            if choice is not False and choice not in keys:
+                raise SystemExit(f"methods.json: unknown method {platform}.{capability}={choice!r}, "
+                                 f"expected {' or '.join(keys)} or false")
     return data
 
 
@@ -79,6 +88,8 @@ def effective(slug=None, capability=None):
         if not row["implemented"]:
             reason = "unimplemented"
         elif choice is False:
+            reason = "settings"
+        elif choice and choice != row["id"]:
             reason = "settings"
         elif not approval:
             reason = "permitted" if row["permitted"] else "public"

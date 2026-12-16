@@ -96,7 +96,8 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(browser_tools, {f"browser_{action}" for action in (
             "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
         )})
-        self.assertEqual(len(names - browser_tools), 19)
+        self.assertIn("import_alert_email", names)
+        self.assertEqual(len(names - browser_tools), 20)
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
             self.assertFalse(tool["annotations"]["destructiveHint"])
