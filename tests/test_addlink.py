@@ -150,7 +150,7 @@ class ExtractionTests(unittest.TestCase):
         def ok(req, timeout=None):
             seen["ua"], seen["timeout"], seen["data"] = req.get_header("User-agent"), timeout, req.data
             return Resp(b"<html>hi</html>")
-        with unittest.mock.patch("urllib.request.urlopen", ok):
+        with unittest.mock.patch("addlink._reader.open", ok):
             self.assertEqual(addlink.fetch_html("https://x.test/j"), "<html>hi</html>")
         self.assertIn("Mozilla", seen["ua"])
         self.assertIsNone(seen["data"])
@@ -158,7 +158,7 @@ class ExtractionTests(unittest.TestCase):
         for code in (403, 429, 404):
             def blocked(req, timeout=None, code=code):
                 raise urllib.error.HTTPError(req.full_url, code, "x", {}, io.BytesIO())
-            with unittest.mock.patch("urllib.request.urlopen", blocked):
+            with unittest.mock.patch("addlink._reader.open", blocked):
                 with self.assertRaises(addlink.AdError) as c:
                     addlink.fetch_html("https://x.test/j")
             self.assertTrue(c.exception.need_text)
@@ -166,7 +166,7 @@ class ExtractionTests(unittest.TestCase):
 
     def test_a_redirect_to_the_local_network_is_refused(self):
         import addlink
-        with unittest.mock.patch("urllib.request.urlopen", lambda req, timeout=None: Resp(b"x", url="http://192.168.0.1/")):
+        with unittest.mock.patch("addlink._reader.open", lambda req, timeout=None: Resp(b"x", url="http://192.168.0.1/")):
             with self.assertRaises(addlink.AdError):
                 addlink.fetch_html("https://x.test/j")
 
@@ -284,7 +284,7 @@ class AddLinkTests(Base):
         import addlink
         from tracker import load
         text = "Junior Software Engineer\n" + LONG
-        with unittest.mock.patch("urllib.request.urlopen", side_effect=AssertionError("no network")), \
+        with unittest.mock.patch("addlink._reader.open", side_effect=AssertionError("no network")), \
              unittest.mock.patch("prepare.build_one", fake_build):
             r = addlink.add_link("ana", "https://careers.acme.com.au/jobs/9", text=text, company="Acme")
         self.assertEqual((r["ok"], r["title"], r["company"]), (True, "Junior Software Engineer", "Acme"))
@@ -306,7 +306,7 @@ class AddLinkTests(Base):
     def test_blocked_page_changes_nothing_and_says_to_paste(self):
         import addlink
         from tracker import load
-        with unittest.mock.patch("urllib.request.urlopen",
+        with unittest.mock.patch("addlink._reader.open",
                                  side_effect=urllib.error.HTTPError("https://x.test", 403, "no", {}, io.BytesIO())):
             r = addlink.add_link("ana", "https://x.test/job")
         self.assertEqual((r["ok"], r["need_text"]), (False, True))

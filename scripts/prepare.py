@@ -419,6 +419,9 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     ranked = ranked[:max(0, max_n - len(out))]            # --max is per day: a second run only tops the package up
     live = []
     for sc, j in ranked:                                  # never build a package for an ad that has already closed
+        if j["platform"] == "gumtree":
+            from sources import gumtree
+            gumtree.remember(j["id"], j["url"])
         state, closes = alive(j["key"])
         time.sleep(random.uniform(1.0, 2.0))
         if state is False:

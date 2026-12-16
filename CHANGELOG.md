@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- Optional Gumtree Jobs Australia searches and listing checks. Gumtree requires written permission for scraping. Applications stay manual through a Gumtree account.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

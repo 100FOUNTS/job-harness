@@ -288,7 +288,10 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     def read(j: dict[str, Any]) -> tuple[str | None, str]:
         """One spaced request for the full ad (empty on failure: teaser + bullets still judged), then judged again."""
         fn, (lo, hi) = readers[j["platform"]]
-        j["description"] = fn(j["id"])
+        if j["platform"] == "gumtree":
+            j["description"] = fn(j["id"], j.get("url", ""))
+        else:
+            j["description"] = fn(j["id"])
         time.sleep(random.uniform(lo, hi))
         track, why = judge(j, targets)
         if track and not j["description"] and j["platform"] == "linkedin":

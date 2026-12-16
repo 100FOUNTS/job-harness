@@ -86,12 +86,16 @@ def _private_host(host: str) -> bool:
 
 
 def recognise(url: str) -> tuple[str, str] | None:
-    """('seek'|'linkedin'|'wagov', id) for the ad pages discover knows, else None."""
+    """('seek'|'linkedin'|'wagov'|'gumtree', id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
         m = re.match(r"/job/(\d+)", path)
         return ("seek", m.group(1)) if m else None
+    if host in ("gumtree.com.au", "www.gumtree.com.au"):
+        from sources import gumtree
+        jid = gumtree.listing_id(url)
+        return ("gumtree", jid) if jid else None
     if host == "linkedin.com" or host.endswith(".linkedin.com"):
         m = re.match(r"/jobs/view/(?:[^/?#]*-)?(\d{5,})", path)
         q = re.search(r"(?:^|&)currentJobId=(\d{5,})", u.query)
@@ -131,14 +135,30 @@ def _unescape_html(s: str) -> str:
     return html.unescape(s) if "&lt;" in s and "<" not in s else s       # some sites escape the markup inside the JSON
 
 
+def _check_generic(url: str) -> None:
+    host = urllib.parse.unquote(urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
+    if _private_host(host) or host == "gumtree.com.au" or host.endswith(".gumtree.com.au"):
+        raise AdError("Use the direct job details link or paste the ad text.", need_text=True)
+
+
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _check_generic(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_reader = urllib.request.build_opener(_SafeRedirect())
+
+
 def fetch_html(url: str) -> str:
+    _check_generic(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml",
                                                "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with _reader.open(req, timeout=20) as r:
             final = r.geturl() if hasattr(r, "geturl") else url
-            if final and _private_host((urllib.parse.urlsplit(final).hostname or "").lower()):
-                raise AdError("That link redirects to an address on your own network.")
+            if final:
+                _check_generic(final)
             raw = r.read(MAX_BYTES + 1)
             charset = (r.headers.get_content_charset() if hasattr(r.headers, "get_content_charset") else None) or "utf-8"
     except AdError:
@@ -329,6 +349,22 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
     rec = recognise(url) if url else None
     if (text or "").strip():                                  # the person gave the text: no network at all
         job = from_text(text, title, company)
+    elif rec and rec[0] == "gumtree":
+        from sources import gumtree
+        path = urllib.parse.urlsplit(url).path
+        try:
+            code, raw = gumtree._get(path)
+        except ValueError as exc:
+            raise AdError("Gumtree blocked the request. Paste the ad text.", need_text=True) from exc
+        if code != 200:
+            raise AdError("Could not read the Gumtree ad. Paste the ad text.", need_text=True)
+        posting = job_posting(raw)
+        if posting and posting.get("title") and posting.get("description"):
+            desc, warn = guard_text(posting["description"])
+            job = {"title": gumtree.base.plain(posting["title"]), "description": desc, "warn": warn,
+                   "company": gumtree.base.plain(_name(posting.get("hiringOrganization"))), "location": _place(posting)}
+        else:
+            job = from_page(url, raw)
     elif rec:
         job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov}[rec[0]](rec[1])
         from prepare import GUARD_MARK
@@ -341,7 +377,12 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
         job["company"] = company.strip()
     platform = rec[0] if rec else "link"
     host = (urllib.parse.urlsplit(url).hostname or "").removeprefix("www.") if url else ""
-    out_url = canonical(*rec) if rec else url
+    if platform == "gumtree":
+        from sources import gumtree
+        gumtree.remember(rec[1], url)
+        out_url = gumtree.HOST + urllib.parse.urlsplit(url).path
+    else:
+        out_url = canonical(*rec) if rec else url
     return job | {"key": key_for(url, text), "platform": platform, "id": (rec[1] if rec else link_key(url, text)[5:]),
                   "url": out_url, "teaser": "", "bullets": [], "easy_apply": False,
                   **({"source": host} if platform == "link" and host else {})}

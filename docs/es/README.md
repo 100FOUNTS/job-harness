@@ -4,7 +4,7 @@
 
 **Un asistente diario y honesto para buscar trabajo en Australia, hecho para Claude Code.**
 
-Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
+Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, Gumtree Jobs (opcional, requiere permiso escrito), las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](../../LICENSE)
@@ -70,7 +70,7 @@ flowchart LR
     SCHED["Programador 09:00<br/>launchd / Programador de tareas / systemd-cron<br/>un archivo STOP lo apaga"]
     subgraph SRC["Fuentes de ofertas (públicas, sin login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
+        B1["SEEK, LinkedIn, WA Government Jobs, Gumtree"]
         B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
     end
     PASTE["Pegas un link<br/>en el panel"]

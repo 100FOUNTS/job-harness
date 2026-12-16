@@ -4,7 +4,7 @@
 
 **An honest, daily job-search assistant for Australia, built for Claude Code.**
 
-It finds new jobs on SEEK, LinkedIn and WA Government Jobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
+It finds new jobs on SEEK, LinkedIn and WA Government Jobs, Gumtree Jobs (optional, written permission required), ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
@@ -69,7 +69,7 @@ flowchart LR
     SCHED["Scheduler 09:00<br/>launchd / Task Scheduler / systemd-cron<br/>a STOP file turns it off"]
     subgraph SRC["Job sources (public, no login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
+        B1["SEEK, LinkedIn, WA Government Jobs, Gumtree"]
         B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (optional, free key)"]
     end
     PASTE["You paste a link<br/>in the panel"]
