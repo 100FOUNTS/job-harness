@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 
 import osutil
 from common import cand_dir, read_json, run_dir, today
@@ -44,6 +45,10 @@ def login_alert(slug: str, day: str) -> str:
 
 
 def build(slug: str, day: str) -> str:
+    from collections import Counter
+    from alerts import BOARDS
+    from jobdb import PENDING_ALERT, pending_alerts
+
     st = load_state(slug)
     apps = [a for a in load(slug) if a["date"] == day or a.get("submitted") == day
             or any(h["date"][:10] == day and h["status"] in ("closed", "interview", "offer", "hired", "rejected") for h in a["history"])]
@@ -54,6 +59,20 @@ def build(slug: str, day: str) -> str:
              f"  ·  **Pre-filter rejected:** {len(sl['rejected'])}", ""]
     if (alert := login_alert(slug, day)):
         lines[2:2] = [f"## {alert}", ""]
+    counts = Counter(j["email_board"] for j in jobs["new_jobs"] if j.get("email_board"))
+    if counts:
+        lines += ["## Email alerts", ""]
+        lines += [f"- {BOARDS[board][0]}: {count}" for board, count in sorted(counts.items())] + [""]
+    pending = pending_alerts(slug)
+    if pending:
+        lines += [f"## {PENDING_ALERT} ({len(pending)})", "",
+                  f"Save the full ad with `job alerts {slug} describe <key> --file <text-file>`, then run `job triage {slug}`.", ""]
+        for j in pending:
+            title = re.sub(r"([\\\[\]])", r"\\\1", j["title"])
+            lines.append(f"- [{title}](<{j['url']}>) · {j['company']} · `{j['key']}`")
+            if j["teaser"]:
+                lines.append(f"  {j['teaser']}")
+        lines.append("")
     order = ["offer", "interview", "submitted", "applied", "dry-run", "manual-review", "prepared", "closed", "rejected",
              "failed", "skipped", "shortlisted"]
     for s in order:

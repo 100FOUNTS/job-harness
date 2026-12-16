@@ -9,7 +9,7 @@ from addlink import AdError, normalise_url
 from applyroute import detect
 from blocklist import with_blocklist
 from common import cand_dir, list_candidates, read_json, run_dir, save_json
-from jobdb import CONNECTOR_METHOD as METHOD, CONNECTOR_SOURCES as PLATFORMS, record_seen, settled
+from jobdb import CONNECTOR_METHOD as METHOD, CONNECTOR_SOURCES as PLATFORMS, EMAIL_FIELDS, pending_alerts, record_seen, settled
 from sources.base import GUARD_MARK, description_item, feed_item, guarded, iso, plain
 import tracker
 from triage import dedupe_key, judge
@@ -17,7 +17,7 @@ from triage import dedupe_key, judge
 EMPTY = ("", None, [], {})
 
 
-def normalise(platform, row):
+def normalise(platform, row, *, email=False):
     if not isinstance(row, dict):
         raise ValueError("expected a job object")
 
@@ -36,7 +36,8 @@ def normalise(platform, row):
         return ""
 
     jid = field("id", "jobkey", "jobKey", "job_id", "jobId", "shortcode")
-    if not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,199}", jid):
+    identifier = r"[a-zA-Z0-9_-][a-zA-Z0-9._-]*"
+    if len(jid) > 200 or not re.fullmatch(identifier + (rf"(?:/{identifier})*" if email else ""), jid):
         raise ValueError("missing or invalid job id")
     title = plain(field("title", "jobTitle"))
     if not title:
@@ -45,9 +46,25 @@ def normalise(platform, row):
     if not re.match(r"^https?://", url, re.I) or re.search(r'[\s<>"\\]', url):
         raise ValueError("expected an HTTP(S) job URL")
     try:
-        normalise_url(url)  # Validate locally, preserve signed apply links including fragments.
+        if not normalise_url(url):  # Validate locally, preserve signed apply links including fragments.
+            raise ValueError("missing URL")
     except (AdError, ValueError) as exc:
         raise ValueError(f"invalid URL: {exc}") from exc
+
+    if email:
+        from applyroute import ats_of
+        from methods import EMAIL_METHOD
+
+        ats = ats_of(url) or {"successfactors": "successfactors", "workday": "workday",
+                              "pageup": "pageup"}.get(row["email_board"], "")
+        return feed_item(
+            platform, "", jid, key=f"{platform}:{jid}", source=field("source"), source_method=EMAIL_METHOD,
+            search=EMAIL_METHOD, tracks=[], title=title, url=url, company=plain(field("company")),
+            location=plain(field("location")), salary=plain(field("salary")), listed=iso(field("posted")),
+            teaser=guarded(field("snippet"))[:1200],
+            **({"apply_route": "external", "apply_ats": ats} if ats else {}),
+            **{name: plain(field(name)) for name in EMAIL_FIELDS if name != "unresolved_url"},
+            unresolved_url=url if row.get("unresolved_url") else "")
 
     # Workable's public company feed uses account/shortcode IDs and has its own detail reader.
     source = "workable-connector" if platform == "workable" else platform
@@ -77,6 +94,10 @@ def merge(old, new):
         text = f"{text} {GUARD_MARK}".strip()
     if text:
         out.update(description_item(text))
+    if old.get("email_board") or new.get("email_board"):
+        # Keep provenance on the queued copy even if the other listing has richer metadata.
+        origin = old if old.get("email_board") else new
+        out.update({k: origin[k] for k in ("source", "source_method", "email_board") if k in origin})
     return out
 
 
@@ -91,18 +112,35 @@ def _same_place(a, b):
 def import_jobs(slug, platform, jobs):
     if platform not in PLATFORMS:
         raise ValueError("platform must be indeed, jora or workable")
+    return import_batch(slug, jobs, lambda row: normalise(platform, row))
+
+
+def import_alert_jobs(slug, jobs):
+    return import_batch(slug, jobs, lambda row: normalise(row["platform"], row, email=True))
+
+
+def import_batch(slug, jobs, normalise_row):
     if not isinstance(jobs, list):
         raise ValueError("expected a JSON list of jobs")
     batch = {}
     for index, row in enumerate(jobs):
         try:
-            job = normalise(platform, row)
+            job = normalise_row(row)
         except ValueError as exc:
             raise ValueError(f"jobs[{index}]: {exc}") from exc
         batch[job["key"]] = merge(batch[job["key"]], job) if job["key"] in batch else job
 
     if slug not in list_candidates():
         raise ValueError("unknown candidate")
+    if not batch:
+        from common import today
+        return {"date": today(), "imported": 0, "duplicates": 0}
+    from visits import _flock
+    with _flock(cand_dir(slug) / ".discovery.lock"):
+        return merge_discovery(slug, batch, len(jobs))
+
+
+def merge_discovery(slug, batch, total):
     targets = with_blocklist(slug, read_json(cand_dir(slug) / "targets.json"))
     path = run_dir(slug) / "jobs.json"
     day = path.parent.name
@@ -111,6 +149,7 @@ def import_jobs(slug, platform, jobs):
     existing = tracker.load(slug) + queue
     queued = {j["key"]: j for j in queue}
     skip = {j["key"] for j in existing} | settled(slug, targets)
+    pending = {j["key"] for j in pending_alerts(slug)} if any(j.get("email_board") for j in batch.values()) else set()
     # Same title and employer is only a twin in the same place: one employer can hire the same role in two cities.
     twins = {}
     for j in existing:
@@ -122,7 +161,7 @@ def import_jobs(slug, platform, jobs):
             # A later copy can carry the full ad (and its eligibility clauses) that the queued one lacks.
             queued[key].update(merge(queued[key], job))
             continue
-        if key in skip:
+        if key in skip or (job.get("email_board") and key in pending):
             continue
         twin = dedupe_key(job["title"], job["company"])
         place = _place(job["location"])
@@ -134,10 +173,10 @@ def import_jobs(slug, platform, jobs):
         if job["company"]:
             twins.setdefault(twin, []).append(place)
         added += 1
-    record_seen(slug, batch.values(), day)
+    record_seen(slug, (queued.get(key, job) for key, job in batch.items()), day)
     result["already_known"] = result.get("already_known", 0) + len(batch) - added
     save_json(path, result)
-    return {"date": day, "imported": added, "duplicates": len(jobs) - added}
+    return {"date": day, "imported": added, "duplicates": total - added}
 
 
 def main():

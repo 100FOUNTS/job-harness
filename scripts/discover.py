@@ -64,6 +64,8 @@ def alive(key: str) -> tuple[bool | None, str | None]:
     platform, jid = key.split(":", 1)
     if platform == "workable" and "/" not in jid:  # Connector keys have no company feed account.
         return None, None
+    if platform == "wagov" and jid.startswith("email-"):  # An alert hash is not a vacancy ID.
+        return None, None
     return sources.get(platform).alive(jid) if sources.has(platform, "alive") else (None, None)
 
 
@@ -94,7 +96,8 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
             sources.REGISTRY[name].start_run()
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
-    disabled = {r["platform"]: r for r in methods.effective(slug, "read") if not r["enabled"]}
+    disabled = {r["platform"]: r for r in methods.effective(slug, "read")
+                if r["id"] != methods.EMAIL_METHOD and not r["enabled"]}
     searches = []
     for track in targets["tracks"]:
         for search in track["searches"]:
@@ -159,9 +162,20 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
               "already_known": len([k for k in jobs if k in skip]), "errors": errors, "retried": retried,
               "searches": search_results, "blocked_platforms": [p for p, blocked in platform_blocked.items() if blocked]}
     if not dry:
-        record_seen(slug, jobs.values(), result["date"])
-        keep_previous(run_dir(slug) / "jobs.json")
-        save_json(run_dir(slug) / "jobs.json", result)
+        from import_jobs import merge
+        from visits import _flock
+
+        path = run_dir(slug) / "jobs.json"
+        with _flock(cand_dir(slug) / ".discovery.lock"):
+            queue = {j["key"]: j for j in result["new_jobs"]}
+            for j in read_json(path, {"new_jobs": []})["new_jobs"]:
+                key = j["key"]
+                if j.get("email_board") and key not in skip:
+                    queue[key] = merge(queue[key], j) if key in queue else j
+            result["new_jobs"] = list(queue.values())
+            record_seen(slug, (queue.get(k, j) for k, j in jobs.items()), result["date"])
+            keep_previous(path)
+            save_json(path, result)
     return result
 
 

@@ -1,0 +1,8 @@
+From: alerts@backpackerjobboard.com.au
+To: reader@example.test
+Subject: Your job alert
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<a href="https://www.backpackerjobboard.com.au/job/999995/data-analyst/">Data Analyst</a><a href="https://not-a-board.example.test/backpacker/job/123">Decoy</a><a href="https://au.indeed.com/jobs?q=Data">Search page</a>

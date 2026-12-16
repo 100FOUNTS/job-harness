@@ -1,0 +1,32 @@
+From: SEEK Job Alerts <jobmail@s.seek.com.au>
+To: reader@example.test
+Subject: 1 new jobs for Cartography in Perth
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="synthetic-fixture-boundary"
+
+--synthetic-fixture-boundary
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Based on your saved search for Cartography in Perth,
+we=E2=80=99ve found 1 new job.
+
+logo
+[https://images.example.test/icon.png]
+
+Data Analyst =E2=80=93 Maps
+Example Atlas
+
+Perth WA
+Base Salary + Super
+
+[https://au.seek.com/job/80000001?savedSearchID=3Dfake-search&tracking=3Dtest]
+
+--synthetic-fixture-boundary
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<a href=3D"https://au.seek.com/job/80009999">Wrong alternative</a>
+
+--synthetic-fixture-boundary--

@@ -495,6 +495,7 @@ def since_of(a: dict[str, Any], sent: str) -> str:
 
 def data(slug: str) -> dict[str, Any]:
     from blocks import recent as blocks_recent
+    from jobdb import pending_alerts
     from visits import city_of
     items = package_items(slug)
     all_apps = load(slug)
@@ -529,6 +530,8 @@ def data(slug: str) -> dict[str, Any]:
                       "followups": [f for f in followups(slug) if f["action"] != "waiting (already chased)"],
                       "pending_answers": pending_answers, "blocks": blocks_recent(7, 10)},
             "funnel": funnel(slug, all_apps), "dropped": dropped(slug),
+            "pending_alerts": [{k: j[k] for k in ("key", "url", "title", "company", "location", "teaser")}
+                               | {"has_description": bool(j["description"])} for j in pending_alerts(slug)],
             "dropped_by_you": dropped_by_you(all_apps), "maybes": maybes(slug),
             "suggestions": [{"phrase": x["phrase"], "track": x["track"]} for x in suggest.pending(slug)], "companies": comps,
             "favorites": favs, "candidates": list_candidates(), "support_url": setting("JOB_SUPPORT_URL", SUPPORT_URL),

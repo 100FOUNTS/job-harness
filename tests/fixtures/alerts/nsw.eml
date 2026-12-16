@@ -1,0 +1,8 @@
+From: alerts@iworkfor.nsw.gov.au
+To: reader@example.test
+Subject: Your job alert
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<a href="https://iworkfor.nsw.gov.au/job/data-analyst-999999">Data Analyst</a><a href="https://not-a-board.example.test/nsw/job/123">Decoy</a><a href="https://au.indeed.com/jobs?q=Data">Search page</a>

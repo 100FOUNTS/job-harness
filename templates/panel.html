@@ -779,6 +779,9 @@ const TR = {
   "btn.more": ["Show {n} more", "Ver {n} más"], "btn.add": ["Add", "Agregar"], "btn.restore": ["Restore", "Restaurar"],
   "btn.preparing": ["Preparing…", "Preparando…"], "btn.close": ["Close", "Cerrar"], "btn.retry": ["Retry", "Reintentar"],
   "board.empty.todo": ["No ads match these filters.", "No hay avisos con estos filtros."], "board.empty.sent": ["Drag applications here after you send them.", "Arrastra aquí lo que ya enviaste."],
+  "alerts.read": ["Read the ad in your browser", "Lee el aviso en tu navegador"],
+  "alerts.saved": ["Description saved. Run triage.", "Descripción guardada. Ejecuta el filtro de avisos."],
+  "alerts.save": ["Save the full ad with {command}.", "Guarda el aviso completo con {command}."],
   "board.empty.interview": ["When they call you, move the card here.", "Cuando te llamen, mueve la tarjeta aquí."], "board.empty.offer": ["When an offer arrives, move the card here.", "Cuando llegue una oferta, mueve la tarjeta aquí."],
   "board.empty.closed": ["Rejections, no responses and closed ads end up here.", "Los rechazos, las no respuestas y los avisos cerrados terminan aquí."],
   "board.showing": ["Day", "Día"], "board.top": ["Top picks (all days)", "Mejores (todos los días)"], "board.today": ["Today", "Hoy"],
@@ -1727,7 +1730,14 @@ function board() {
       ${shownC.length > climit ? `<button class="more" data-more="${id}">${esc(t("btn.more", {n: shownC.length - climit}))}</button>` : ""}</section>`;
   }).join("");
   const left = $(".board-wrap")?.scrollLeft || 0;
-  $("#main").innerHTML = `<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
+  const pending = D.pending_alerts || [];
+  const alerts = pending.length ? `<section class="panel"><h2>${esc(t("alerts.read"))}</h2><ul>${pending.map(j => `
+    <li><a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${esc(j.title)}</a>
+    ${esc([j.company, j.location].filter(Boolean).join(" · "))}
+    ${j.teaser ? `<div>${esc(j.teaser)}</div>` : ""}
+    <div>${esc(j.has_description ? t("alerts.saved") :
+      t("alerts.save", {command: `job alerts ${D.slug} describe ${j.key} --file <text-file>`}))}</div></li>`).join("")}</ul></section>` : "";
+  $("#main").innerHTML = `${alerts}<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
   const wrap = $(".board-wrap");
   wrap.scrollLeft = left;
   wrap.addEventListener("scroll", () => scrollCue(wrap), {passive: true});
