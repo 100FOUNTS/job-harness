@@ -14,7 +14,7 @@ El [README](README.md) es la versión corta. Esta página detalla cada función.
 
 ## La corrida diaria
 Todos los días, a la hora que elijas, el harness:
-1. **busca** ofertas nuevas en tus búsquedas guardadas (el JSON de búsqueda de SEEK, las páginas públicas de LinkedIn, WA Government Jobs). Lo hace sin navegador, sin iniciar sesión y sin IA.
+1. **busca** ofertas nuevas en tus búsquedas guardadas (el JSON de búsqueda de SEEK, las páginas públicas de LinkedIn, WA Government Jobs e I WORK FOR SA). Lo hace sin navegador, sin iniciar sesión y sin IA.
 2. **filtra** según tus reglas: títulos objetivo, nivel, años pedidos, requisitos de ciudadanía o habilitación y ubicación. Los títulos calzan con pequeñas variaciones ("web developer" también encuentra "Web/UI Developer"). Si un título es demasiado genérico, lee el aviso y lo deja si nombra tus habilidades principales.
 3. **ordena** por **calce** (tus palabras clave en el aviso) más **probabilidad** (nivel del título, años pedidos, áreas que no son la tuya, credenciales o licencias que te faltan, lugares preferidos). Puedes subir o bajar una línea completa o algunos títulos.
 4. **prepara** hasta 15 ofertas: un CV y una carta para cada una (docx y PDF), revisados para que no tengan cifras inventadas ni rompan tus reglas.
@@ -27,6 +27,7 @@ Después la corrida marca como sin respuesta las postulaciones sin noticias, esc
 Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi calzaron en la semana aparecen en *Maybe worth a look*, y rescatar una le enseña un título nuevo al filtro.
 
 ## Encontrar ofertas
+- **I WORK FOR SA**. Empleo público de Australia Meridional. Filtra las ofertas del portal por palabras clave y, si quieres, por ubicación (`{"platform": "sagov", "keywords": "engineer", "location": "Adelaide"}`).
 - **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
 - **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
 

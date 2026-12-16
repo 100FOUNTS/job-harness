@@ -6,6 +6,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+
+- I WORK FOR SA (`sagov`) searches public South Australian government vacancies by keyword and location, checks closing dates and identifies portal or external applications.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

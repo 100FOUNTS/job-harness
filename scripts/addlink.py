@@ -6,7 +6,7 @@ it on the board like any discovered job.
 
 What it does, in order:
   1. Reads the ad. SEEK, LinkedIn and WA Government URLs go through discover's own readers (same key format,
-     seek:<id>, linkedin:<id>, wagov:<slug>). Any other URL is fetched like a browser would (normal user agent, no login,
+     seek:<id>, linkedin:<id>, wagov:<slug>, sagov:<id>). Any other URL is fetched like a browser would (normal user agent, no login,
      no captcha or anti-bot workarounds): schema.org JobPosting JSON-LD first, then <title>/og: tags and the visible text.
      If the page cannot be read (blocked, 4xx, login wall) it says so and asks for the ad text instead (--text-file, or
      the panel's "paste the ad text" box). Pasted text never touches the network. Key for other links: link:<sha1(url)[:12]>.
@@ -86,7 +86,7 @@ def _private_host(host: str) -> bool:
 
 
 def recognise(url: str) -> tuple[str, str] | None:
-    """('seek'|'linkedin'|'wagov', id) for the ad pages discover knows, else None."""
+    """('seek'|'linkedin'|'wagov'|'sagov', id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
@@ -96,6 +96,10 @@ def recognise(url: str) -> tuple[str, str] | None:
         m = re.match(r"/jobs/view/(?:[^/?#]*-)?(\d{5,})", path)
         q = re.search(r"(?:^|&)currentJobId=(\d{5,})", u.query)
         return ("linkedin", (m or q).group(1)) if (m or q) else None
+    if host in ("iworkfor.sa.gov.au", "www.iworkfor.sa.gov.au") and path == "/page.php":
+        query = urllib.parse.parse_qs(u.query)
+        jid = query.get("AdvertID", [""])[0]
+        return ("sagov", jid) if query.get("pageID") == ["160"] and jid.isdecimal() else None
     if host == "jobs.wa.gov.au" or host.endswith(".jobs.wa.gov.au"):
         m = re.match(r"/jobs/([\w-]+)/?$", path)
         return ("wagov", m.group(1)) if m and m.group(1) != "search" else None
@@ -104,6 +108,7 @@ def recognise(url: str) -> tuple[str, str] | None:
 
 def canonical(platform: str, jid: str) -> str:
     return {"seek": f"https://www.seek.com.au/job/{jid}", "linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
+            "sagov": f"https://www.iworkfor.sa.gov.au/page.php?pageID=160&AdvertID={jid}",
             "wagov": f"https://search.jobs.wa.gov.au/jobs/{jid}"}[platform]
 
 
@@ -305,6 +310,30 @@ def from_linkedin(jid: str) -> dict[str, Any]:
             "location": grab("topcard__flavor--bullet"), "description": desc, "listed": today(), "closes": "", "salary": ""}
 
 
+def from_sagov(jid: str) -> dict[str, Any]:
+    from sources import sagov
+    found = sagov.search({}, 0)
+    if found and "_error" in found[0]:
+        raise AdError(f"I WORK FOR SA did not show me that ad ({found[0]['_error']}). Paste the text of the ad instead.",
+                      need_text=True)
+    item = next((j for j in found if j.get("id") == jid), None)
+    if item is None:
+        raise AdError("I WORK FOR SA does not list that ad (it may have closed). Paste the text of the ad instead.",
+                      need_text=True)
+    if not item["url"].startswith(sagov.AD):    # applied for on the employer's own site: the board has no ad text
+        facts = [item["title"], f"Agency: {item['company']}" if item["company"] else "",
+                 f"Location: {item['location']}" if item["location"] else "",
+                 f"Salary: {item['salary']}" if item.get("salary") else "",
+                 f"Classification: {item['classification']}" if item.get("classification") else "",
+                 f"Work type: {item['work_type']}" if item.get("work_type") else "",
+                 f"The full advert is on the employer's own site: {item['url']}"]
+        return {"closes": ""} | item | {"description": "\n".join(f for f in facts if f)}
+    desc = sagov.detail(jid)
+    if not desc:
+        raise AdError("I WORK FOR SA did not show me that ad. Paste the text of the ad instead.", need_text=True)
+    return {"closes": ""} | item | {"description": desc}
+
+
 def from_wagov(jid: str) -> dict[str, Any]:
     import discover
     from sources import wagov
@@ -330,7 +359,7 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
     if (text or "").strip():                                  # the person gave the text: no network at all
         job = from_text(text, title, company)
     elif rec:
-        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov}[rec[0]](rec[1])
+        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov, "sagov": from_sagov}[rec[0]](rec[1])
         from prepare import GUARD_MARK
         job["warn"] = GUARD_MARK in job["description"]
     else:

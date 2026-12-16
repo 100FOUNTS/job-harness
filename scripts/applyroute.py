@@ -42,7 +42,8 @@ from jobdb import connect
 # Host fragment → system. Public application forms first, then the portals that ask for an account per employer.
 OPEN_ATS = {"greenhouse": r"greenhouse\.io", "lever": r"lever\.co", "ashby": r"ashbyhq\.com",
             "workable": r"workable\.com", "smartrecruiters": r"smartrecruiters\.com"}
-ACCOUNT_ATS = {"workday": r"myworkdayjobs\.com|myworkdaysite\.com|workday\.com", "pageup": r"pageuppeople\.com",
+ACCOUNT_ATS = {"bigredsky": r"(?:^|\.)bigredsky\.com$|^(?:www\.)?iworkfor\.sa\.gov\.au$",
+               "workday": r"myworkdayjobs\.com|myworkdaysite\.com|workday\.com", "pageup": r"pageuppeople\.com",
                "taleo": r"taleo\.net", "icims": r"icims\.com", "successfactors": r"successfactors\.(com|eu)|sapsf\.",
                "oracle": r"oraclecloud\.com", "neogov": r"governmentjobs\.com|neogov\.com", "jobvite": r"jobvite\.com",
                "bamboohr": r"bamboohr\.com", "livehire": r"livehire\.com", "dayforce": r"dayforcehcm\.com",
@@ -51,7 +52,7 @@ OPEN, ACCOUNT = tuple(OPEN_ATS), tuple(ACCOUNT_ATS)
 CLASSES = ("quick", "open-ats", "account-ats", "company-site", "unknown")
 GATES = ("open", "login", "captcha", "blocked")
 GATE_LABELS = {"open": "Form ready", "login": "Needs your login", "captcha": "Captcha: yours", "blocked": "Site not allowed in Chrome"}
-BASE_HOSTS = ("www.linkedin.com", "www.seek.com.au", "au.seek.com", "jobs.wa.gov.au")
+BASE_HOSTS = ("www.linkedin.com", "www.seek.com.au", "au.seek.com", "jobs.wa.gov.au", "www.iworkfor.sa.gov.au")
 LABELS = {"quick": "Apply on the portal", "open-ats": "Public form (no account usually)",
           "account-ats": "Account per employer", "company-site": "Employer's site (system unknown)", "unknown": "Not known yet"}
 
