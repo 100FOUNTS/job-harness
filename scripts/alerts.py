@@ -463,7 +463,10 @@ def parse_email(raw):
         text = part_text(message.get_body(("plain",)))
         html = part_text(message.get_body(("html",)))
         board, alert = classify(message, text or html)
-        sent = getattr(message["Date"], "datetime", None)
+        try:
+            sent = getattr(message["Date"], "datetime", None)
+        except (TypeError, ValueError):                 # Python 3.9 raises TypeError for a malformed Date header
+            sent = None
     except (RecursionError, UnicodeError, ValueError) as exc:
         raise ValueError("invalid RFC822 message") from exc
     if not alert:
