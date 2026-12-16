@@ -646,6 +646,7 @@ const TR = {
   "status.interview": ["Interview", "Entrevista"], "status.offer": ["Offer", "Oferta"], "status.hired": ["Hired", "Contratada"], "status.rejected": ["Rejected", "Rechazada"],
   "status.no-response": ["No response", "Sin respuesta"], "status.withdrawn": ["Withdrawn", "Retirada"], "status.closed": ["Ad closed", "Aviso cerrado"],
   "status.skipped": ["Dropped", "Descartada"], "status.failed": ["Failed", "Falló"],
+  "plat.indeed": ["Indeed", "Indeed"], "plat.jora": ["Jora", "Jora"], "plat.workable-connector": ["Jobs by Workable", "Jobs by Workable"],
   "plat.seek": ["SEEK", "SEEK"], "plat.linkedin": ["LinkedIn", "LinkedIn"], "plat.wagov": ["WA Gov", "WA Gov"], "plat.link": ["Pasted link", "Enlace pegado"],
   "state.working": ["Working", "Trabajando"], "state.needs": ["Needs your decision", "Necesita tu decisión"], "state.setup": ["Setting up", "Configurando"],
   "state.ready": ["Ready", "Listo"], "state.uptodate": ["Up to date", "Al día"],
@@ -1320,7 +1321,7 @@ function fOptions(F) {
   (V.cities || []).forEach(c => bump(cities, c.city, 0));
   F.cities.forEach(c => bump(cities, c, 0)); F.tracks.forEach(c => bump(tracks, c, 0)); F.sources.forEach(c => bump(sources, c, 0)); F.industries.forEach(c => bump(inds, c, 0));
   const byCount = m => [...m.entries()].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).map(x => x[0]);
-  const order = ["seek", "linkedin", "wagov", "link"];
+  const order = ["seek", "linkedin", "wagov", "indeed", "jora", "workable-connector", "link"];
   return {cities: byCount(cities), tracks: byCount(tracks), industries: [...inds.keys()].sort((a, b) => a.localeCompare(b)),
     sources: [...sources.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99) || a.localeCompare(b))};
 }

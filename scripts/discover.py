@@ -54,6 +54,8 @@ def alive(key: str) -> tuple[bool | None, str | None]:
     """Is the ad still open? (True/False, closing date YYYY-MM-DD when the platform says it); None = could not tell
     (or the source cannot say). One or two requests; never raised into the daily run."""
     platform, jid = key.split(":", 1)
+    if platform == "workable" and "/" not in jid:  # Connector keys have no company feed account.
+        return None, None
     return sources.get(platform).alive(jid) if sources.has(platform, "alive") else (None, None)
 
 

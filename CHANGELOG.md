@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- Import Indeed, Jora and Jobs by Workable connector results before triage via `job import` or the `import_jobs` MCP tool. The assistant searches and the harness records sightings offline.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

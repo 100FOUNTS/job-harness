@@ -27,6 +27,8 @@ The run then marks quiet applications as no-response, writes follow-up drafts an
 Ads it dropped stay visible in the panel, with the reason. The best near misses of the week are listed under *Maybe worth a look*, and rescuing one teaches the filter a new title.
 
 ## Finding jobs
+
+In claude.ai → Settings → Connectors, connect Indeed, Jora or Jobs by Workable. The assistant searches with your tracks. The harness never calls these connectors. After discovery and before triage, pass one platform’s JSON list to `import_jobs(slug, platform, jobs)` or run `job import ana --platform indeed --file results.json`. Choose `indeed`, `jora` or `workable`. Use `--file -` for stdin. Each ad needs an ID, title and web link.
 - **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters, with an entry like `{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`. You can also add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [ADDING-A-SOURCE.md](ADDING-A-SOURCE.md).
 - **Paste a link.** Found an ad yourself? Paste its link in the panel, or its text when the page can't be read, or run `job addlink <slug> <url>`. It is scored, gets a CV and cover letter and lands in *To apply*. If your rules would have dropped it, you are told why.
 

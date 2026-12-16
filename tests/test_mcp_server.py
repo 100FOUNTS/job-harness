@@ -71,6 +71,14 @@ class TestMCPServer(unittest.TestCase):
     def load(self, file):
         return json.loads((self.candidate / file).read_text())
 
+    def test_connector_import(self):
+        row = {"id": "123", "title": "Analyst", "url": "https://au.jora.com/job/123"}
+        result = self.call("import_jobs", platform="jora", jobs=[row])
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(self.load(f"data/{result['date']}/jobs.json")["new_jobs"][0]["key"], "jora:123")
+        self.call("import_jobs", platform="seek", jobs=[row], expect_error=True)
+        self.call("import_jobs", platform="jora", jobs=[{}], expect_error=True)
+
     def test_protocol(self):
         for version in ("2024-11-05", "2025-03-26", "2025-06-18", "future"):
             result = self.rpc("initialize", {"protocolVersion": version, "clientInfo": {"name": "Test"}})["result"]
@@ -88,7 +96,7 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(browser_tools, {f"browser_{action}" for action in (
             "open", "snapshot", "fill", "choose", "check", "upload", "typeahead", "click", "submit", "close",
         )})
-        self.assertEqual(len(names - browser_tools), 18)
+        self.assertEqual(len(names - browser_tools), 19)
         for tool in tools:
             self.assertEqual(tool["inputSchema"]["type"], "object")
             self.assertFalse(tool["annotations"]["destructiveHint"])

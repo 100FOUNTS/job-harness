@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import agents_md  # noqa: E402
 
-TOOLS = {"status", "list_jobs", "get_job", "read_file", "db_query", "gaps", "coverage", "pending_questions", "approvals", "read_comments",
+TOOLS = {"status", "list_jobs", "import_jobs", "get_job", "read_file", "db_query", "gaps", "coverage", "pending_questions", "approvals", "read_comments",
          "save_answer", "ask_person", "add_document", "propose_intake", "propose_targets", "propose_cv", "request_approval", "track_set"}
 SKILLS = ROOT / ".claude" / "skills"
 FILES = sorted(SKILLS.glob("*/SKILL.md")) + sorted(SKILLS.glob("*/references/*.md"))
