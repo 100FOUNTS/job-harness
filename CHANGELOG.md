@@ -43,6 +43,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ### Fixed
 - Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
+- Experience ranges in ads use their lower bound, including titles ending in ranges such as `5–10+ years`.
+- `job doctor` probes the SEEK search API and distinguishes a Cloudflare challenge or HTTP 403 from an unreachable endpoint.
+- Discovery includes per-search ad counts and errors in JSON, terminal output and the daily log and report.
+- Source recommendations limit state-specific boards and employer feeds to the candidate's target locations.
+- The daily report suggests email alerts and lower request volume when a platform blocks every search.
 - Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
 - Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
 - Windows setup and launchers handle Python selection, npm, Playwright, Unicode paths and long package names. Doctor checks Chrome, npm and Windows long path support.

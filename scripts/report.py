@@ -9,6 +9,7 @@ import argparse
 
 import osutil
 from common import cand_dir, read_json, run_dir, today
+from discover import search_line
 from followup import line as followup_line
 from gaps import report_lines as gaps_lines
 from state import load_state
@@ -86,8 +87,14 @@ def build(slug: str, day: str) -> str:
         pass
     q = quota(slug)
     lines += [f"**Remaining today:** {q['day_left']} · **this week:** {q['week_left']}", ""]
-    if jobs.get("errors"):
+    if jobs.get("searches"):
+        lines += ["## Discovery searches", ""]
+        lines += [f"- {search_line(row)}" for row in jobs["searches"]] + [""]
+    elif jobs.get("errors"):
         lines += ["**Discovery errors:** " + "; ".join(jobs["errors"]), ""]
+    for platform in jobs.get("blocked_platforms", []):
+        name = {"seek": "SEEK", "linkedin": "LinkedIn"}.get(platform, platform)
+        lines += [f"**{name} blocked every search.** Use {name} email alerts and reduce request volume.", ""]
     return "\n".join(lines)
 
 

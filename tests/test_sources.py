@@ -11,6 +11,7 @@ import tempfile
 import types
 import unittest
 import unittest.mock
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -30,7 +31,7 @@ class Net:
     def __init__(self, routes):
         self.routes, self.urls = routes, []
 
-    def __call__(self, url, timeout=25, *, follow_redirects=True):
+    def __call__(self, url, timeout=25, *, follow_redirects=True, read_error_body=False):
         self.urls.append(url)
         for frag, (code, body) in self.routes.items():
             if frag in url:
@@ -482,6 +483,66 @@ class TestDiscoverDispatch(unittest.TestCase):
             with unittest.mock.patch.object(sources.get(name), "detail", lambda i, n=name: f"{n}:{i}"):
                 self.assertEqual(fn("5"), f"{name}:5")
         self.assertEqual(discover.GUARD_MARK, base.GUARD_MARK)               # prepare.py imports it from discover
+
+    def test_per_search_counts_in_json_text_and_report(self):
+        import discover
+        import report
+        from common import read_json, run_dir
+
+        self.targets([{"platform": "seek", "keywords": "Water", "where": "Perth WA"},
+                      {"platform": "seek", "keywords": "Engineer", "where": "Adelaide SA"},
+                      {"platform": "greenhouse", "board": "acme", "location": "Australia"}])
+        def ad(i):
+            return base.feed_item("seek", "", i)
+
+        error = "greenhouse acme: HTTP 400"
+        replies = [[ad(1), ad(2), ad(3)], [ad(3)], [{"_error": error}]]
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with unittest.mock.patch.object(discover, "fetch", side_effect=replies), unittest.mock.patch("time.sleep"), \
+                unittest.mock.patch.object(discover, "seen_keys", return_value={"seek:1"}), \
+                unittest.mock.patch.object(discover, "settled", return_value={"seek:2"}), \
+                unittest.mock.patch.object(sys, "argv", ["discover", "ana"]), redirect_stdout(stdout), redirect_stderr(stderr):
+            discover.main()
+        result = json.loads(stdout.getvalue())
+        self.assertEqual((result["new_jobs"], result["already_known"], result["errors"]), (1, 2, [error]))
+        rows = result["searches"]
+        self.assertEqual([(r["platform"], r["location"], r["returned"], r["new"], r["already_known"], r["error"])
+                          for r in rows], [("seek", "Perth WA", 3, 1, 2, None),
+                                           ("seek", "Adelaide SA", 1, 1, 0, None),
+                                           ("greenhouse", "Australia", 0, 0, 0, error)])
+        self.assertEqual(rows[0]["keywords"], "Water")
+        self.assertEqual(rows[2]["board"], "acme")
+        saved = read_json(run_dir("ana") / "jobs.json")
+        self.assertEqual(saved["searches"], rows)
+        daily = report.build("ana", saved["date"])
+        for line in ("seek / Water / Perth WA", "seek / Engineer / Adelaide SA", "greenhouse / acme / Australia"):
+            self.assertIn(line, stderr.getvalue())
+            self.assertIn(line, daily)
+        self.assertEqual(len(stderr.getvalue().splitlines()), 3)
+        self.assertIn("3 ads, 1 new, 2 already seen", daily)
+        self.assertIn(error, daily)
+
+    def test_alert_only_when_every_search_on_the_platform_is_blocked(self):
+        import discover
+        import report
+
+        self.targets([{"platform": "seek", "keywords": "Water"}, {"platform": "seek", "keywords": "Engineer"},
+                      {"platform": "linkedin", "keywords": "Water"}])
+        cases = [(200, "<title>Attention Required! | Cloudflare</title>", ["seek"]),
+                 (200, {"data": []}, []), (404, "", [])]
+        for code, body, blocked in cases:
+            with self.subTest(code=code, body=body):
+                net = Net({"linkedin.com": (404, ""), "keywords=Water": (403, ""), "keywords=Engineer": (code, body)})
+                with net.patch(), unittest.mock.patch("time.sleep"):
+                    result = discover.discover("ana", 3)
+                self.assertEqual(result["blocked_platforms"], blocked)
+                self.assertEqual(len(net.urls), 3)
+                daily = report.build("ana", result["date"])
+                lines = [line for line in daily.splitlines() if "email alerts" in line]
+                self.assertEqual(len(lines), len(blocked))
+                if blocked:
+                    self.assertIn("SEEK", lines[0])
+                    self.assertIn("reduce request volume", lines[0])
 
     def test_missing_adzuna_keys_do_not_stop_the_run(self):
         import discover

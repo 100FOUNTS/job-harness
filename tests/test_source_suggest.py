@@ -29,7 +29,7 @@ class SourceSuggestions(unittest.TestCase):
     def test_water_perth(self):
         targets = {"locations_include": ["Perth"], "tracks": [{"title_include": ["Water Engineer"]}]}
         rows = self.rows(targets)
-        self.assertEqual(set(rows), {"wagov", "apsjobs", "pageup", "dayforce"})
+        self.assertEqual(set(rows), {"wagov", "apsjobs"})
         self.assertEqual(rows["wagov"]["search"], {"platform": "wagov", "keywords": "Water Engineer"})
         with patch.dict(sources.REGISTRY, clear=True):
             self.assertIsNone(self.rows(targets)["wagov"]["search"])
@@ -56,7 +56,7 @@ class SourceSuggestions(unittest.TestCase):
         self.assertEqual(rows["backpackerjobboard"]["status"], "alerts_only")
 
     def test_runtime_registry_and_restrictions(self):
-        targets = {"locations_include": ["Brisbane", "Sydney", "Hobart", "Darwin", "Canberra", "Adelaide"],
+        targets = {"locations_include": ["Brisbane", "Melbourne", "Sydney", "Hobart", "Darwin", "Canberra", "Adelaide"],
                    "tracks": [{"titles": ["Water Engineer", "Social Worker", "Casual"]}]}
         dynamic = "pageup dayforce actgov jobtools sagov ntgov apsjobs ethicaljobs gumtree".split()
         alerts = {"nswgov", "tasgov", "backpackerjobboard"}
@@ -76,7 +76,7 @@ class SourceSuggestions(unittest.TestCase):
                     self.assertIn("flagged", rows[name]["why"].lower())
         self.assertEqual(rows["gumtree"]["search"]["keywords"], "Casual")
         self.assertEqual(rows["ethicaljobs"]["search"]["keywords"], "Social Worker")
-        self.assertEqual(rows["jobtools"]["search"]["board"], "qld")
+        self.assertEqual(rows["jobtools"]["search"]["board"], "vic")
         self.assertEqual(rows["sagov"]["search"]["location"], "Adelaide")
         self.assertIn("QLD", rows["apsjobs"]["search"]["state"])
         for name in ("pageup", "dayforce"):
@@ -91,7 +91,7 @@ class SourceSuggestions(unittest.TestCase):
                 patch.object(mcp, "proposal", return_value={"path": "draft"}) as save:
             result = mcp.propose_targets("demo", copy.deepcopy(changes), "review")
         self.assertEqual(save.call_args.args[2]["changes"], changes)
-        self.assertEqual({r["source"] for r in result["source_suggestions"]}, {"pageup", "sagov", "apsjobs"})
+        self.assertEqual({r["source"] for r in result["source_suggestions"]}, {"sagov", "apsjobs"})
 
     def test_existing_across_tracks(self):
         rows = self.rows({"locations_include": ["WA", "Perth"], "tracks": [
@@ -127,9 +127,30 @@ class SourceSuggestions(unittest.TestCase):
     def test_other_states_and_employers(self):
         rows = self.rows({"locations_include": ["Adelaide", "NT", "Canberra", "Tasmania"]},
                          {"employers": ["Monash", "Sydney Water"]})
-        self.assertEqual(set(rows), {"apsjobs", "actgov", "ntgov", "sagov", "tasgov", "pageup", "dayforce"})
+        self.assertEqual(set(rows), {"apsjobs", "actgov", "ntgov", "sagov", "tasgov"})
         self.assertEqual(rows["tasgov"]["status"], "alerts_only")
         self.assertIn("RSS", rows["actgov"]["why"])
+
+    def test_location_filters_override_stale_search_locations(self):
+        rows = self.rows({"filters": {"locations": ["Perth WA", "Adelaide SA"]}, "tracks": [{
+            "titles": ["Water Engineer", "Social Worker"],
+            "searches": [{"platform": "seek", "keywords": "water", "where": "Sydney NSW"}],
+        }]}, {"employers": ["Sydney Water", "Melbourne Water"]})
+        self.assertEqual(set(rows), {"wagov", "sagov", "apsjobs", "ethicaljobs"})
+        self.assertEqual(rows["apsjobs"]["search"]["state"], ["SA", "WA"])
+
+    def test_intake_preferred_locations_constrain_employer_suggestions(self):
+        targets = {"tracks": [{"titles": ["Water Engineer"]}]}
+        for field in ("locations_in_priority", "preferred_locations"):
+            with self.subTest(field=field):
+                rows = self.rows(targets, {"preferences": {field: ["Western Australia", "South Australia"]}})
+                self.assertEqual(set(rows), {"wagov", "sagov", "apsjobs"})
+        rows = self.rows(targets, {"preferred_locations": ["Victoria"]})
+        self.assertEqual(rows["pageup"]["search"]["company"], "Melbourne Water")
+        self.assertNotIn("dayforce", rows)
+        rows = self.rows(targets, {"preferences": {"locations_in_priority": ["New South Wales"]}})
+        self.assertEqual(rows["dayforce"]["search"]["company"], "Sydney Water")
+        self.assertNotIn("pageup", rows)
 
     def test_next_unconfigured_query(self):
         rows = self.rows({"locations_include": ["WA"], "tracks": [

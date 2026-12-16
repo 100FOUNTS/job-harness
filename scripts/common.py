@@ -278,9 +278,11 @@ def _opener_with_context(opener: urllib.request.OpenerDirector,
 
 
 def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] | None = None,
-             opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True) -> tuple[int, str]:
+             opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True,
+             read_error_body: bool = False) -> tuple[int, str]:
     """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts.
-    follow_redirects=False: stop at the first redirect (its status is returned).
+    follow_redirects=False: stop at the first redirect (its status is returned). read_error_body: keep the start
+    of any HTTP error page.
     Keep a bounded 403/429 body so sources can distinguish a challenge from a bare error."""
     def fetch(context: ssl.SSLContext | None = None) -> tuple[int, str]:
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
@@ -297,7 +299,7 @@ def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] 
         except urllib.error.HTTPError as e:
             with e:
                 try:
-                    body = e.read(256 * 1024).decode("utf-8", errors="ignore") if e.code in (403, 429) and e.fp else ""
+                    body = e.read(256 * 1024).decode("utf-8", errors="ignore") if (read_error_body or e.code in (403, 429)) and e.fp else ""
                 except OSError:
                     body = ""
                 return e.code, body

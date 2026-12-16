@@ -13,7 +13,6 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 import zlib
 from calendar import monthrange
 from datetime import date
@@ -140,12 +139,13 @@ def writable(d: Path) -> bool:
     return os.access(d, os.W_OK)
 
 
-def reach(url: str) -> bool:
-    try:
-        urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=15).close()
-        return True
-    except Exception:
-        return False
+def seek_search_status() -> str:
+    seek = sources.seek
+    url = seek.search_url({"keywords": "engineer", "page_size": 1}, 3)
+    code, body = sources.base.http_get(url, timeout=15, follow_redirects=False, read_error_body=True)
+    if seek.search_blocked(code, body):
+        return seek.BLOCKED
+    return "ok" if code == 200 and seek.search_data(body) is not None else "unreachable"
 
 
 def macos_tls_hint() -> str | None:
@@ -187,6 +187,7 @@ def long_paths_enabled() -> bool | None:
 def gather() -> dict:
     nv, mods = node_version(), {m: (tools_dir() / "node_modules" / m).exists() for m in ("docx", "pdfkit", "pdfjs-dist")}
     pkg = package_dir()
+    seek_status = seek_search_status()
     windows = os_name() == "windows"
     plists = [] if windows else sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
     extra = {}
@@ -211,7 +212,8 @@ def gather() -> dict:
         "playwright (apply/)": (apply_tools_dir() / "node_modules/playwright").exists(),
         "launchd schedules": plists,
         **extra,
-        "network: seek search": reach("https://www.seek.com.au/"),
+        "network: seek search": seek_status == "ok",
+        "network: seek search status": seek_status,
         "macos_tls_hint": macos_tls_hint(),
         "cloudflared": bool(shutil.which("cloudflared")),
         "sources": sources.info(),
@@ -222,6 +224,8 @@ def gather() -> dict:
 def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, str]]]:
     """(ok, what, fix) for the required and the optional checks."""
     node_fix = install_hint("node")
+    seek_status = r.get("network: seek search status", "ok" if r["network: seek search"] else "unreachable")
+    seek_hint = "use SEEK email alerts" if seek_status == sources.seek.BLOCKED else "check your internet connection"
     docs_ok = r["docx_module"] and r["pdfkit_module (headless PDF)"] and r["pdfjs_module"]
     required = [
         (r["python_ok"], f"Python {r['python']} (3.9 or newer)", install_hint("python")),
@@ -236,7 +240,7 @@ def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, 
         (r["claude --chrome flag"], "Claude in Chrome (profile/alerts stages, LinkedIn extraction; connect with /chrome in Claude Code)",
          "install Claude Code, then run /chrome in it"),
         (r["playwright (apply/)"], "Playwright module (only for SEEK Quick Apply)", "job setup --apply-tools"),
-        (r["network: seek search"], "Network to SEEK", "check your internet connection"),
+        (r["network: seek search"], f"Network to SEEK search ({seek_status})", seek_hint),
         (r.get("cloudflared", False), "cloudflared (only for the panel away from home: job panel --remote)",
          "brew install cloudflared (macOS) or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"),
     ]

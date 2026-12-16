@@ -89,7 +89,14 @@ def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> st
     return None
 
 
-YEARS_REQ = re.compile(r"(?:minimum|min\.?|at least|over|more than)?\s*(?<![\w.,$])(\d{1,2})(?![\d.,]\d)\s*(?:\+|-|–|to)?\s*(?:(?<![\w.,$])(\d{1,2})(?![\d.,]\d))?\s*\+?\s*years?(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience", re.I)
+YEARS_NUMBER = r"(?<![\w.,$])\d{1,2}(?!\d|[.,]\d)"
+YEARS_UPPER = rf"(?:\s*[-–]\s*|\s+to\s+){YEARS_NUMBER}"
+YEARS_UNIT = r"\s*\+?\s*years?\b"
+YEARS_REQ = re.compile(rf"({YEARS_NUMBER})(?:{YEARS_UPPER})?{YEARS_UNIT}"
+                       r"(?:'|’)?\s*(?:of\s+)?(?:\w+\s+){0,4}?experience\b", re.I)
+YEARS_RANGE = rf"({YEARS_NUMBER}){YEARS_UPPER}{YEARS_UNIT}"
+TITLE_YEARS_RANGE = re.compile(rf"{YEARS_RANGE}(?!\s+ago\b)", re.I)
+YEARS_RANGE_END = re.compile(rf"(?:^|[,(:])\s*{YEARS_RANGE}[).!?]*\s*$", re.I)
 # A "N years" figure that describes the employer, not the candidate: "our 150 years of experience", "established over 20 years ago"
 COMPANY_TENURE = re.compile(r"\b(?:our|company|firm|business(?:es)?|organi[sz]ation|group|history|heritage|established|founded|since\s+\d{4}|"
                             r"in\s+business|family[- ](?:owned|run)|combined|collective|(?:operating|trading|operated|serving|delivering|providing)\s+(?:for|since))\b", re.I)
@@ -97,17 +104,19 @@ CANDIDATE_ASK = re.compile(r"\b(?:you|your|candidates?|applicants?|successful|mu
                            r"desirable|ideally|proven|demonstrated|should|seeking|looking\s+for)\b", re.I)
 
 
-def min_years_required(text: str) -> int | None:
-    """Smallest 'N years experience' requirement in the ad (for '3-5 years' → 3). None if not stated.
-    Whole numbers only ("150 years" is not 15) and not the employer's own history ("our 20 years in business")."""
+def min_years_required(text: str, *, title: str = "") -> int | None:
+    """Smallest whole-year experience requirement, including a bare range in a title or at the end of a snippet.
+    Use the lower end of a range and ignore the employer's own history."""
     vals = []
-    for m in YEARS_REQ.finditer(text):
-        if not 0 < int(m.group(1)) < 30:
-            continue
-        sentence = sentence_at(text, m.start(1))
-        if COMPANY_TENURE.search(sentence) and not CANDIDATE_ASK.search(sentence):
-            continue
-        vals.append(int(m.group(1)))
+    for source, pattern in ((text, YEARS_REQ), (text, YEARS_RANGE_END), (title, TITLE_YEARS_RANGE)):
+        for m in pattern.finditer(source):
+            years = int(m.group(1))
+            if not 0 < years < 30:
+                continue
+            sentence = sentence_at(source, m.start(1))
+            if COMPANY_TENURE.search(sentence) and not CANDIDATE_ASK.search(sentence):
+                continue
+            vals.append(years)
     return min(vals) if vals else None
 
 
@@ -146,7 +155,7 @@ def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str
     if ex_text and (m := requirement_hit(text, ex_text)):
         return None, f"requirement excluded ('{m.group()}')"
     my = targets.get("max_years_required")
-    req = min_years_required(text)
+    req = min_years_required(text, title=title)
     if my is not None and req is not None and req > my:
         return None, f"requires {req}+ years (max {my})"
     if loc and job.get("location") and not loc.search(job["location"]):
