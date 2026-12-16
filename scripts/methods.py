@@ -7,10 +7,11 @@ import json
 import sources
 from common import cand_dir, read_json
 
-CAPABILITIES = ("read", "profile", "alerts", "apply")
+CAPABILITIES = ("read", "profile", "alerts", "apply", "applications")
 EMAIL_METHOD = "email-alerts"
 EMAIL_PLATFORMS = ("seek", "linkedin", "indeed", "jora", "wagov", "nsw", "tas", "apsjobs", "ethicaljobs",
                    "gumtree", "workday", "successfactors", "backpacker", "pageup", "eightfold")
+WORKABLE_CONNECTOR = "Jobs by Workable connector (your account)"
 
 
 def method(capability, key, label, *, needs_account=False, permitted=True, implemented=True):
@@ -27,6 +28,9 @@ PORTALS = {
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
     "wagov": [method("read", "search", "WA Government search", permitted=False)],
     "adzuna": [method("read", "api", "Developer API", needs_account=True)],
+    "workable": [method("read", "api", "Public jobs API"),
+                 method("profile", "connector", WORKABLE_CONNECTOR, needs_account=True),
+                 method("applications", "connector", WORKABLE_CONNECTOR, needs_account=True)],
     # Public pages without an account whose robots.txt or terms do not allow automated reading: on like the other
     # account-free reads (they only run when the person adds a search for them), but shown with their real risk.
     "dayforce": [method("read", "api", "Job feed (robots.txt disallows)", permitted=False)],

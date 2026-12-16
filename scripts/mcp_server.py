@@ -101,6 +101,22 @@ def import_alert_email(slug, raw):
     return ingest(slug, [raw])
 
 
+@tool("Review Jobs by Workable profile JSON against master CVs. Up to 200,000 UTF-8 bytes. "
+      "Proposals only; ask for approval of exact text before editing through the connector.",
+      "slug payload", payload={"type": ["object", "string"]})
+def workable_profile_review(slug, payload):
+    from workable_connector import review_profile
+    return review_profile(slug, payload)
+
+
+@tool("Review Jobs by Workable applications JSON against the tracker. Up to 200,000 UTF-8 bytes. "
+      "Proposals only; show them to the person and apply only after explicit approval.",
+      "slug payload", payload={"type": ["array", "object", "string"]})
+def workable_applications_review(slug, payload):
+    from workable_connector import review_applications
+    return review_applications(slug, payload)
+
+
 @tool("List tracked applications and their status.", "slug", status=STRING,
       limit={"type": "integer", "minimum": 1})
 def list_jobs(slug, status=None, limit=200):

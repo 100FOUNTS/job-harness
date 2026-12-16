@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import agents_md  # noqa: E402
 
 TOOLS = {"status", "list_jobs", "import_jobs", "import_alert_email", "get_job", "read_file", "db_query", "gaps", "coverage", "pending_questions", "approvals", "read_comments",
-         "save_answer", "ask_person", "add_document", "propose_intake", "propose_targets", "propose_cv", "request_approval", "track_set"}
+         "save_answer", "ask_person", "add_document", "propose_intake", "propose_targets", "propose_cv", "request_approval", "track_set",
+         "workable_profile_review", "workable_applications_review"}
 SKILLS = ROOT / ".claude" / "skills"
 FILES = sorted(SKILLS.glob("*/SKILL.md")) + sorted(SKILLS.glob("*/references/*.md"))
 NAMED = re.compile(r"`([a-z][a-z_]*)` tool")
