@@ -30,6 +30,23 @@ Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi
 - **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
 - **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
 
+### Working Holiday en Australia
+
+Sustituye `ana` por el identificador de tu perfil. Revisa los cambios con el primer comando y aplícalos con el segundo si estás de acuerdo.
+
+```sh
+job track-preset ana working-holiday --dry-run
+job track-preset ana working-holiday --apply
+```
+
+Se añade una línea de búsqueda al final de `targets.json`. Si ya existe `working-holiday`, se conserva intacta. Revisa las rutas del CV y de la carta que se copian de la línea principal (o de la primera) y comprueba que los documentos encajen. El cambio invalida los sellos vigentes de `targets` y `go-live`.
+
+SEEK busca en toda Australia trabajo agrícola, recolección y empaque de fruta, cosecha, ayudantes de cocina, baristas, personal de barra y de sala, limpieza de habitaciones y otros espacios, peones, personal de almacén, asistentes de tienda y puestos polivalentes de hostelería. LinkedIn busca guías turísticos y personal de hostales. Se priorizan los empleos ocasionales y temporales sin excluir otros contratos. Puedes acotar la zona con `where` en SEEK o `location` en LinkedIn. Se mantienen las reglas de ubicación y experiencia del perfil.
+
+La nota de preselección recuerda el límite habitual de seis meses por empleador y sus posibles excepciones. Para los 88 días de trabajo regional especificado, verifica por tu cuenta la actividad y el código postal. La plantilla no calcula la elegibilidad ni añade información sobre permisos de trabajo al CV o a la carta.
+
+Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Este último se usará solo mediante alertas por correo porque muestra una verificación antibots. No se intentará eludirla.
+
 ## Ranking y filtros
 - **Revisar tus filtros.** `job targets check <slug>` revisa `targets.json` y avisa de:
   - frases que una exclusión deja inútiles;

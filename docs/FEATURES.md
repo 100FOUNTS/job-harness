@@ -30,6 +30,23 @@ Ads it dropped stay visible in the panel, with the reason. The best near misses 
 - **More sources, no scraping.** Follow single employers through their public job feeds on Greenhouse, Lever, Ashby, Workable or SmartRecruiters, with an entry like `{"platform": "lever", "company": "acme", "location": "Perth"}` in `targets.json`. You can also add Adzuna with a free key (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` lists the sources. A new portal or country is one small module: [ADDING-A-SOURCE.md](ADDING-A-SOURCE.md).
 - **Paste a link.** Found an ad yourself? Paste its link in the panel, or its text when the page can't be read, or run `job addlink <slug> <url>`. It is scored, gets a CV and cover letter and lands in *To apply*. If your rules would have dropped it, you are told why.
 
+### Working Holiday in Australia
+
+Replace `ana` with your candidate slug. Preview the diff first, then apply it if it looks right.
+
+```sh
+job track-preset ana working-holiday --dry-run
+job track-preset ana working-holiday --apply
+```
+
+This appends one track to `targets.json`. An existing `working-holiday` track stays untouched. Check the CV and letter paths copied from the primary track (or the first track) and review the documents for fit. A change invalidates existing targets and go-live seals.
+
+SEEK searches Australia for farm hands, fruit picking and packing, harvest work, kitchen hands, baristas, bartenders, waitstaff, housekeeping, cleaning, labouring, warehouse work, retail assistants and hospitality all-rounders. LinkedIn covers tour guides and hostel staff. Casual and temporary work are preferences, not hard filters. Narrow `where` (SEEK) or `location` (LinkedIn) as needed. Existing location and experience rules still apply.
+
+The triage note flags the usual six-month limit per employer and possible exceptions. Check the activity and postcode yourself for the 88 days of regional specified work. The preset does not calculate eligibility or add work-rights information to application documents.
+
+Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will use email alerts only because it shows an anti-bot check. We won't bypass it.
+
 ## Ranking and filters
 - **Checking your filters.** `job targets check <slug>` lints `targets.json`. It reports:
   - phrases an exclusion makes useless;

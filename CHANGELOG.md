@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- `job track-preset <slug> working-holiday --dry-run|--apply` previews or appends Australian casual and temporary job searches on SEEK and LinkedIn, preserving existing tracks.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.
