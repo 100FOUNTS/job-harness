@@ -376,8 +376,6 @@ class TestOlderSources(unittest.TestCase):
             j = sources.seek.search({"platform": "seek", "keywords": "gis"}, 3)[0]
         self.assertEqual((j["id"], j["company"], j["url"], j["classification"]),
                          ("9", "Acme", "https://www.seek.com.au/job/9", "Science"))
-        with Net({"seek.com.au/api": (403, "")}).patch():
-            self.assertEqual(sources.seek.search({"keywords": "gis"}, 3), [{"_error": "seek gis: HTTP 403"}])
         with unittest.mock.patch("sources.base.post_json", return_value={"data": {"jobDetails": {"job": {"content": "<p>Hello</p>"}}}}):
             self.assertEqual(sources.seek.detail("9"), "Hello")
         job = {"data": {"jobDetails": {"job": {"isExpired": False, "status": "Active", "expiresAt": {"dateTimeUtc": "2026-12-01T00:00:00Z"}}}}}
@@ -387,6 +385,35 @@ class TestOlderSources(unittest.TestCase):
             self.assertEqual(sources.seek.alive("9"), (False, None))
         with unittest.mock.patch("sources.base.post_json", return_value=None):
             self.assertEqual(sources.seek.alive("9"), (None, None))
+
+    def test_seek_stops_after_a_search_block_until_the_next_run(self):
+        import discover
+
+        seek = sources.seek
+        cases = [((403, ""), "HTTP 403"), ((200, "Attention Required! | Cloudflare"), seek.BLOCKED),
+                 ((503, '<div class="cf-wrapper">Checking browser</div>'), seek.BLOCKED)]
+        for response, first_error in cases:
+            with self.subTest(response=response), unittest.mock.patch.object(seek, "_suspended", False), \
+                    unittest.mock.patch("sources.base.http_get", return_value=response) as get, \
+                    unittest.mock.patch("sources.base.post_json") as post:
+                self.assertEqual(seek.search({"keywords": "gis"}, 3), [{"_error": f"seek gis: {first_error}"}])
+                get.assert_called_once()
+                get.reset_mock()
+                for keyword in ("water", "engineer"):
+                    error = seek.search({"keywords": keyword}, 3)[0]["_error"]
+                    self.assertEqual(error, f"seek {keyword}: blocked or challenged: stopped without calling the API")
+                    self.assertRegex(error, discover.BLOCKED_ERROR)
+                get.assert_not_called()
+                self.assertEqual(seek.detail("9"), "")
+                post.assert_not_called()
+
+                seek.start_run()
+                get.return_value = 200, '{"data": [{"id": 9}]}'
+                self.assertEqual(seek.search({"keywords": "gis"}, 3)[0]["id"], "9")
+                get.assert_called_once()
+                post.return_value = {"data": {"jobDetails": {"job": {"content": "<p>Hello</p>"}}}}
+                self.assertEqual(seek.detail("9"), "Hello")
+                post.assert_called_once()
 
     def test_linkedin_search_detail_alive(self):
         card = ('<ul><li><div data-entity-urn="urn:li:jobPosting:555"><h3 class="base-search-card__title">GIS Analyst</h3>'
@@ -528,21 +555,65 @@ class TestDiscoverDispatch(unittest.TestCase):
 
         self.targets([{"platform": "seek", "keywords": "Water"}, {"platform": "seek", "keywords": "Engineer"},
                       {"platform": "linkedin", "keywords": "Water"}])
-        cases = [(200, "<title>Attention Required! | Cloudflare</title>", ["seek"]),
-                 (200, {"data": []}, []), (404, "", [])]
-        for code, body, blocked in cases:
-            with self.subTest(code=code, body=body):
-                net = Net({"linkedin.com": (404, ""), "keywords=Water": (403, ""), "keywords=Engineer": (code, body)})
+        cases = [((403, ""), ["seek"], 2), ((200, {"data": []}), [], 3), ((404, ""), [], 3)]
+        for water, blocked, requests in cases:
+            with self.subTest(water=water), unittest.mock.patch.object(sources.seek, "_suspended", False):
+                net = Net({"linkedin.com": (404, ""), "keywords=Water": water,
+                           "keywords=Engineer": (200, "<title>Attention Required! | Cloudflare</title>")})
                 with net.patch(), unittest.mock.patch("time.sleep"):
                     result = discover.discover("ana", 3)
                 self.assertEqual(result["blocked_platforms"], blocked)
-                self.assertEqual(len(net.urls), 3)
+                self.assertEqual(len(net.urls), requests)
                 daily = report.build("ana", result["date"])
                 lines = [line for line in daily.splitlines() if "email alerts" in line]
                 self.assertEqual(len(lines), len(blocked))
                 if blocked:
                     self.assertIn("SEEK", lines[0])
                     self.assertIn("reduce request volume", lines[0])
+                    self.assertIn("blocked or challenged: stopped without calling the API", daily)
+
+    def test_retry_rounds_skip_seek_block_errors_and_retry_transients(self):
+        import discover
+
+        self.targets([{"platform": "seek", "keywords": "Water"}, {"platform": "seek", "keywords": "Engineer"},
+                      {"platform": "linkedin", "keywords": "GIS"}])
+        for code, body in ((403, ""), (503, "<title>Attention Required! | Cloudflare</title>")):
+            with self.subTest(code=code), unittest.mock.patch.object(sources.seek, "_suspended", False), \
+                    unittest.mock.patch.object(discover, "RETRY_WAITS", [1, 2, 3]), unittest.mock.patch("time.sleep"), \
+                    unittest.mock.patch.object(sources.seek, "search", wraps=sources.seek.search) as seek_search:
+                linkedin = iter([(429, ""), (0, ""), (502, ""), (200, '<li>urn:li:jobPosting:9</li>')])
+                net = Net({"seek.com.au": (code, body)})
+                with unittest.mock.patch("sources.base.http_get", side_effect=lambda url, **opts:
+                                         next(linkedin) if "linkedin.com" in url else net(url, **opts)):
+                    result = discover.discover("ana", 3, dry=True)
+                self.assertEqual(seek_search.call_count, 2)
+                self.assertEqual(len(net.urls), 1)
+                self.assertEqual(result["retried"], ["GIS"] * 3)
+                self.assertEqual([j["key"] for j in result["new_jobs"]], ["linkedin:9"])
+                self.assertEqual(result["blocked_platforms"], ["seek"])
+                for row in result["searches"][:2]:
+                    self.assertRegex(row["error"], discover.BLOCKED_ERROR)
+                    self.assertIsNone(discover.TRANSIENT.search(row["error"]))
+
+    def test_search_block_also_stops_seek_graphql_in_separate_triage(self):
+        import discover
+        import triage
+
+        targets = {"tracks": [{"id": "sw", "title_include": ["engineer"], "keywords": {"core": [], "support": []},
+                              "searches": [{"platform": "seek", "keywords": "Engineer"},
+                                           {"platform": "seek", "keywords": "Water"}]}]}
+        (self.d / "targets.json").write_text(json.dumps(targets), encoding="utf-8")
+        net = Net({"keywords=Engineer": (200, {"data": [{"id": 9, "title": "Data Engineer"}]}),
+                   "keywords=Water": (403, "")})
+        with unittest.mock.patch.object(sources.seek, "_suspended", False), \
+                net.patch(), unittest.mock.patch("time.sleep"), unittest.mock.patch("sources.base.post_json", return_value=None) as post:
+            discovery = discover.discover("ana", 3)
+            self.assertEqual(discovery["blocked_platforms"], [])  # The first search returned ads.
+            # The daily runner launches triage in a fresh process with no in-memory discovery state.
+            sources.seek.start_run()
+            result = triage.triage("ana", discovery["date"], 40, rejudge_days=0)
+        self.assertEqual([(j["key"], j["description"]) for j in result["shortlist"]], [("seek:9", "")])
+        post.assert_not_called()
 
     def test_missing_adzuna_keys_do_not_stop_the_run(self):
         import discover
