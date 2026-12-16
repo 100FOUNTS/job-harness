@@ -11,6 +11,7 @@ For people who will not install Claude Code. These are three standalone **skills
 ## What you do not get
 The lite pack is the writing and judgment part of job-harness. It has none of the machinery:
 - no daily search of SEEK, LinkedIn, WA Government Jobs or ACT Government Jobs, no ranking, no panel and no daily package;
+- no daily search of SEEK, LinkedIn, WA Government Jobs or I WORK FOR SA, no ranking, no panel and no daily package;
 - no automatic check of your figures (`job facts verify`) or of CV rules (`job lint`): the skills tell Claude to use only what is in your CV, but nothing checks it for you, so read the result before you send it;
 - no sealed approvals and no applying: you always send the application yourself.
 

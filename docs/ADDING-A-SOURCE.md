@@ -11,6 +11,7 @@ scripts/sources/
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py dayforce.py   one company's own job board
   seek.py linkedin.py wagov.py actgov.py adzuna.py            portals
   seek.py linkedin.py wagov.py jobtools.py adzuna.py            portals
+  seek.py linkedin.py wagov.py sagov.py adzuna.py            portals
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
 ```
 

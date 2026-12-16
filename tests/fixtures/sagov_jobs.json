@@ -1,0 +1,94 @@
+{
+  "total": 3,
+  "jobs": [
+    {
+      "advert_id": 369894,
+      "title": "School and Preschool Jobs",
+      "reference": "295359",
+      "external_url": "https://jobs.education.sa.gov.au/",
+      "agency": "Department for Education",
+      "classification": [
+        "101B - Other"
+      ],
+      "salary": [
+        "Under $50k",
+        "$50k - $69k",
+        "$70k - $89k",
+        "$90k - $109k",
+        "$110k - $149k",
+        "$150k - $249k"
+      ],
+      "locations": [
+        "- VARIOUS -"
+      ],
+      "posted_at": "2017-10-30",
+      "closes_at": "2027-11-06T18:00:00",
+      "job_category_ids": [
+        40658
+      ],
+      "job_type_ids": [
+        40484,
+        40485
+      ],
+      "position_status_ids": [
+        40697
+      ]
+    },
+    {
+      "advert_id": 939508,
+      "title": "Monitoring and Observability Engineer",
+      "reference": "862800",
+      "external_url": null,
+      "agency": "South Australia Police",
+      "classification": [
+        "ASO7 - Administrative Services Officer"
+      ],
+      "salary": [
+        "$110k - $149k"
+      ],
+      "locations": [
+        "5000 - ADELAIDE"
+      ],
+      "posted_at": "2026-12-10",
+      "closes_at": "2026-12-28T17:00:00",
+      "job_category_ids": [
+        40649,
+        40666
+      ],
+      "job_type_ids": [
+        40484
+      ],
+      "position_status_ids": [
+        40696
+      ]
+    },
+    {
+      "advert_id": 939511,
+      "title": "Principal Electrical Engineer",
+      "reference": "866982",
+      "external_url": null,
+      "agency": "Department for Energy and Mining",
+      "classification": [
+        "PO5 - Professional Officer"
+      ],
+      "salary": [
+        "$110k - $149k",
+        "$150k - $249k"
+      ],
+      "locations": [
+        "5000 - ADELAIDE"
+      ],
+      "posted_at": "2026-12-10",
+      "closes_at": "2027-01-10T22:00:00",
+      "job_category_ids": [
+        40683
+      ],
+      "job_type_ids": [
+        40484
+      ],
+      "position_status_ids": [
+        40698
+      ]
+    }
+  ]
+}

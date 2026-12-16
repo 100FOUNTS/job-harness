@@ -31,6 +31,8 @@ STOP
 /.cache/
 # ACT Government Jobs request timing shared by the CLI commands
 /.actgov-crawl.sqlite3*
+# I WORK FOR SA request timing shared by the CLI commands
+/.sagov-crawl.sqlite3*
 
 # Built lite-pack zips (python3 scripts/build_lite.py)
 /dist/

@@ -99,6 +99,7 @@ LABELS = {
            "how_seek_quick": "SEEK → Quick apply (SEEK's own form)",
            "how_seek_ext": "SEEK → Apply (leads to the employer's own site: its form, possibly an account)",
            "how_wagov": "WA Government Jobs → Apply Now (account on the agency's portal; often asks for a statement against the selection criteria)",
+           "how_sagov": "I WORK FOR SA → Apply (screening questions, email and portal account)",
            "how_other": "Employer's careers page → Apply (the link opens the ad)",
            "how_link": "Open the link → Apply on the employer's site (a link you pasted: check how the ad says to apply)",
            "title": "Applications", "howto": "How to apply: open the link → Apply → upload the CV and letter from the folder with the same number.",
@@ -120,6 +121,7 @@ LABELS = {
            "how_seek_quick": "SEEK → Quick apply (formulario de SEEK)",
            "how_seek_ext": "SEEK → Apply (lleva a la web de la empresa: su formulario, quizás con cuenta)",
            "how_wagov": "WA Government Jobs → Apply Now (cuenta en el portal de la agencia; suele pedir una declaración según los criterios de selección)",
+           "how_sagov": "I WORK FOR SA → Apply (preguntas de selección, correo y cuenta en el portal)",
            "how_other": "Página de empleo de la empresa → Apply (el link abre el aviso)",
            "how_link": "Abrir el link → Apply en la web de la empresa (link que pegaste: revisa cómo pide postular el aviso)",
            "title": "Postulaciones", "howto": "Cómo postular: abrir el link → Apply → subir el CV y la carta de la carpeta con el mismo número.",
@@ -254,8 +256,8 @@ def fill_letter(tpl: dict[str, Any], job: dict[str, Any], hits: list[str], track
     # would fail the facts check
     role = re.sub(r"\s*[\(\[][^)\]]*[\)\]]", "", job["title"].split(" | ")[0])   # "Role | Site | 8/6 Roster"
     role = re.sub(r"\s*[-–|]\s*\d+\s*(month|mth|year|yr|week)\w*.*$", "", role, flags=re.I).strip() or job["title"]
-    source = job.get("source") or {"seek": "SEEK", "wagov": "WA Government Jobs",
-                                  "actgov": "ACT Government Jobs"}.get(job["platform"], "LinkedIn")
+    source = job.get("source") or {"seek": "SEEK", "wagov": "WA Government Jobs", "actgov": "ACT Government Jobs",
+                                  "sagov": "I WORK FOR SA"}.get(job["platform"], "LinkedIn")
     focus = focus_phrases(hits, job, track, role)
     strengths = track.get("letter_strengths", "practical experience, careful documentation and a reliable approach")
     l["date"] = f"{date.today().day} {date.today():%B %Y}"
@@ -301,6 +303,7 @@ def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None 
     route = job.get("apply_route")                  # read where the harness reads the ad (applyroute.py); "" = not known
     how = ((L["how_li_easy"] if job.get("easy_apply") or route == "quick" else L["how_li_ext"] if route == "external" else L["how_li"])
            if job["platform"] == "linkedin"
+           else L["how_sagov"] if job["platform"] == "sagov" and job.get("apply_ats") == "bigredsky"
            else L["how_wagov"] if job["platform"] == "wagov" else L["how_link"] if job["platform"] == "link"
            else (L["how_seek_quick"] if route == "quick" else L["how_seek_ext"] if route == "external" else L["how_seek"])
            if job["platform"] == "seek" else L["how_other"])
