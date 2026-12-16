@@ -17,8 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from addlink import AdError, canonical, key_for, link_key, normalise_url, recognise
-from applyroute import ats_of
-from sources.base import guarded, plain
+from sources.base import plain
 
 MAX_EMAIL_BYTES = 512_000
 URL = re.compile(r'https?://[^\s<>"\[\]()]+', re.I)
