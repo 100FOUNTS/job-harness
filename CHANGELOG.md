@@ -28,6 +28,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - **Careers Vic and Queensland SmartJobs.** The public `jobtools` source discovers government vacancies with `board: "vic"` or `board: "qld"` and identifies application routes from the vacancy page.
 
 - I WORK FOR SA (`sagov`) searches public South Australian government vacancies by keyword and location, checks closing dates and identifies portal or external applications.
+- **NT Government Jobs** (`ntgov`) searches public vacancies by keyword and optional location, checks closing dates and identifies eRecruit, direct agency and external program applications. Attachments are excluded.
 
 ## [0.12.1] - 2026-12-10
 

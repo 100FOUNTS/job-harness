@@ -46,7 +46,7 @@ def days_ago(n):
 
 class TestRegistry(unittest.TestCase):
     def test_every_source_is_registered_and_valid(self):
-        self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "actgov", "adzuna", "greenhouse", "lever", "workable", "smartrecruiters", "ashby", "pageup", "dayforce", "jobtools", "sagov"})
+        self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "actgov", "adzuna", "greenhouse", "lever", "workable", "smartrecruiters", "ashby", "pageup", "dayforce", "jobtools", "sagov", "ntgov"})
         for name, mod in sources.REGISTRY.items():
             self.assertEqual(sources.problems(mod), [], name)
             self.assertEqual(mod.NAME, name)
@@ -54,7 +54,7 @@ class TestRegistry(unittest.TestCase):
             self.assertTrue(mod.DESCRIPTION and mod.COUNTRY)
 
     def test_optional_functions(self):
-        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup", "dayforce", "actgov", "jobtools", "sagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters"):
+        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup", "dayforce", "actgov", "jobtools", "sagov", "ntgov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters"):
             self.assertTrue(sources.has(n, "detail") and sources.has(n, "alive"), n)
         self.assertFalse(sources.has("adzuna", "detail"))
         self.assertFalse(sources.has("nope", "detail"))
@@ -475,7 +475,7 @@ class TestDiscoverDispatch(unittest.TestCase):
 
     def test_thin_wrappers_still_work(self):
         import discover
-        for name, fn in (("seek", discover.seek_detail), ("linkedin", discover.linkedin_detail), ("wagov", discover.wagov_detail)):
+        for name, fn in (("seek", discover.seek_detail), ("linkedin", discover.linkedin_detail), ("wagov", discover.wagov_detail), ("ntgov", discover.ntgov_detail)):
             with unittest.mock.patch.object(sources.get(name), "detail", lambda i, n=name: f"{n}:{i}"):
                 self.assertEqual(fn("5"), f"{name}:5")
         self.assertEqual(discover.GUARD_MARK, base.GUARD_MARK)               # prepare.py imports it from discover
