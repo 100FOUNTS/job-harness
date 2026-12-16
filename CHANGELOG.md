@@ -12,6 +12,8 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.
 - `job track-preset <slug> working-holiday --dry-run|--apply` previews or appends Australian casual and temporary job searches on SEEK and LinkedIn, preserving existing tracks.
 - CVs now support optional `compact` and `technical` layouts in DOCX and PDF. Omit `layout` to keep the original `classic` design.
+- Target proposals now offer niche sources for explicit opt-in. Suggestions check the live registry, flag access restrictions and separate alerts and agent-run connectors from searches.
+- `job sources-suggest <slug>` recommends Australian niche job sources and shows ready-to-paste searches for supported portals. It leaves targets unchanged.
 
 ## [0.12.1] - 2026-12-10
 

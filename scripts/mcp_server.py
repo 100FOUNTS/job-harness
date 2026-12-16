@@ -298,7 +298,11 @@ def propose_merge(slug, name, changes, note):
     lines = [json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True).splitlines()
              for value in (original, updated)]
     diff = "\n".join(unified_diff(*lines, fromfile=name + ".json", tofile="proposal", lineterm=""))
-    return proposal(slug, name, {"changes": changes, "note": note, "diff": diff})
+    extra = {}
+    if name == "targets":
+        from source_suggest import suggest
+        extra["source_suggestions"] = suggest(updated, read_json(inside(slug, "intake.json"), {}))
+    return proposal(slug, name, {"changes": changes, "note": note, "diff": diff}) | extra
 
 
 @tool("Propose a JSON merge patch to intake for the person's review.", "slug changes note",
@@ -307,7 +311,7 @@ def propose_intake(slug, changes, note):
     return propose_merge(slug, "intake", changes, note)
 
 
-@tool("Propose a JSON merge patch to targets for the person's review.", "slug changes note",
+@tool("Propose targets and return niche sources. Explain each and add only accepted searches in a revised proposal.", "slug changes note",
       write=True, changes=OBJECT, note=STRING)
 def propose_targets(slug, changes, note):
     return propose_merge(slug, "targets", changes, note)
