@@ -187,6 +187,7 @@ To connect from another computer, create a token with `job mcp token` and start 
 | `job panel` | The local board (`--lan` for your phone at home, `--remote` through a password-protected tunnel) |
 | `job addlink <name> <url>` | Score a job you found yourself and prepare its documents |
 | `job track <name> set <key> <status>` | Record what happened: `applied`, `interview`, `offer`, `rejected`, ... |
+| `job sources <name> [--days N] [--json]` | Ad coverage, exclusive shortlists and application outcomes by platform. `--days` filters ads by first-seen date. Tracker counts cover all dates. |
 | `job gaps <name>` | What the market asks for that your CV lacks |
 | `job eval <name>` | Whether the fit score predicts interviews |
 | `job doctor` | Check the machine and the sources |
