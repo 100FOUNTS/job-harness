@@ -1,7 +1,7 @@
 """Discover new jobs from the candidate's saved searches, without a browser and without the LLM.
 
 Each search names its `platform`; the portal code lives in scripts/sources/ (one small module per portal, see
-docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, adzuna and the company feeds greenhouse, lever, workable,
+docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, apsjobs, adzuna and the company feeds greenhouse, lever, workable,
 smartrecruiters, ashby. A handful of requests per day, spaced out, like a person opening their alerts.
 
   job discover <slug> [--max-age-days 3] [--dry]
@@ -65,6 +65,7 @@ TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
 
 
 def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
+    sources.apsjobs.start_run()
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
     pending = [(track["id"], s) for track in targets["tracks"] for s in track["searches"]]

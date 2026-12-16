@@ -1,0 +1,61 @@
+{
+  "actions": [
+    {
+      "state": "SUCCESS",
+      "returnValue": {
+        "returnValue": {
+          "jobListings": [
+            {
+              "jobId": "a05OY00000SMmx7YAD",
+              "jobName": "Officer Qualifications Assessment (Skilled Migration)",
+              "jobLocation": "Adelaide SA, Canberra ACT, Darwin NT, Melbourne VIC, Perth WA, Sydney NSW, Tasmania TAS",
+              "departmentName": "Australian Children's Education and Care Quality Authority",
+              "jobSalaryFrom": 91867.0,
+              "jobSalaryTo": 102446.0,
+              "jobPostedDate": "2026-12-16",
+              "jobCloseDate": "2027-01-10",
+              "vacancyNumber": "VN-0775432",
+              "applicationURL": "https://aeq.chris21.com/AEQ_eR21p/VacancyList.aspx",
+              "jobDescription": "<p>Officer Qualifications Assessment (Skilled Migration)\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Help children have the best start in life through high quali</p>",
+              "jobDuties": "<p>Key Accountabilities\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Assist with applications from providers seeking to have their programs approved and from indi</p>",
+              "jobEligibilityRequirements": "<p>Key Selection Criteria\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Demonstrated experience and ability to communicate effectively and clearly, both in writing</p>"
+            },
+            {
+              "jobId": "a05OY00000SMlg5YAD",
+              "jobName": "Senior Officer Child Safety Projects",
+              "jobLocation": "Adelaide SA, Brisbane QLD, Canberra ACT, Darwin NT, Melbourne VIC, Perth WA, Sydney NSW, Tasmania TAS",
+              "departmentName": "Australian Children's Education and Care Quality Authority",
+              "jobSalaryFrom": 106584.0,
+              "jobSalaryTo": 126066.0,
+              "jobPostedDate": "2026-12-16",
+              "jobCloseDate": "2027-01-03",
+              "vacancyNumber": "VN-0775431",
+              "applicationURL": "https://aeq.chris21.com/AEQ_eR21p/VacancyList.aspx",
+              "jobDescription": "<p>Senior Officer Child Safety Projects\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Help children have the best start in life through high quality education &amp</p>",
+              "jobDuties": "<p>Key Accountabilities\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Deliver complex operational policy advice and information to stakeholders via phone and email</p>",
+              "jobEligibilityRequirements": "<p>Key Selection Criteria\u00b7\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0Demonstrated ability to deliver high quality verbal and written policy advice and informati</p>"
+            },
+            {
+              "jobId": "a05OY00000SMX5FYAX",
+              "jobName": "Software and Data Engineer",
+              "jobLocation": "Canberra ACT, Melbourne VIC",
+              "departmentName": "Department of Agriculture, Fisheries and Forestry",
+              "jobSalaryFrom": 129106.0,
+              "jobSalaryTo": 138861.0,
+              "jobPostedDate": "2026-12-16",
+              "jobCloseDate": "2027-01-24",
+              "jobClassification": "Executive Level 1",
+              "vacancyNumber": "VN-0775430",
+              "applicationURL": "https://www.agriculture.gov.au/about/jobs/apply",
+              "jobDescription": "<p>Why YOU are important to us and what impact will you have on the ABARES Division and the departments\u2019 goal.We\u2019re the res</p>",
+              "jobDuties": "<p>This is where you play an important role.ABARES Data and Digital Program is seeking Software and Data Engineers to contr</p>",
+              "jobEligibilityRequirements": "<p>Who we are looking forKnowledge and experienceWe are seeking applicants with experience in one or more of the following </p>"
+            }
+          ],
+          "newOffset": 15,
+          "jobListingCount": 3
+        }
+      }
+    }
+  ]
+}

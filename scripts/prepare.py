@@ -366,8 +366,9 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
     cv = d / f"{first_last}_Resume.pdf"
     shutil.copy(cv_src, cv)
     summary = f"{j['track']} · matches: {', '.join(hits[:5]) or '—'}"
+    agency = {"apply_url": j["apply_url"]} if j["platform"] == "apsjobs" and j.get("apply_url") else {}
     if j["key"] not in tracked:
-        add(slug, {"key": j["key"], "title": j["title"], "company": j.get("company"), "url": j["url"],
+        add(slug, {**agency, "key": j["key"], "title": j["title"], "company": j.get("company"), "url": j["url"],
                    "platform": j["platform"], "track": j["track"], "location": j.get("location", ""), "fit": fit,
                    "summary": summary, **({"closes": j["closes"]} if j.get("closes") else {})})
     if r["ok"]:
@@ -377,7 +378,7 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
     flags = check_job(slug, j, targets)                  # warnings only: they change neither the score nor the order
     set_flags(slug, j["key"], flags)
     notes = notes_for(j, hits, odds, slug, extract_text(cv)) | {"flags": "; ".join(flags)}
-    return {"notes": notes, "n": i, "key": j["key"], "title": j["title"], "company": j.get("company", ""), "url": j["url"],
+    return {**agency, "notes": notes, "n": i, "key": j["key"], "title": j["title"], "company": j.get("company", ""), "url": j["url"],
             "platform": j["platform"], "location": j.get("location", ""), "fit": fit, "track": j["track"],
             "dir": d.name, "ok": r["ok"], "easy_apply": j.get("easy_apply")}
 
@@ -392,7 +393,7 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
         a = tracked.get(k)
         if a and k not in {j["key"] for j in short}:
             short.append({"key": k, "id": k.split(":", 1)[1], "platform": a["platform"], "title": a["title"],
-                          "company": a.get("company", ""), "url": a["url"], "location": a.get("location", ""),
+                          "company": a.get("company", ""), "url": a["url"], "apply_url": a.get("apply_url", ""), "location": a.get("location", ""),
                           "track": a.get("track") or primary_track(targets)["id"], "listed": a.get("date", ""), "teaser": a.get("summary", "")})
     done = {dedupe_key(a.get("title", ""), a.get("company") or ""): a["key"] for a in tracked.values() if a["key"] in seen}
     texts = descriptions(slug, [*done.values(), *(j["key"] for j in short)])
@@ -455,9 +456,15 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
     cards, md = [], [f"# {L['title']} · {day} ({len(items)})", "", L["howto"], ""]
     for x in items:
         n = x.get("notes") or {"role": x["title"], "fits": "", "watch": "—", "how": x["platform"]}
+        apply_url = ""
+        if x.get("platform") == "apsjobs":
+            from sources.apsjobs import agency_url
+            apply_url = agency_url(x.get("apply_url"))
+        how = n["how"] + (f" · {apply_url}" if apply_url else "")
+        apply_link = " · " + ad_link(apply_url, L["apply"]) if apply_url else ""
         prob = f"{n['prob']} ({L['score']} {x['fit']})" if n.get("prob") else f"{L['score']} {x['fit']}"
         md += [f"## {x['n']}. {x['title']} — {x['company']}", f"- **{L['what']}:** {n['role']}", f"- **{L['fits']}:** {n['fits']}",
-               f"- **{L['odds']}:** {prob}", f"- **{L['watch']}:** {n['watch']}", f"- **{L['apply']}:** {n['how']}",
+               f"- **{L['odds']}:** {prob}", f"- **{L['watch']}:** {n['watch']}", f"- **{L['apply']}:** {how}",
                *([f"- **{L['flags']}:** {n['flags']}"] if n.get("flags") else []),
                *([f"- **{L['match']}:** {n['coverage']}"] if n.get("coverage") else []),
                *([f"- **{L['sponsor']}:** {n['sponsor']}"] if n.get("sponsor") else []),
@@ -466,7 +473,7 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
         (pkg / x["dir"]).mkdir(exist_ok=True)
         (pkg / x["dir"] / L["readme_file"]).write_text(
             f"# {x['title']} — {x['company']}\n\n- {L['what']}: {n['role']}\n- {L['fits']}: {n['fits']}\n- {L['odds']}: {prob}\n"
-            f"- {L['watch']}: {n['watch']}\n- {L['apply']}: {n['how']}\n"
+            f"- {L['watch']}: {n['watch']}\n- {L['apply']}: {how}\n"
             + (f"- {L['flags']}: {n['flags']}\n" if n.get("flags") else "")
             + (f"- {L['match']}: {n['coverage']}\n" if n.get("coverage") else "")
             + (f"- {L['sponsor']}: {n['sponsor']}\n" if n.get("sponsor") else "")
@@ -478,7 +485,7 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
                      + (f"<br>🔑 {esc(L['match'])}: {esc(n['coverage'])}" if n.get("coverage") else "")
                      + (f"<br>🛂 {esc(L['sponsor'])}: {esc(n['sponsor'])}" if n.get("sponsor") else "")
                      + (f"<br>🏢 {esc(L['employer'])}: {esc(n['employer'])}" if n.get("employer") else "") +
-                     f"<br>📝 {esc(n['how'])} · {ad_link(x['url'], L['open_ad'])} · <a href='{esc(x['dir'])}/'>{esc(L['folder'])}</a></li>")
+                     f"<br>📝 {esc(n['how'])}{apply_link} · {ad_link(x['url'], L['open_ad'])} · <a href='{esc(x['dir'])}/'>{esc(L['folder'])}</a></li>")
     pkg.joinpath(L["summary_file"]).write_text("\n".join(md), encoding="utf-8")
     pkg.joinpath("index.html").write_text(
         f"<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>{esc(L['title'])} {esc(day)}</title>"
