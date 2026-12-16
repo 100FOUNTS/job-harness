@@ -32,6 +32,8 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 - APSJobs searches for Australian Public Service vacancies, with agency filters, full ad text, closing dates and external application routes, including Chris21.
 
+- Optional EthicalJobs Australia discovery with taxonomy filters, closing dates and manual application routes. Terms §9 restricts copying and distribution.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.
