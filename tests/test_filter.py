@@ -49,6 +49,14 @@ class TestPhrases(unittest.TestCase):
         self.assertTrue(prx(["gis"]).search("Environmental GIS Officer"))
         self.assertFalse(prx(["gis"]).search("Logistics Officer"))
 
+    def test_safety_advisor_matches_the_safety_track(self):
+        from triage import judge
+        targets = {"locations_include": ["Perth", "WA"], "max_years_required": 5,
+                   "tracks": [{"id": "env", "title_include": ["environmental advisor"]},
+                              {"id": "hse", "title_include": ["hse advisor", "safety advisor", "whs officer"]}]}
+        ad = {"title": "Safety Advisor", "location": "Perth WA", "description": "Conduct WHS audits and incident investigations."}
+        self.assertEqual(judge(ad, targets), ("hse", "ok"))
+
     def test_exclude_title_unchanged(self):
         from triage import judge
         self.assertEqual(judge({"title": "Web/UI Developer", "location": "Perth WA"}, T)[0], "sw")

@@ -35,8 +35,11 @@ from facts import extract_text
 from flags import check_job
 from jobdb import REPOST_SIMILARITY, descriptions, record_outcome, similarity
 from sponsor_evidence import HEADINGS, evidence, lines
+from sponsorship import FIXED_TERM_NOTES
 from tracker import add, load, set_flags, set_status
-from triage import dedupe_key
+from triage import ad_text, dedupe_key, fixed_term_eligibility, min_years_required
+
+FIXED_TERM_PENALTY = 10
 
 # Everything about the person (keywords, fields they are not in, credentials they lack, preferred places) lives in
 # their targets.json; only rules that hold for any candidate are written here.
@@ -90,7 +93,8 @@ LABELS = {
            "track_down": "lower priority track ({n})", "track_up": "higher priority track (+{n})", "deprioritized": "title on your lower-priority list",
            "no_credential": "asks for a credential not in the profile", "no_licence": "asks for a licence not in the profile",
            "secondary_location": "secondary location", "senior_salary": "senior-level salary", "years": "asks for {n}+ years",
-           "years_long": "asks for {n}+ years of experience", "residency": "check residency/citizenship requirements",
+           "years_long": "asks for {n}+ years of experience", "experience_gap": "experience above your maximum ({n} points)",
+           "residency": "check residency/citizenship requirements",
            "senior_title": "senior/principal role", "graduate": "graduate program: check eligibility", "closes": "closes {d}", "guard": "the ad has hidden text aimed at an AI: read it yourself", "coverage": "CV covers {p}% of the ad's keywords",
            "have_it": "in your profile but not in the CV", "gaps": "not in your profile", "match": "Keywords",
            "high": "high", "medium": "medium", "low": "low", "score": "score", "check_ad": "check the ad",
@@ -113,7 +117,8 @@ LABELS = {
            "track_down": "línea de menor prioridad ({n})", "track_up": "línea de mayor prioridad (+{n})", "deprioritized": "cargo de tu lista de menor prioridad",
            "no_credential": "pide una certificación que no tiene", "no_licence": "pide una licencia que no tiene",
            "secondary_location": "ubicación secundaria", "senior_salary": "sueldo de nivel senior", "years": "pide {n}+ años",
-           "years_long": "pide {n}+ años de experiencia", "residency": "revisar requisitos de residencia/ciudadanía",
+           "years_long": "pide {n}+ años de experiencia", "experience_gap": "experiencia por encima de tu máximo ({n} puntos)",
+           "residency": "revisar requisitos de residencia/ciudadanía",
            "senior_title": "cargo senior/principal", "graduate": "programa de graduados: revisar elegibilidad", "closes": "cierra el {d}", "guard": "el aviso tiene texto dirigido a una IA: léelo tú", "coverage": "el CV cubre {p}% de las palabras clave del aviso",
            "have_it": "lo tienes pero no está en el CV", "gaps": "no está en tu perfil", "match": "Palabras clave",
            "high": "alta", "medium": "media", "low": "baja", "score": "puntaje", "check_ad": "revisar el aviso",
@@ -159,11 +164,10 @@ def track_keywords(slug: str, track: dict[str, Any]) -> dict[str, list[str]]:
 def score(job: dict[str, Any], targets: dict[str, Any], slug: str = "") -> tuple[int, list[str], dict[str, Any]]:
     """Total 0–100 = compatibility (track keywords in the ad) + probability (title level, years asked, the person's
     off-field titles, credentials they lack, preferred places, senior-level salary) + recency.
-    Returns (score, keyword hits, {"prob": high|medium|low, "why": [reason codes]})."""
-    from triage import min_years_required
+    Returns (score, keyword hits, {"prob": high|medium|low, "why": [reason codes], "rank": unclamped score})."""
     rk = targets.get("ranking", {})
     title = job.get("title", "")
-    text = " ".join([title, job.get("teaser", ""), " ".join(job.get("bullets", [])), job.get("description", "")]).lower()
+    text = ad_text(job).lower()
     track = next((t for t in targets["tracks"] if t["id"] == job["track"]), {})
     kw = track_keywords(slug, track)
     found = lambda ws: [w for w in ws if re.search(rf"\b{re.escape(w)}", text)]
@@ -180,10 +184,16 @@ def score(job: dict[str, Any], targets: dict[str, Any], slug: str = "") -> tuple
         prob -= 6; why.append("no_licence")
     if (r := words_rx(rk.get("missing_credentials", []))) and re.search(r + r"\b", text, re.I):
         prob -= 8; why.append("no_credential")
-    yrs = min_years_required(text)
+    yrs = min_years_required(text, title=title)
     if yrs is not None:
         prob += {1: 6, 2: 6, 3: 2, 4: -8}.get(yrs, -15 if yrs >= 5 else 0)
         why.append(f"years:{yrs}")
+        maximum = targets.get("max_years_required")
+        if maximum is not None and yrs > maximum:
+            # The usual years score flattens at 5+. An extra 3 points per year above the profile, capped at 15.
+            penalty = -min(15, 3 * (yrs - maximum))
+            prob += penalty
+            why.append(f"experience_gap:{penalty}")
     loc = job.get("location", "")
     if (r := words_rx(rk.get("preferred_locations", []))) and re.search(r + r"\b", loc, re.I):
         prob += 6
@@ -198,6 +208,9 @@ def score(job: dict[str, Any], targets: dict[str, Any], slug: str = "") -> tuple
     except ValueError:
         pass
     adjust = 0                                             # priority knobs: move the total, not the odds label
+    if fixed_term_eligibility(job):
+        adjust -= FIXED_TERM_PENALTY
+        why.append(f"fixed_term_eligibility:{-FIXED_TERM_PENALTY}")
     try:
         if (n := track_adjust(targets, job["track"])):
             adjust += n; why.append(f"track_adjust:{n}")
@@ -206,9 +219,10 @@ def score(job: dict[str, Any], targets: dict[str, Any], slug: str = "") -> tuple
             adjust -= abs(int(dp.get("points", 8))); why.append("deprioritized")
     except (TypeError, ValueError):
         pass
-    total = max(0, min(100, 30 + fit + prob + rec + adjust))
+    rank = 30 + fit + prob + rec + adjust
+    total = max(0, min(100, rank))
     label = "high" if prob >= 10 else "medium" if prob >= -5 else "low"
-    return total, core + support, {"prob": label, "why": why}           # codes; LABELS turns them into words
+    return total, core + support, {"prob": label, "why": why, "rank": rank}
 
 
 STOP = {"and", "or", "the", "with", "for", "from", "into", "that", "this", "your", "our", "their", "across", "within"}
@@ -293,15 +307,17 @@ def fill_letter(tpl: dict[str, Any], job: dict[str, Any], hits: list[str], track
 def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None = None, slug: str = "",
               cv_text: str = "") -> dict[str, str]:
     """Plain-language summary for the person: what the role is, why it fits, odds, what to watch, how to apply."""
-    from triage import min_years_required
     L = labels(slug)
+    lang = "es" if L is LABELS["es"] else "en"
     text = " ".join([job.get("teaser", ""), " ".join(job.get("bullets", [])), job.get("description", "")])
     first = re.split(r"(?<=[.!?])\s", (job.get("teaser") or job.get("description") or "").strip())[0][:220]
     watch = []
-    yrs = min_years_required(text)
+    yrs = min_years_required(text, title=job["title"])
     if yrs:
         watch.append(L["years_long"].format(n=yrs))
-    if re.search(r"permanent residen|residency|citizen|security clearance", text, re.I):   # not "our residents"
+    if fixed_term_eligibility(job):
+        watch.append(FIXED_TERM_NOTES[lang])
+    elif re.search(r"permanent residen|residency|citizen|security clearance", text, re.I):   # not "our residents"
         watch.append(L["residency"])
     if re.search(r"\b(senior|principal|lead)\b", job["title"], re.I):
         watch.append(L["senior_title"])
@@ -325,7 +341,8 @@ def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None 
         if w.startswith("track_adjust:"):
             n = int(w.split(":")[1])
             watch.append(L["track_down" if n < 0 else "track_up"].format(n=n if n < 0 else abs(n)))
-    lang = "es" if L is LABELS["es"] else "en"
+        elif w.startswith("experience_gap:"):
+            watch.append(L["experience_gap"].format(n=w.split(":", 1)[1]))
     cov = ""
     if cv_text and text.strip():
         c = coverage(slug, text, cv_text, job.get("track"))
@@ -406,7 +423,8 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
     flags = check_job(slug, j, targets)                  # warnings only: they change neither the score nor the order
     set_flags(slug, j["key"], flags)
     notes = notes_for(j, hits, odds, slug, extract_text(cv)) | {"flags": "; ".join(flags)}
-    return {**agency, "notes": notes, "n": i, "key": j["key"], "title": j["title"], "company": j.get("company", ""), "url": j["url"],
+    eligibility = {"fixed_term_eligibility": True} if fixed_term_eligibility(j) else {}
+    return {**agency, **eligibility, "notes": notes, "n": i, "key": j["key"], "title": j["title"], "company": j.get("company", ""), "url": j["url"],
             "platform": j["platform"], "location": j.get("location", ""), "fit": fit, "track": j["track"],
             "dir": d.name, "ok": r["ok"], "easy_apply": j.get("easy_apply")}
 
@@ -430,7 +448,7 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     for j in short:
         j["description"] = j.get("description") or texts.get(j["key"], "")
     ranked, outcome = [], {}
-    for sc, j in sorted(((score(j, targets, slug), j) for j in short), key=lambda x: x[0][0], reverse=True):
+    for sc, j in sorted(((score(j, targets, slug), j) for j in short), key=lambda x: x[0][2]["rank"], reverse=True):
         dk = dedupe_key(j.get("title", ""), j.get("company") or "")
         twin = done.get(dk) or repost_of(j["key"], dk, done, texts)
         if twin:

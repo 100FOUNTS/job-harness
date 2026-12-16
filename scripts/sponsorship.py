@@ -32,6 +32,46 @@ CONNECTOR = re.compile(r"\b(?:or|and\s*/\s*or)\b|/", re.I)
 NOT_PERMANENT_AFTER = re.compile(r"^\W*(?:\w+\W+){0,5}?(?:permanent(?:ly)?|indefinite(?:ly)?|ongoing)\b", re.I)
 NEGATED = re.compile(r"\b(?:not\s+(?:be\s+)?(?:a\s+)?(?:required|essential|necessary|mandatory|requirement|needed)|no\s+need|"
                      r"(?:does|do|did)\s*n['’]?o?t\s+need|need\s+not|(?:is|are)n['’]t\s+(?:required|essential|necessary)|without\s+the\s+need)\b", re.I)
+CITIZENSHIP_OR_PR = re.compile(r"\b(?:citizen(?:s|ship)?|permanent\s+residen(?:ts?|cy|ce)|(?-i:PR))\b", re.I)
+CLEARANCE_WORD = re.compile(r"\b(?:clearance|vetting|NV\s*[12]|PV|AGSVA)\b", re.I)
+FIXED_TERM_NOTES = {
+    "en": "The ad states a citizenship or permanent residency requirement. Temporary visa holders may be considered for fixed-term roles.",
+    "es": "El aviso menciona un requisito de ciudadanía o residencia permanente. Las personas con visa temporal podrían optar a cargos a plazo fijo.",
+}
+TEMPORARY_STATUS = r"temporary\s+(?:work\s+)?(?:visas?(?:\s+holders?)?|work(?:ing)?\s+(?:rights?|entitlements?))"
+TEMPORARY_TERM = r"(?:fixed[-‑–\s]+term|non[-‑–\s]+permanent|temporary|contract)"
+FIXED_TERM_CONSIDERATION = re.compile(
+    rf"\b{TEMPORARY_STATUS}\s+"
+    r"(?P<modal>may|can|could|might|will|cannot|can['’]t|won['’]t)\s+(?:(?P<negative>not|never)\s+)?"
+    r"(?:be\s+(?:considered|eligible)|apply)\s+for\s+(?:(?:a|an|the|similar|other)\s+)?"
+    rf"{TEMPORARY_TERM}(?:\s*(?:/|,|or\b|and\b)\s*{TEMPORARY_TERM})*"
+    r"\s+(?:appointments?|opportunities|opportunity|positions?|roles?|jobs?|employment|contracts?)\b", re.I)
+
+
+def fixed_term_opening_after(text: str, pos: int) -> bool:
+    """Look for an explicit opening in the same clause or the one immediately following the status."""
+    boundary = SENT_END.search(text, pos)
+    end = boundary.end() if boundary else len(text)
+    clauses = [text[pos:end]]
+    if boundary:
+        following = text[end:].lstrip(" \t\r\n•")
+        next_boundary = SENT_END.search(following)
+        clauses.append(following[:next_boundary.end()] if next_boundary else following)
+    for clause in clauses:
+        if is_question(clause.strip()):
+            continue
+        for match in FIXED_TERM_CONSIDERATION.finditer(clause):
+            if match["modal"].lower() in {"may", "can", "could", "might", "will"} and not match["negative"]:
+                return True
+    return False
+
+
+def has_fixed_term_eligibility(text: str) -> bool:
+    return any(fixed_term_opening_after(text, m.end()) for m in CITIZENSHIP_OR_PR.finditer(text))
+
+
+def is_citizenship_requirement(phrase: str) -> bool:
+    return bool(CITIZENSHIP_OR_PR.search(phrase) and not CLEARANCE_WORD.search(phrase))
 
 
 def offers_alternative(clause: str) -> bool:
@@ -57,9 +97,14 @@ def requirement_hit(text: str, ex_text: re.Pattern[str]) -> re.Match[str] | None
     offered with a way in for a temporary visa holder ('Australian citizenship or rights to work in Australia').
     Judged on the clause around the phrase (ads often lose their punctuation), never on the whole ad."""
     for m in ex_text.finditer(text):
+        if is_citizenship_requirement(m.group()) and fixed_term_opening_after(text, m.end()):
+            continue
         start, end = sentence_span(text, m.start())
         sentence, p = text[start:end], m.start() - start
-        if NEGATED.search(sentence[max(0, p - 60):p + len(m.group()) + 80]) or offers_alternative(sentence[max(0, p - 90):p + len(m.group()) + 140]):
+        # A fixed-term opening cannot stand in for a separate requirement (e.g. a clearance).
+        nearby = FIXED_TERM_CONSIDERATION.sub(lambda match: " " * len(match.group()), sentence)
+        nearby = nearby[max(0, p - 90):p + len(m.group()) + 140]
+        if NEGATED.search(sentence[max(0, p - 60):p + len(m.group()) + 80]) or offers_alternative(nearby):
             continue
         return m
     return None

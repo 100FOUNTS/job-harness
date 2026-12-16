@@ -76,6 +76,8 @@ La nota de preselección recuerda el límite habitual de seis meses por empleado
 Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Este último se usará solo mediante alertas por correo porque muestra una verificación antibots. No se intentará eludirla.
 
 ## Ranking y filtros
+- **Elegibilidad para cargos a plazo fijo.** Si un aviso combina un requisito de ciudadanía o residencia permanente con una apertura explícita a personas con visa temporal para cargos a plazo fijo, puede pasar el filtro. La preselección, el resumen del paquete y el panel muestran una nota privada, y el aviso pierde 10 puntos en el ranking. La nota es solo para tu revisión.
+- **Experiencia por encima de tu máximo.** Si el título coincide con una línea, el mínimo pedido resta 3 puntos por cada año sobre tu máximo configurado (hasta 15). El descuento aparece en el desglose. El filtro sigue descartando cargos que piden al menos el doble de tu máximo.
 - **Revisar tus filtros.** `job targets check <slug>` revisa `targets.json` y avisa de:
   - frases que una exclusión deja inútiles;
   - frases que un track anterior siempre se lleva;
@@ -83,7 +85,7 @@ Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Est
   - CVs que faltan;
   - frases que ningún aviso reciente usó.
 
-  `job nearmiss <slug>` lista los avisos que el filtro descartó por poco: un año sobre el límite, parte de una frase o las exclusiones que más descartan. Lo principal sale en el reporte de los lunes.
+  `job nearmiss <slug>` lista los avisos que casi pasaron el filtro y las exclusiones que más descartan. Lo principal sale en el reporte de los lunes.
 - **Prioridad como lista.** En `targets.json`, `"priority": ["ai", "data", "software"]` (de mayor a menor) da el peso de cada línea en el ranking, en vez de un `rank_adjust` por línea. Cada puesto vale +5 por defecto (`priority_step`). El orden de `tracks` sigue decidiendo qué línea se queda con un aviso. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) cambia los puntos por nivel para una persona; 0 lo apaga.
 - **Alertas rojas.** Cada aviso preparado se revisa (`job flags`) en busca de:
   - sueldo bajo tu mínimo o bajo el mínimo legal;

@@ -553,6 +553,7 @@ def detail(slug: str, key: str, lang: str | None = None, *, include_network: boo
     from sponsors import describe
     from adcontacts import extract_from_job
     from sponsor_evidence import evidence, lines
+    from sponsorship import FIXED_TERM_NOTES
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
     if not app:
@@ -574,6 +575,7 @@ def detail(slug: str, key: str, lang: str | None = None, *, include_network: boo
     company = app.get("company") or ad.get("company") or ""
     connections = network.at_employer(slug, company) if include_network else []
     return {"sponsor_evidence": lines(display, lang),
+            "fixed_term_eligibility": FIXED_TERM_NOTES[lang] if it.get("fixed_term_eligibility") else "",
             "key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",

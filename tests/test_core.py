@@ -109,7 +109,7 @@ class TestTriage(unittest.TestCase):
         ok = {"title": "Environmental Officer", "location": "Perth WA", "teaser": "3-5 years experience required"}
         too = {"title": "Environmental Officer", "location": "Perth WA", "teaser": "minimum 7 years experience"}
         self.assertEqual(judge(ok, t)[0], "env")
-        self.assertIsNone(judge(too, t)[0])
+        self.assertEqual(judge(too, t)[0], "env")
 
     def test_exclusions(self):
         from triage import judge

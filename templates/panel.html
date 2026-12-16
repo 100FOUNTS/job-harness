@@ -2931,6 +2931,7 @@ function drawer() {
   const move = `<label class="field" style="margin-left:auto">${esc(t("dw.moveto"))} <select id="moveto">${COLS.map(id => `<option value="${id}" ${id === j.col ? "selected" : ""}>${esc(colName(id))}</option>`).join("")}</select></label>`;
   let body = "";
   if (S.tab === "resumen") {
+    if (j.fixed_term_eligibility) body += `<section><p>${esc(j.fixed_term_eligibility)}</p></section>`;
     if (j.red_flags?.length) body += `<section><h2>${esc(t("dw.flags"))}</h2><ul class="flags">${j.red_flags.map(f => `<li>${esc(f)}</li>`).join("")}</ul><p style="margin:8px 0 0;color:var(--muted);font-size:12px">${esc(t("dw.flags.note"))}</p></section>`;
     if (j.follow_up || j.draft_url) body += `<section><h2>${esc(t("dw.followup"))}</h2>${j.follow_up ? `<p style="margin:0 0 8px;color:var(--muted)">${esc(t("dw.followup.intro"))}</p>` : ""}
       ${j.draft_url ? `<a class="btn" href="${j.draft_url}" target="_blank" rel="noopener">${icon.doc.replace(/ style="[^"]*"/, "")}${esc(t("dw.draft.open"))}</a>` : j.draft_text ? `<div class="desc">${esc(j.draft_text)}</div>` : ""}</section>`;

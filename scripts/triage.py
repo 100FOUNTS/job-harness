@@ -6,10 +6,12 @@
 Rules (all from targets.json):
 - title must match one track's `title_include` (all words of a phrase in order, up to 2 other words/separators between) → that track is assigned (first match wins, tracks in priority order)
 - title must not match `exclude_title` (seniority the candidate is not targeting)
-- text must not match `exclude_text` (citizenship/PR/clearance requirements)
+- text must not state an `exclude_text` requirement. An explicit fixed-term opening for temporary visa holders
+  can lift a citizenship/PR exclusion.
+- a title match can pass with a minimum above the configured years maximum, up to (but excluding) twice that maximum
 - location must match `locations_include`
-After a change to targets.json, ads seen in the last 14 days (`--rejudge DAYS`, 0 = off) that were rejected under the
-older targets are judged again with today's new ads, so widening a track also reaches ads already in jobs.db.
+After a change to targets.json or the filter rules, ads seen in the last 14 days (`--rejudge DAYS`, 0 = off) that were
+rejected under the older rules are judged again with today's new ads.
 Shortlisted jobs get their full description (the source's detail(): LinkedIn guest page, SEEK GraphQL...; one request
 each, spaced) and are re-judged. Company feeds (greenhouse, lever, ashby) already carry it: no request.
 Generic titles that a track's `description_include` could still claim are read too, best keyword overlap first, at most
@@ -28,7 +30,7 @@ from typing import Any
 
 from common import cand_dir, keep_previous, read_json, run_dir, save_json
 from jobdb import descriptions, record_triage, rejudge_candidates, requirement_rejects
-from sponsorship import requirement_hit, sentence_at
+from sponsorship import FIXED_TERM_NOTES, has_fixed_term_eligibility, is_citizenship_requirement, requirement_hit, sentence_at
 
 
 def rx(words: list[str]) -> re.Pattern[str] | None:
@@ -72,14 +74,32 @@ def ad_text(j: dict[str, Any]) -> str:
     return " ".join([j.get("title", ""), j.get("teaser", ""), " ".join(j.get("bullets", [])), j.get("description", "")])
 
 
-def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
-    """First track (priority order) whose title_include matches and whose own exclude_title does not.
-    Then `description_include` {words, min, titles}: a generic title (e.g. "Fire Planning Officer") whose ad
-    mentions the track's words at least `min` times."""
+def eligibility_text(job: dict[str, Any]) -> str:
+    """Use the full ad where it repeats a preview that may have omitted the following clause."""
+    description = job.get("description", "")
+    previews = [job.get("teaser", ""), *job.get("bullets", [])]
+    full = description.casefold()
+    return " ".join([job.get("title", ""), *(p for p in previews if p.casefold() not in full), description])
+
+
+def fixed_term_eligibility(job: dict[str, Any]) -> bool:
+    return bool(job.get("fixed_term_eligibility")) or has_fixed_term_eligibility(eligibility_text(job))
+
+
+def title_track(title: str, tracks: list[dict[str, Any]]) -> str | None:
     for t in tracks:
         r, ex = prx(t.get("title_include", [])), xrx(t.get("exclude_title", []))
         if r and r.search(title) and not title_excluded(ex, title):
             return t["id"]
+    return None
+
+
+def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
+    """First track (priority order) whose title_include matches and whose own exclude_title does not.
+    Then `description_include` {words, min, titles}: a generic title (e.g. "Fire Planning Officer") whose ad
+    mentions the track's words at least `min` times."""
+    if track := title_track(title, tracks):
+        return track
     for t in tracks:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
         if not di or title_excluded(ex, title) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
@@ -146,17 +166,18 @@ def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str
         from blocklist import matches
         if name := matches(job.get("company", ""), blocked):
             return None, f"company excluded ('{name}')"
-    text = " ".join([title, job.get("teaser", ""), " ".join(job.get("bullets", [])), job.get("description", "")])
+    text = ad_text(job)
     ex_title, ex_text, loc = xrx(targets.get("exclude_title", [])), rx(targets.get("exclude_text", [])), rx(targets.get("locations_include", []))
     # "Scientist to Associate Director": a seniority range is judged by its entry point, not its ceiling
     lead = re.split(r"\s+to\s+", title, maxsplit=1, flags=re.I)[0]
     if m := title_excluded(ex_title, lead):
         return None, f"seniority/title excluded ('{m.group()}')"
-    if ex_text and (m := requirement_hit(text, ex_text)):
+    if ex_text and (m := requirement_hit(eligibility_text(job), ex_text)):
         return None, f"requirement excluded ('{m.group()}')"
     my = targets.get("max_years_required")
     req = min_years_required(text, title=title)
-    if my is not None and req is not None and req > my:
+    if (my is not None and req is not None and req > my
+            and (req >= 2 * my or not title_track(title, targets["tracks"]))):
         return None, f"requires {req}+ years (max {my})"
     if loc and job.get("location") and not loc.search(job["location"]):
         return None, f"location '{job['location']}'"
@@ -192,7 +213,7 @@ def bar_twins(barred: dict[str, str], stored: list[dict[str, str]], targets: dic
     held, lifted = {}, set()
     for r in stored:
         key = dedupe_key(r["title"], r["company"])
-        text = " ".join([r["title"], r["teaser"], r["description"]])
+        text = eligibility_text(r)
         if ex_text and (m := requirement_hit(text, ex_text)):
             held[key] = f"requirement excluded ('{m.group()}')"
         else:
@@ -223,7 +244,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     from blocklist import with_blocklist
     targets = with_blocklist(slug, read_json(cand_dir(slug) / "targets.json"))
     jobs = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})["new_jobs"]
-    if rejudge_days:                                            # targets changed: recent ads rejected under the old ones
+    if rejudge_days:                                            # recent ads rejected under older targets or rules
         have = {j["key"] for j in jobs}
         jobs += [j for j in rejudge_candidates(slug, targets, rejudge_days) if j["key"] not in have]
     known = descriptions(slug, [j["key"] for j in jobs])        # fetched on an earlier day: no second request
@@ -253,14 +274,18 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     direct, maybes = [], []
     for j in sorted(jobs, key=lambda x: x.get("listed", ""), reverse=True):
         track, why = judge(j, targets)
-        if (not track and why.startswith("title does not match") and not j.get("description")
-                and j["platform"] in readers and by_description_possible(j.get("title", ""), targets)):
+        can_read = not j.get("description") and j["platform"] in readers
+        citizenship_preview = can_read and why.startswith("requirement excluded") and is_citizenship_requirement(why)
+        if citizenship_preview and title_track(j.get("title", ""), targets["tracks"]):
+            direct.append((j, track, why, True))
+        elif (can_read and (citizenship_preview or why.startswith("title does not match"))
+              and by_description_possible(j.get("title", ""), targets)):
             maybes.append(j)
         else:
-            direct.append((j, track, why))
-    for j, track, why in direct:                                # titles that already match a track: no reading budget
-        if track and len(short) < max_n:
-            if not j.get("description") and j["platform"] in readers:
+            direct.append((j, track, why, bool(track and can_read)))
+    for j, track, why, needs_detail in direct:                  # titles that already match a track: no reading budget
+        if len(short) < max_n:
+            if needs_detail:
                 track, why = read(j)
             if track:
                 short.append(j | {"track": track}); continue
@@ -292,6 +317,9 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
         short.remove(j)
         rejected.append({"key": j["key"], "title": j.get("title"), "company": j.get("company"),
                          "reason": "twin ad " + barred[dedupe_key(j.get("title", ""), j.get("company", ""))]})
+    for j in short:
+        if fixed_term_eligibility(j):
+            j["fixed_term_eligibility"] = True
     out = {"shortlist": short, "rejected": rejected}
     record_triage(slug, jobs, short, rejected, targets)
     record_routes(slug, short)
@@ -312,7 +340,11 @@ def main() -> None:
         k = x["reason"].split(" (")[0].split(" '")[0]
         reasons[k] = reasons.get(k, 0) + 1
     print(json.dumps({"shortlist": len(r["shortlist"]), "rejected": len(r["rejected"]), "reasons": reasons,
-                      "shortlisted": [f"{j['track']}: {j['title']} — {j.get('company', '')}" for j in r["shortlist"]]},
+                      "shortlisted": [
+                          f"{j['track']}: {j['title']} — {j.get('company', '')}"
+                          + (f" · {FIXED_TERM_NOTES['en']}" if j.get("fixed_term_eligibility") else "")
+                          for j in r["shortlist"]
+                      ]},
                      ensure_ascii=False, indent=2))
 
 

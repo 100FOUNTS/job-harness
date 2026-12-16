@@ -34,6 +34,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - [LinkedIn Easy Apply](docs/METHODS.md) can submit prepared jobs through the scheduled MCP browser with personal risk consent, go-live, a job-specific permit and quota. Off by default. Login and verification prompts return to the person.
 - [Per-person access methods](docs/METHODS.md) in `job methods`, `job doctor` and the bilingual panel. Discovery skips disabled searches. Scripted SEEK Quick Apply requires personal risk consent, with compatibility for existing valid go-live approvals when settings are absent.
 
+### Changed
+- A role whose title matches a target track loses 3 ranking points per year above the configured experience maximum, up to 15. A minimum of at least twice the maximum still triggers the hard filter.
+
 ### Security
 - The final LinkedIn click re-checks the job's own permit, go-live, quota and scheduled run with the harness's Python verifier and fails closed. The browser hook checks the active candidate and the target site, not only the wording of the action.
 - Daily quota counts every dispatch of the period from a permanent record, including uncertain results and applications whose status changed later.
@@ -42,6 +45,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Discovery stops a source for the rest of the run after a challenge page, and pasted links never fetch paths a source's policy excludes.
 
 ### Fixed
+- Triage keeps ads that pair a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles. The shortlist, package summary and panel flag the opening, and the ranking deducts 10 points.
 - Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
 - Experience ranges in ads use their lower bound, including titles ending in ranges such as `5–10+ years`.
 - `job doctor` probes the SEEK search API and distinguishes a Cloudflare challenge or HTTP 403 from an unreachable endpoint.

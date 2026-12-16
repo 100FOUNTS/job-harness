@@ -76,6 +76,8 @@ The triage note flags the usual six-month limit per employer and possible except
 Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will use email alerts only because it shows an anti-bot check. We won't bypass it.
 
 ## Ranking and filters
+- **Fixed-term eligibility.** If an ad pairs a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles, it can pass triage. The shortlist, package summary and panel show a private note, and the ad loses 10 ranking points. The note is for your review only.
+- **Experience above your maximum.** If the title matches a track, a minimum above your configured maximum costs 3 points per extra year (up to 15) and appears in the score breakdown. Triage still drops a role asking for at least twice your maximum.
 - **Checking your filters.** `job targets check <slug>` lints `targets.json`. It reports:
   - phrases an exclusion makes useless;
   - phrases an earlier track always takes;
@@ -83,7 +85,7 @@ Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will u
   - missing CV files;
   - phrases no recent ad matched.
 
-  `job nearmiss <slug>` lists the ads the pre-filter only just rejected: a year over the limit, part of a phrase, or the exclusions doing the most work. The top lines appear in Monday's report.
+  `job nearmiss <slug>` lists ads the pre-filter nearly kept and the exclusions that do the most work. The top lines appear in Monday's report.
 - **Priority as a list.** In `targets.json`, `"priority": ["ai", "data", "software"]` (highest first) sets each track's weight in the ranking, instead of a `rank_adjust` per track. Each step is worth +5 by default (`priority_step`). The order of `tracks` still decides which track takes an ad. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) changes the seniority points for one person; 0 turns one off.
 - **Red flags.** Each prepared ad is checked (`job flags`) for:
   - pay below your minimum or the legal minimum wage;

@@ -38,6 +38,7 @@ CONNECTOR_SOURCES = {"indeed": "Indeed", "jora": "Jora", "workable": "Jobs by Wo
 # Verdicts worth judging again even under the same targets: they depended on the day, not on the ad
 TRANSIENT = ("over shortlist cap", "description unavailable", "title does not match any target track (not read")
 REPOST_SIMILARITY = 0.7          # RPS reposted with a longer company blurb: 0.77; same employer, other role: ≤ 0.65
+TRIAGE_RULES_VERSION = 2         # Give recent rejections one re-judgement when the filter changes.
 
 
 class Connection(sqlite3.Connection):
@@ -99,7 +100,7 @@ def restore_routes(slug: str, jobs: list[dict[str, Any]]) -> None:
 
 
 def targets_hash(targets: dict[str, Any]) -> str:
-    return hashlib.sha1(json.dumps(targets, sort_keys=True).encode()).hexdigest()[:12]
+    return hashlib.sha1(json.dumps([TRIAGE_RULES_VERSION, targets], sort_keys=True).encode()).hexdigest()[:12]
 
 
 KEEP_TRUE = {"easy_apply": "easy_apply=CASE WHEN jobs.easy_apply='True' THEN 'True' ELSE excluded.easy_apply END"}  # a later card without the flag never clears it
@@ -131,7 +132,7 @@ def settled(slug: str, targets: dict[str, Any]) -> set[str]:
 
 
 def rejudge_candidates(slug: str, targets: dict[str, Any], days: int) -> list[dict[str, Any]]:
-    """Ads last seen in the last `days` days, rejected under other targets (any reason but a blocked employer), rebuilt as
+    """Ads last seen in the last `days` days, rejected under other targets or filter rules (except blocked employers), rebuilt as
     triage input. A requirement or twin rejection is judged again too: the clause rules can change, the stored text stays.
     Judged again, they are recorded under today's targets: once only."""
     from datetime import date, timedelta
