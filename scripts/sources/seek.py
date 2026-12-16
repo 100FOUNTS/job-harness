@@ -20,6 +20,13 @@ CHALLENGE = re.compile(r"Attention Required!\s*\|\s*Cloudflare|\bcf-[\w-]+|/cdn-
 GQL = "https://au.seek.com/graphql"            # www.seek.com.au/graphql now answers 308, which urllib does not follow on a POST
 HEADERS = {"seek-request-brand": "seek", "seek-request-country": "AU"}
 _LINK_OUT: dict[str, bool] = {}                  # job id → "applied for on the employer's site", noted while reading the ad
+_suspended = False
+
+
+def start_run(*, blocked: bool = False) -> None:
+    """Reset the block for discovery, or restore it for triage in a separate process."""
+    global _suspended
+    _suspended = blocked
 
 
 def search_url(search: dict[str, Any], max_age_days: int) -> str:
@@ -43,9 +50,14 @@ def search_data(body: str) -> list[dict[str, Any]] | None:
 
 
 def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
+    global _suspended
+    if _suspended:
+        return [{"_error": f"seek {search['keywords']}: blocked or challenged: stopped without calling the API"}]
     code, body = base.http_get(search_url(search, max_age_days), read_error_body=True)
-    if code != 403 and search_blocked(code, body):
-        return [{"_error": f"seek {search['keywords']}: {BLOCKED}"}]
+    if search_blocked(code, body):
+        _suspended = True
+        error = "HTTP 403" if code == 403 else BLOCKED
+        return [{"_error": f"seek {search['keywords']}: {error}"}]
     if code != 200:
         return [{"_error": f"seek {search['keywords']}: HTTP {code}"}]
     data = search_data(body)
@@ -68,6 +80,8 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
 
 def detail(job_id: str) -> str:
     """Full description of a SEEK job (the job page itself returns 403; the site's GraphQL does not). Shortlist only."""
+    if _suspended:
+        return ""
     q = {"operationName": "jobDetails", "variables": {"jobId": job_id},
          "query": "query jobDetails($jobId: ID!) { jobDetails(id: $jobId) { job { content(platform: WEB) isLinkOut } } }"}
     body = base.post_json(GQL, q, HEADERS) or {}
@@ -81,6 +95,8 @@ def route(job_id: str) -> tuple[str, str] | None:
     """How the ad is applied for: SEEK's own form ("quick") or the employer's site ("external"). Free when detail()
     just read the ad; otherwise one GraphQL request. None = could not tell."""
     if job_id not in _LINK_OUT:
+        if _suspended:
+            return None
         q = {"operationName": "jobDetails", "variables": {"jobId": job_id},
              "query": "query jobDetails($jobId: ID!) { jobDetails(id: $jobId) { job { isLinkOut } } }"}
         job = ((base.post_json(GQL, q, HEADERS) or {}).get("data") or {}).get("jobDetails") or {}

@@ -345,10 +345,15 @@ def record_routes(slug: str, short: list[dict[str, Any]]) -> None:
 def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> dict[str, Any]:
     import methods
     import sources
+    from discover import BLOCKED_ERROR
     readers = {n: (m.detail, getattr(m, "DETAIL_DELAY", (0.8, 1.8))) for n, m in sources.REGISTRY.items() if sources.has(n, "detail")}
     from blocklist import with_blocklist
     targets = with_blocklist(slug, read_json(cand_dir(slug) / "targets.json"))
-    jobs = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})["new_jobs"]
+    discovery = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})
+    # Discovery and triage can run in separate processes. An earlier successful search can leave ads in the queue.
+    sources.seek.start_run(blocked=any(row.get("platform") == "seek" and BLOCKED_ERROR.search(row.get("error") or "")
+                                      for row in discovery.get("searches", [])))
+    jobs = discovery["new_jobs"]
     if rejudge_days:                                            # old rules or repeat email sightings after the shortlist cap
         have = {j["key"] for j in jobs}
         jobs += [j for j in rejudge_candidates(slug, targets, rejudge_days, day=day) if j["key"] not in have]
