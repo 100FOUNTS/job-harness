@@ -44,6 +44,7 @@
   job launcher [--remove]                      create or remove a double-click shortcut for the local panel
   job panel --set-password | --remote          away from home: a password (your terminal only), then the panel through a free Cloudflare tunnel
   job visits <slug> cities|list|locate|address|set ...   employers to visit in person, on a map, with what happened at each visit
+  job import <slug> --platform indeed|jora|workable --file results.json  import connector jobs (- for stdin)
   job addlink <slug> <url> [--text-file F]     add a job you found yourself: scored, CV + letter, onto the board
   job profile <slug>                          the candidate's setup at a glance: what is ready, what is missing (the panel's Profile tab)
   job routes <slug> [--refresh]               how the board's jobs are applied for (portal form, public ATS, employer site)
@@ -88,7 +89,7 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py",
           "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py",
           "track-preset": "track_preset.py", "sources-suggest": "source_suggest.py",
-          "sponsor-history": "sponsor_history.py"}
+          "sponsor-history": "sponsor_history.py", "import": "import_jobs.py"}
 
 
 def replace_with(argv):

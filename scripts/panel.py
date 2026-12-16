@@ -188,7 +188,11 @@ def reached(app: dict[str, Any], statuses: set[str]) -> bool:
 
 
 MIN_ANSWERED = 10                 # applications with an answer before the numbers mean anything
-PLATFORM_NAME = {"seek": "SEEK", "linkedin": "LinkedIn", "wagov": "WA Government Jobs", "actgov": "ACT Government Jobs", "sagov": "I WORK FOR SA", "ntgov": "NT Government Jobs", "apsjobs": "APSJobs", "link": "links you pasted"}
+PLATFORM_NAME = {"seek": "SEEK", "linkedin": "LinkedIn", "indeed": "Indeed", "jora": "Jora",
+                 "wagov": "WA Government Jobs", "apsjobs": "APSJobs", "actgov": "ACT Government Jobs",
+                 "sagov": "I WORK FOR SA", "ntgov": "NT Government Jobs", "jobtools": "Careers Vic / SmartJobs QLD",
+                 "ethicaljobs": "EthicalJobs", "gumtree": "Gumtree", "pageup": "PageUp", "dayforce": "Dayforce",
+                 "workable-connector": "Jobs by Workable", "link": "links you pasted"}
 FOLLOW_UP_DAYS = 10
 
 

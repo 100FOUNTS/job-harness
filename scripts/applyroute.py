@@ -80,6 +80,10 @@ def klass(route: str, ats: str) -> str:
 def detect(platform: str, job_id: str) -> tuple[str, str]:
     """(route, ats) from the job's source: its APPLY constant, else its route(job_id), else ('unknown', '').
     Never raises: a failed request is 'unknown', and unknown is tried again later."""
+    if platform in ("indeed", "jora"):
+        return "external", ""
+    if platform == "workable-connector":
+        return "external", "workable"
     src = sources.get(platform)
     if src is None:
         return "unknown", ""

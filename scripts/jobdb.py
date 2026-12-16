@@ -31,6 +31,10 @@ CREATE TABLE IF NOT EXISTS jobs (
   apply_route TEXT, apply_ats TEXT, apply_gate TEXT, apply_host TEXT);
 CREATE TABLE IF NOT EXISTS sightings (key TEXT, day TEXT, PRIMARY KEY (key, day));
 """
+# Ads handed over by an official connector (job import): where they came from is not a column of its own, but
+# `search` keeps the method and the key prefix keeps the portal.
+CONNECTOR_METHOD = "official-connector"
+CONNECTOR_SOURCES = {"indeed": "Indeed", "jora": "Jora", "workable": "Jobs by Workable"}
 # Verdicts worth judging again even under the same targets: they depended on the day, not on the ad
 TRANSIENT = ("over shortlist cap", "description unavailable", "title does not match any target track (not read")
 REPOST_SIMILARITY = 0.7          # RPS reposted with a longer company blurb: 0.77; same employer, other role: ≤ 0.65
@@ -57,6 +61,14 @@ def connect(slug: str, readonly: bool = False) -> sqlite3.Connection:
             if col not in have:
                 con.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
     return con
+
+
+def provenance(row: Any) -> dict[str, str]:
+    """source / source_method of an ad rebuilt from the database (only connector ads have them)."""
+    if (row["search"] or "") != CONNECTOR_METHOD:
+        return {}
+    source = CONNECTOR_SOURCES.get(row["key"].split(":", 1)[0])
+    return {"source_method": CONNECTOR_METHOD, **({"source": source} if source else {})}
 
 
 def application_fields(row: Any) -> dict[str, Any]:
@@ -126,6 +138,7 @@ def rejudge_candidates(slug: str, targets: dict[str, Any], days: int) -> list[di
                                                "description": r["description"] or ""}
         j["tracks"], j["bullets"] = json.loads(r["tracks"] or "[]"), json.loads(r["bullets"] or "[]")
         j.update(application_fields(r))
+        j.update(provenance(r))
         out.append(j)
     return out
 

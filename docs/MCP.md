@@ -55,6 +55,7 @@ Call `status` first. It lists candidate slugs when called without arguments. Eve
 | Tool | Result or action |
 | --- | --- |
 | `status` | Candidate context, next action, modes, pending counts and panel address. |
+| `import_jobs` | Write official Indeed, Jora or Workable results to today’s discovery file before triage. |
 | `list_jobs` | Tracker records with an optional status and limit. |
 | `get_job` | Saved ad, tracker record and package file paths. |
 | `read_file` | UTF-8 text within the candidate folder, up to 200 KB. |

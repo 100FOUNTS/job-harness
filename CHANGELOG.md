@@ -34,6 +34,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 - Optional EthicalJobs Australia discovery with taxonomy filters, closing dates and manual application routes. Terms §9 restricts copying and distribution.
 - Optional Gumtree Jobs Australia searches and listing checks. Gumtree requires written permission for scraping. Applications stay manual through a Gumtree account.
+- Import Indeed, Jora and Jobs by Workable connector results before triage via `job import` or the `import_jobs` MCP tool. The assistant searches and the harness records sightings offline.
 
 ## [0.12.1] - 2026-12-10
 
