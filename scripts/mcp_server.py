@@ -17,6 +17,7 @@ import facts
 import gaps as gap_checks
 import gates
 import lint
+from network import FILENAME as NETWORK_FILE
 import status as job_status
 import tracker
 from common import (HARNESS_VERSION, agent_mode, cand_dir, candidates_dir, list_candidates,
@@ -129,6 +130,8 @@ def get_job(slug, key):
 @tool("Read a UTF-8 text file of up to 200 KB inside the candidate folder.", "slug path", path=STRING)
 def read_file(slug, path):
     file = inside(slug, path)
+    if file.name == NETWORK_FILE or file.name.startswith(NETWORK_FILE + "."):
+        raise ValueError("The LinkedIn network is private to the local harness.")
     if not file.is_file():
         raise ValueError("Expected a regular text file")
     with file.open("rb") as handle:

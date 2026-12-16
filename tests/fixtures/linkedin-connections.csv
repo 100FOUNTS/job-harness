@@ -1,0 +1,11 @@
+﻿Notes:
+Your connections export may omit email addresses.
+Only members who allow email export include an address.
+
+First Name,Last Name,URL,Email Address,Company,Position,Connected On
+  Noé  ,Fable,https://www.linkedin.com/in/noe-fable,,Westco Pty Ltd,"Lead, Hydrology",01 Jan 2024
+Peri,Quill,https://www.linkedin.com/in/peri-quill,peri.quill@example.invalid,WESTCO,Surveyor,02 Feb 2024
+Neri,Vellum,https://www.linkedin.com/in/neri-vellum,,Cóstal Works Pty Ltd,Engineer,03 Mar 2024
+Lumi,Fern,https://www.linkedin.com/in/lumi-fern,,Filmworks,Coordinator,04 Apr 2024
+Nix,Paper,https://www.linkedin.com/in/nix-paper,,,,05 May 2024
+Vela,Vellum,javascript:alert(1),,Costal Works,"<script>sample</script>",06 Jun 2024

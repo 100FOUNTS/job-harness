@@ -19,6 +19,8 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - An ad-only visa sponsorship classifier reports explicit offers, refusals, conditional language and work eligibility requirements with literal quotes.
 - `job contacts` groups shortlisted ad contacts by employer. The panel shows quoted contacts in the job description tab. `job reachout` saves an unsent English draft under the candidate package root in `followups/reachouts/`, alongside `ledger.json`. Limit to one per employer every 30 days and five per rolling week by default (`job state <slug> limits --reachout-per-week N`).
 - Extract published contact names, email addresses and Australian phone numbers from job ad text, with source quotes.
+- Import a private LinkedIn `Connections.csv` with `job network` and see matches at tracked and shortlisted employers, in `job contacts` and the local panel.
+- Select a LinkedIn connection with `job reachout --to-connection` to prepare an unsent draft under the existing checks and quota.
 - **PageUp discovery.** Read public employer RSS feeds (including Monash University, Melbourne Water and Deakin), with full ad text and local keyword matching. Applications are tagged as external and usually require an employer account.
 - Dayforce employer Job Feeds with local keyword filtering, cached descriptions and a documented robots.txt policy flag.
 - ACT Government Jobs discovery from a configurable public RSS feed, with a 20-second crawl delay and local keyword filtering.

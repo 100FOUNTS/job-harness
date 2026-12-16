@@ -63,6 +63,16 @@ def connect(slug: str, readonly: bool = False) -> sqlite3.Connection:
     return con
 
 
+def shortlisted(slug: str, key: str | None = None) -> list[dict]:
+    if not (cand_dir(slug) / "jobs.db").is_file():
+        return []
+    sql = "SELECT key, company, title, description, teaser, url FROM jobs WHERE verdict='shortlisted'"
+    with connect(slug, readonly=True) as db:
+        if key is not None:
+            return [dict(row) for row in db.execute(sql + " AND key=?", (key,))]
+        return [dict(row) for row in db.execute(sql + " ORDER BY company COLLATE NOCASE, key")]
+
+
 def provenance(row: Any) -> dict[str, str]:
     """source / source_method of an ad rebuilt from the database (only connector ads have them)."""
     if (row["search"] or "") != CONNECTOR_METHOD:
