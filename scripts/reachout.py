@@ -10,33 +10,31 @@ from datetime import date
 from pathlib import Path
 
 from adcontacts import extract_from_job
-from common import cand_dir, load_intake, read_json
-from jobdb import connect
+from common import load_intake, read_json
+from jobdb import shortlisted
 from lint import text_issues
 from answer import main_cv
+import network
 from panel_review import pkg_root
 from prepare import safe
 from state import load_state, valid_reachout_limit
 from visits import _flock, _write, ckey
 
 
-def shortlisted(slug: str, key: str | None = None) -> list[dict]:
-    if not (cand_dir(slug) / "jobs.db").is_file():
-        return []
-    sql = "SELECT key, company, title, description, teaser, url FROM jobs WHERE verdict='shortlisted'"
-    with connect(slug, readonly=True) as db:
-        if key is not None:
-            return [dict(row) for row in db.execute(sql + " AND key=?", (key,))]
-        return [dict(row) for row in db.execute(sql + " ORDER BY company COLLATE NOCASE, key")]
-
-
 def contacts(slug: str, key: str | None = None) -> list[dict]:
     groups = {}
+    connections = network.by_company(slug)
     for job in shortlisted(slug, key):
         found = extract_from_job(job)
-        if found:
-            company = job["company"] or ""
-            group = groups.setdefault(ckey(company), {"company": company, "contacts": []})
+        company = job["company"] or ""
+        employer = ckey(company)
+        people = connections.get(employer)
+        if found or people:
+            if employer not in groups:
+                groups[employer] = {"company": company, "contacts": []}
+                if people:
+                    groups[employer]["connections"] = network.display_connections(people)
+            group = groups[employer]
             group["contacts"].extend(found)
     return list(groups.values())
 
@@ -52,7 +50,7 @@ def recipient(job: dict, contact: str | None) -> str:
     raise ValueError("No matching published email in this shortlisted ad.")
 
 
-def message(slug: str, job: dict, email: str) -> str:
+def message(slug: str, job: dict, to: str, *, first_name: str | None = None) -> str:
     # Only a profile name and the advertised role. No free-form ad text, claims or attachments.
     name = main_cv(slug).get("name")
     if not isinstance(name, str) or not name.strip():
@@ -64,9 +62,16 @@ def message(slug: str, job: dict, email: str) -> str:
     title = (job["title"] or "").split(" | ")[0].strip()
     if not title or any(len(s.splitlines()) != 1 or "@" in s for s in (title, name)):
         raise ValueError("A single-line profile name and job title are required.")
-    text = (f"To: {email}\nSubject: Enquiry about {title}\n\n"
-            "Hello hiring team,\n\n"
-            "I saw your advertisement and would like to express my interest in the role. "
+    greeting = "hiring team"
+    introduction = "I saw your advertisement"
+    if first_name is not None:
+        if not first_name or any(len(s.splitlines()) != 1 for s in (to, first_name)):
+            raise ValueError("A single-line connection name and first name are required.")
+        greeting = first_name
+        introduction = "I noticed we are connected on LinkedIn. I saw the advertisement"
+    text = (f"To: {to}\nSubject: Enquiry about {title}\n\n"
+            f"Hello {greeting},\n\n"
+            f"{introduction} and would like to express my interest in the role. "
             "Would you welcome a CV for this position or similar opportunities on your team? "
             "Please let me know the best way to apply.\n\n"
             f"Thank you for your time.\n\nKind regards,\n{name}\n")
@@ -81,15 +86,31 @@ def message(slug: str, job: dict, email: str) -> str:
     return text
 
 
-def draft(slug: str, key: str, contact: str | None = None, today: date | None = None) -> Path:
+def draft(slug: str, key: str, contact: str | None = None, today: date | None = None,
+          *, to_connection: str | None = None) -> Path:
     jobs = shortlisted(slug, key)
     if not jobs or not ckey(jobs[0]["company"] or ""):
         raise ValueError("A shortlisted ad with an employer is required.")
     job = jobs[0]
-    email = recipient(job, contact)
-    text = message(slug, job, email)
-    today = today or date.today()
     employer = ckey(job["company"])
+    if to_connection is None:
+        email = recipient(job, contact)
+        text = message(slug, job, email)
+        recipient_record = {"email": email}
+    else:
+        if contact is not None:
+            raise ValueError("Choose one reach-out recipient.")
+        name = " ".join(to_connection.split()).casefold()
+        matches = [person for person in network.at_employer(slug, job["company"])
+                   if person["name"].casefold() == name]
+        if not matches:
+            raise ValueError("No matching LinkedIn connection at this employer.")
+        if len(matches) > 1:
+            raise ValueError("More than one LinkedIn connection has that name at this employer.")
+        connection = matches[0]
+        text = message(slug, job, connection["name"], first_name=connection["first_name"])
+        recipient_record = {"connection": connection["name"]}
+    today = today or date.today()
     limit = load_state(slug).get("limits", {}).get("reachout_per_week", 5)
     if not valid_reachout_limit(limit):
         raise ValueError("reachout_per_week must be an integer between 1 and 20.")
@@ -112,7 +133,7 @@ def draft(slug: str, key: str, contact: str | None = None, today: date | None = 
             raise ValueError("Reach-out limit for the last 7 days reached.")
         path = root / f"{today}_{safe(employer)}_{len(rows) + 1}.md"
         record = {"date": today.isoformat(), "employer": employer, "key": key,
-                  "email": email, "file": path.name}
+                  **recipient_record, "file": path.name}
         if path.exists():
             raise ValueError("Draft path already exists.")
         # Publish only after the complete message and quota reservation are on disk.
@@ -138,11 +159,14 @@ def main() -> None:
         if cmd == "contacts":
             sub.add_argument("--json", action="store_true")
         else:
-            sub.add_argument("--contact")
+            recipients = sub.add_mutually_exclusive_group()
+            recipients.add_argument("--contact")
+            recipients.add_argument("--to-connection")
     args = parser.parse_args()
     try:
         if args.command == "reachout":
-            print("Draft only. Review and send yourself:", draft(args.slug, args.job, args.contact))
+            path = draft(args.slug, args.job, args.contact, to_connection=args.to_connection)
+            print("Draft only. Review and send yourself:", path)
             return
         groups = contacts(args.slug, args.job)
         if args.json:
@@ -153,6 +177,9 @@ def main() -> None:
             for c in group["contacts"]:
                 label = " (generic inbox)" if c["generic"] else ""
                 print(f"  {c['kind']}: {c['value']}{label} [{c['key']}] {c['url']}\n    {c['quote']}")
+            if group.get("connections"):
+                print(f"  {network.PEOPLE_HEADING}")
+                network.print_connections(group["connections"])
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
 

@@ -547,7 +547,8 @@ def package_url(slug: str, relative: Path) -> str:
     return "/files/" + urllib.parse.quote(f"{slug}/{relative.as_posix()}")
 
 
-def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
+def detail(slug: str, key: str, lang: str | None = None, *, include_network: bool = True) -> dict[str, Any]:
+    import network
     from employers import line as employer_line
     from sponsors import describe
     from adcontacts import extract_from_job
@@ -570,6 +571,8 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     desc = ad.get("description") or ad.get("teaser") or ""
     lang = ui_lang(slug, lang)
     display = evidence(app | {k: v for k, v in ad.items() if v}, cand_dir(slug) / "jobs.db")
+    company = app.get("company") or ad.get("company") or ""
+    connections = network.at_employer(slug, company) if include_network else []
     return {"sponsor_evidence": lines(display, lang),
             "key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
@@ -577,7 +580,8 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
             "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
-            "contacts": extract_from_job(ad), "coverage": c, "description": desc, "summary": app.get("summary") or "",
+            "contacts": extract_from_job(ad), "connections": network.display_connections(connections),
+            "coverage": c, "description": desc, "summary": app.get("summary") or "",
             "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or "", "by": h.get("by") or ""}
                         for h in reversed(app.get("history", []))],
             "notes": app.get("notes") or "", "docs": docs, "has_folder": d is not None,
@@ -1555,6 +1559,8 @@ class Handler(BaseHTTPRequestHandler):
             f = (root / Path(*rel.parts[1:])).resolve()
             if root not in f.parents or not f.is_file():
                 return self.send(404, b"not found")
+            if (root / "followups" / "reachouts") in f.parents and not self.local_client():
+                return self.send(404, b"not found")
             return self.send(200, f.read_bytes(), text_type(f),
                              {"Content-Security-Policy": "sandbox"} if f.suffix.lower() in ACTIVE_SUFFIXES else None)
         if u.path == "/api/contract":
@@ -1578,7 +1584,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/data":
             return self.json(self.page_data(slug))
         if u.path == "/api/job":
-            return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0]))
+            return self.json(detail(slug, q.get("key", [""])[0], q.get("lang", [""])[0],
+                                    include_network=self.local_client()))
         if u.path == "/api/approvals":
             return self.json(approvals_data(slug, self.can_decide_approvals(), q.get("summary") == ["1"]))
         if u.path == "/api/status":
