@@ -229,9 +229,10 @@ class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] | None = None,
-             opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True) -> tuple[int, str]:
+             opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True,
+             read_error_body: bool = False) -> tuple[int, str]:
     """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts.
-    follow_redirects=False: stop at the first redirect (its status is returned)."""
+    follow_redirects=False: stop at the first redirect. read_error_body: include the start of an HTTP error page."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
     try:
         if opener is not None:
@@ -245,8 +246,12 @@ def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] 
         with open_url(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", errors="ignore")
     except urllib.error.HTTPError as e:  # type: ignore[attr-defined]
-        e.close()
-        return e.code, ""
+        with e:
+            try:
+                body = e.read(65536).decode("utf-8", errors="ignore") if read_error_body else ""
+            except Exception:
+                body = ""
+        return e.code, body
     except Exception as e:  # network errors are reported, never raised into the daily run
         return 0, str(e)
 

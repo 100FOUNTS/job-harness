@@ -356,7 +356,8 @@ class TestSetupTools(Base):
         self.assertFalse(doctor.gather()["docx_module"])
         (self.data / "tools/node_modules/docx").mkdir(parents=True)
         (self.data / "tools/apply/node_modules/playwright").mkdir(parents=True)
-        with mock.patch.object(doctor, "reach", return_value=False), mock.patch.object(doctor, "chrome_flag", return_value=False):
+        with mock.patch.object(doctor, "seek_search_status", return_value="unreachable"), \
+                mock.patch.object(doctor, "chrome_flag", return_value=False):
             r = doctor.gather()
         self.assertTrue(r["docx_module"])
         self.assertTrue(r["playwright (apply/)"])

@@ -12,6 +12,7 @@ NAME, COUNTRY, NEEDS_LOGIN = "linkedin", "*", False
 DESCRIPTION = "LinkedIn public guest search (no login; any country)"
 KEYS = "keywords, location"
 DETAIL_DELAY = (1.5, 3.5)
+DEFAULT_LOCATION = "Western Australia, Australia"
 
 SEARCH = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 POSTING = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/"
@@ -19,7 +20,7 @@ _APPLY: dict[str, str] = {}                      # job id → "quick" | "externa
 
 
 def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
-    q = {"keywords": search["keywords"], "location": search.get("location", "Western Australia, Australia"),
+    q = {"keywords": search["keywords"], "location": search.get("location", DEFAULT_LOCATION),
          "f_TPR": f"r{max_age_days * 86400}", "start": 0}
     code, body = base.http_get(f"{SEARCH}?{urllib.parse.urlencode(q)}")
     if code != 200:

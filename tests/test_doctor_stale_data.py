@@ -87,7 +87,8 @@ class TestDoctorStaleData(unittest.TestCase):
 
     def test_warnings_are_optional_and_serialisable(self):
         self.write_reference()
-        with patch.object(doctor, "chrome_flag", return_value=False), patch.object(doctor, "reach", return_value=False), \
+        with patch.object(doctor, "chrome_flag", return_value=False), \
+                patch.object(doctor, "seek_search_status", return_value="unreachable"), \
                 patch.object(doctor, "date", wraps=date) as clock:
             clock.today.return_value = date(2026, 12, 12)
             report = doctor.gather()

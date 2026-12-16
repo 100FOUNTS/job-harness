@@ -11,6 +11,8 @@ PUBLIC = (r"engineer(?:ing|s)?|water|environment(?:al)?|health\w*|policy|admin\w
 CASUAL = (r"casual|hospitality|working holiday|backpacker\w*|farm\w*|labou?rer\w*|retail|cleaner\w*|"
           r"cleaning|barista|waitstaff|fruit pick\w*")
 WATER = r"water (?:utilities|utility|engineer\w*|industry|sector|corporation|supply|treatment)|wastewater|^water$"
+VIC_PLACES = "victoria|melbourne|geelong"
+NSW_PLACES = "new south wales|sydney|newcastle|wollongong"
 RULES = (
     # source, status, keywords, state aliases, reason
     ("ethicaljobs", "registry", r"community|social work\w*|youth|disability|ndis|environment(?:al)? ngo|"
@@ -22,16 +24,16 @@ RULES = (
     ("jobs_by_workable", "official connector", CASUAL, {}, "Use the official Jobs by Workable MCP connector for casual roles."),
     ("workable", "registry", r"(?<![\w.-])apply\.workable\.com/(?!j/|api/)([\w-]+)(?=[/?#\s]|$)", {},
      "Follow the employer’s public Workable ATS feed."),
-    ("pageup", "registry", WATER + r"|melbourne water|seqwater|universit(?:y|ies)|monash|deakin", {},
-     "PageUp employer feeds include Melbourne Water, Seqwater, Monash and Deakin."),
-    ("dayforce", "registry", WATER + r"|sydney water", {}, "Sydney Water uses Dayforce for vacancies."),
+    ("pageup", "registry", WATER + r"|melbourne water|universit(?:y|ies)|monash|deakin", {"VIC": VIC_PLACES},
+     "PageUp employer feeds include Melbourne Water, Monash and Deakin."),
+    ("dayforce", "registry", WATER + r"|sydney water", {"NSW": NSW_PLACES}, "Sydney Water uses Dayforce for vacancies."),
     ("wagov", "registry", PUBLIC, {"WA": "western australia|perth|fremantle|bunbury"}, "WA Government Jobs covers state agencies."),
-    ("jobtools", "registry", PUBLIC, {"VIC": "victoria|melbourne|geelong", "QLD": "queensland|brisbane|gold coast|cairns"},
+    ("jobtools", "registry", PUBLIC, {"VIC": VIC_PLACES, "QLD": "queensland|brisbane|gold coast|cairns"},
      "Jobtools covers government vacancies in {states}."),
     ("sagov", "registry", PUBLIC, {"SA": "south australia|adelaide"}, "SA government vacancies."),
     ("ntgov", "registry", PUBLIC, {"NT": "northern territory|darwin|alice springs"}, "NT government vacancies."),
     ("actgov", "registry", PUBLIC, {"ACT": "australian capital territory|canberra"}, "ACT government vacancies via RSS."),
-    ("nswgov", "alerts_only", PUBLIC, {"NSW": "new south wales|sydney|newcastle|wollongong"},
+    ("nswgov", "alerts_only", PUBLIC, {"NSW": NSW_PLACES},
      "Use NSW government email alerts due to the site's anti-bot check."),
     ("tasgov", "alerts_only", PUBLIC, {"TAS": "tasmania|hobart|launceston"},
      "Use Tasmania government email alerts due to the site's anti-bot check."),
@@ -104,11 +106,19 @@ def suggest(targets: dict, profile: dict | None = None) -> list[dict]:
     searches = [s for t in [targets, *tracks] for s in t.get("searches", [])]
     existing = {_search_key(s) for s in searches}
     ranking = targets.get("ranking", {})
-    places = list(_strings([ranking.get("preferred_locations"), ranking.get("secondary_locations"),
-                            *[t.get(k) for t in [targets, *tracks] for k in ("locations_include", "locations")],
-                            *[s.get(k) for s in searches for k in ("where", "location")]]))
+    profile = profile or {}
+    prefs = profile.get("preferences") or {}
+    filters = [t.get("filters") or {} for t in [targets, *tracks]]
+    limits = list(_strings([t.get(k) for t in [targets, *tracks, *filters] for k in ("locations_include", "locations")]))
+    preferred = list(_strings([prefs.get("locations_in_priority"), prefs.get("preferred_locations"),
+                              profile.get("locations_in_priority"), profile.get("preferred_locations"),
+                              ranking.get("preferred_locations"), ranking.get("secondary_locations")]))
+    places = limits or preferred or list(_strings([s.get(k) for s in searches for k in ("where", "location", "locations", "state")]))
     states = {code for _, _, _, aliases, _ in RULES for code, names in aliases.items()
               if _matches(code + "|" + names, places)}
+    allowed = set(states)
+    if not states and (not places or any(p.casefold() in {"australia", "nationwide", "all australia"} for p in places)):
+        allowed = {"NSW", "VIC", "QLD", "WA"}
     terms = list(_strings([t.get(k) for t in tracks for k in
                            ("title_include", "titles", "keywords", "description_include", "employers", "sectors")]))
     terms.extend(_strings([s.get(k) for s in searches for k in ("keywords", "what")]))
@@ -117,6 +127,9 @@ def suggest(targets: dict, profile: dict | None = None) -> list[dict]:
     default_term = next(iter(terms), "")
     ranked = []
     for source, status, pattern, aliases, why in RULES:
+        selected = [code for code in aliases if code in allowed]
+        if aliases and not selected:
+            continue
         if status == "registry":
             status = "built" if sources.get(source) is not None else "planned"
         if pattern == PUBLIC:
@@ -141,9 +154,6 @@ def suggest(targets: dict, profile: dict | None = None) -> list[dict]:
             if not queries:
                 continue
             priority = 1
-        selected = [code for code in aliases if code in (states or {"NSW", "VIC", "QLD", "WA"})]
-        if aliases and not selected:
-            continue
         search = None
         if status == "built":
             if source == "apsjobs":

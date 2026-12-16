@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.parse
 from typing import Any
 
@@ -13,20 +14,45 @@ KEYS = "keywords, where, page_size"
 DETAIL_DELAY = (0.8, 1.8)
 
 API = "https://www.seek.com.au/api/jobsearch/v5/search"
+DEFAULT_LOCATION = "Western Australia WA"
+BLOCKED = "blocked (Cloudflare/403)"
+CHALLENGE = re.compile(r"Attention Required!\s*\|\s*Cloudflare|\bcf-[\w-]+|/cdn-cgi/challenge-platform/", re.I)
 GQL = "https://au.seek.com/graphql"            # www.seek.com.au/graphql now answers 308, which urllib does not follow on a POST
 HEADERS = {"seek-request-brand": "seek", "seek-request-country": "AU"}
 _LINK_OUT: dict[str, bool] = {}                  # job id → "applied for on the employer's site", noted while reading the ad
 
 
-def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
-    q = {"siteKey": "AU-Main", "sourcesystem": "houston", "where": search.get("where", "Western Australia WA"),
+def search_url(search: dict[str, Any], max_age_days: int) -> str:
+    q = {"siteKey": "AU-Main", "sourcesystem": "houston", "where": search.get("where", DEFAULT_LOCATION),
          "keywords": search["keywords"], "page": 1, "pageSize": search.get("page_size", 30),
          "sortmode": "ListedDate", "daterange": max_age_days}
-    code, body = base.http_get(f"{API}?{urllib.parse.urlencode(q)}")
+    return f"{API}?{urllib.parse.urlencode(q)}"
+
+
+def search_blocked(code: int, body: str) -> bool:
+    return code == 403 or (code > 0 and not body.lstrip().startswith(("{", "[")) and bool(CHALLENGE.search(body)))
+
+
+def search_data(body: str) -> list[dict[str, Any]] | None:
+    try:
+        response = json.loads(body)
+    except ValueError:
+        return None
+    data = response.get("data") if isinstance(response, dict) else None
+    return data if isinstance(data, list) and all(isinstance(row, dict) for row in data) else None
+
+
+def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
+    code, body = base.http_get(search_url(search, max_age_days), read_error_body=True)
+    if code != 403 and search_blocked(code, body):
+        return [{"_error": f"seek {search['keywords']}: {BLOCKED}"}]
     if code != 200:
         return [{"_error": f"seek {search['keywords']}: HTTP {code}"}]
+    data = search_data(body)
+    if data is None:
+        return [{"_error": f"seek {search['keywords']}: invalid search response"}]
     out = []
-    for j in json.loads(body).get("data", []):
+    for j in data:
         out.append({
             "platform": "seek", "id": str(j.get("id")), "title": j.get("title", ""),
             "company": (j.get("advertiser") or {}).get("description", ""),

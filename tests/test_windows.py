@@ -148,7 +148,7 @@ class WindowsTests(unittest.TestCase):
             launch.assert_called_once_with("http://127.0.0.1:8899/")
 
     def test_windows_doctor_checks_are_optional(self):
-        with patch("doctor.os_name", return_value="windows"), patch("doctor.reach", return_value=False), \
+        with patch("doctor.os_name", return_value="windows"), patch("doctor.seek_search_status", return_value="unreachable"), \
                 patch("doctor.long_paths_enabled", return_value=None), patch("osutil.chrome_path", return_value=None), \
                 patch("doctor.node_version", return_value=22), patch("doctor.chrome_flag", return_value=False), \
                 patch("shutil.which", return_value=None):

@@ -7,6 +7,7 @@ smartrecruiters, ashby, pageup, dayforce. A handful of requests per day, spaced 
   job discover <slug> [--max-age-days 3] [--dry]
   → candidates/<slug>/data/<date>/jobs.json  (new jobs only: tracked ads and ads already rejected under the same
     targets are skipped; every ad found is still recorded as a sighting in jobs.db)
+  Search counts use the same known-ad filter. An ad can appear in multiple searches, and run totals count it once.
 """
 from __future__ import annotations
 
@@ -71,6 +72,20 @@ def alive(key: str) -> tuple[bool | None, str | None]:
 # LinkedIn answered 429 to 4 of one candidate's searches and the run finished without them.
 RETRY_WAITS = [float(x) for x in os.environ.get("JOB_DISCOVER_RETRY_WAITS", "90,300").split(",") if x]
 TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
+BLOCKED_ERROR = re.compile(r"(?:HTTP 403|blocked \(Cloudflare/403\)|blocked or challenged(?:: stopped without calling the API)?"
+                           r"|suspended after challenge|HTTP \d+ challenge \(stopped\))$", re.I)
+
+
+def search_line(row: dict[str, Any]) -> str:
+    """One compact line for the CLI, the scheduler log and the daily report."""
+    location = row["location"]
+    if isinstance(location, list):
+        location = ", ".join(map(str, location))
+    name = " / ".join(str(v) for v in (row["platform"], row["keywords"], row["board"], location) if v)
+    line = f"{name} · {row['returned']} ads, {row['new']} new, {row['already_known']} already seen"
+    if row["error"]:
+        line += f" · {row['error']}"
+    return " ".join(line.split())
 
 
 def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
@@ -80,44 +95,69 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
     disabled = {r["platform"]: r for r in methods.effective(slug, "read") if not r["enabled"]}
-    pending = []
+    searches = []
     for track in targets["tracks"]:
         for search in track["searches"]:
-            row = disabled.get(search.get("platform"))
+            platform = search.get("platform", "?")
+            row = disabled.get(platform)
             if row:
                 print(f"Skipping {row['platform']}.read {row['id']}: disabled ({row['reason']})", file=sys.stderr)
             else:
-                pending.append((track["id"], search))
+                default_location = getattr(sources.get(platform), "DEFAULT_LOCATION", "")
+                location = next((search[k] for k in ("where", "location", "locations", "state") if k in search), default_location)
+                record = {"platform": platform, "track": track["id"], "keywords": search.get("keywords") or search.get("what"),
+                          "board": next((search[k] for k in ("board", "company", "account", "client", "feed") if search.get(k)), None),
+                          "location": location, "error": None}
+                searches.append((search, record, set()))
+    pending = searches
     errors, retried = [], []
     for rnd in range(len(RETRY_WAITS) + 1):
         if rnd:
             time.sleep(RETRY_WAITS[rnd - 1] * random.uniform(1.0, 1.3))
-            retried += [label(s) for _, s in pending]
+            retried += [label(s) for s, _, _ in pending]
         failed = []
-        for track_id, s in pending:
+        for s, row, keys in pending:
+            track_id = row["track"]
+            retry = False
             for j in fetch(s, max_age_days):
                 if "_error" in j:
-                    if not TRANSIENT.search(j["_error"]):
-                        errors.append(j["_error"])
+                    error = j["_error"]
+                    if not TRANSIENT.search(error):
+                        errors.append(error)
                     elif rnd < len(RETRY_WAITS):
-                        failed.append((track_id, s))
+                        retry = True
+                        continue
                     else:
-                        errors.append(f"{j['_error']} (after {rnd} retries)")
+                        error = f"{error} (after {rnd} retries)"
+                        errors.append(error)
+                    row["error"] = f"{row['error']}; {error}" if row["error"] else error
                     continue
                 key = f"{j['platform']}:{j['id']}"
+                keys.add(key)
                 if key in jobs:
                     if track_id not in jobs[key]["tracks"]:
                         jobs[key]["tracks"].append(track_id)
                     continue
                 jobs[key] = j | {"key": key, "tracks": [track_id], "search": label(s)}
+            if retry and not row["error"]:
+                failed.append((s, row, keys))
             time.sleep(random.uniform(2.0, 4.5))          # human-like spacing between requests
         pending = failed
         if not pending:
             break
     from blocklist import with_blocklist
     skip = seen_keys(slug) | settled(slug, with_blocklist(slug, targets))      # same hash triage records under
+    search_results, platform_blocked = [], {}
+    for _, row, keys in searches:
+        known = len(keys & skip)
+        row.update(returned=len(keys), new=len(keys) - known, already_known=known)
+        search_results.append(row)
+        fully_blocked = not keys and bool(BLOCKED_ERROR.search(row["error"] or ""))
+        platform = row["platform"]
+        platform_blocked[platform] = platform_blocked.get(platform, True) and fully_blocked
     result = {"date": run_dir(slug).name, "new_jobs": [j for k, j in jobs.items() if k not in skip],
-              "already_known": len([k for k in jobs if k in skip]), "errors": errors, "retried": retried}
+              "already_known": len([k for k in jobs if k in skip]), "errors": errors, "retried": retried,
+              "searches": search_results, "blocked_platforms": [p for p, blocked in platform_blocked.items() if blocked]}
     if not dry:
         record_seen(slug, jobs.values(), result["date"])
         keep_previous(run_dir(slug) / "jobs.json")
@@ -136,7 +176,10 @@ def main() -> None:
     for j in r["new_jobs"]:
         by[j["platform"]] = by.get(j["platform"], 0) + 1
     print(json.dumps({"new_jobs": len(r["new_jobs"]), "already_known": r["already_known"], "by_platform": by,
-                      "retried": r["retried"], "errors": r["errors"]}, indent=2))
+                      "retried": r["retried"], "errors": r["errors"], "searches": r["searches"],
+                      "blocked_platforms": r["blocked_platforms"]}, indent=2))
+    for row in r["searches"]:
+        print(search_line(row), file=sys.stderr)
 
 
 if __name__ == "__main__":

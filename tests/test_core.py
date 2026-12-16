@@ -621,6 +621,11 @@ class TestJobMemory(Base):
         self.assertEqual([j["key"] for j in r["new_jobs"]], ["linkedin:9"])
         self.assertEqual(calls, {"GIS Analyst": 2, "Broken": 1})       # a 4xx other than 429 is not retried
         self.assertEqual(r["errors"], ["linkedin Broken: HTTP 400"])
+        self.assertEqual(r["retried"], ["GIS Analyst"])
+        self.assertEqual([(s["keywords"], s["returned"], s["error"]) for s in r["searches"]],
+                         [("GIS Analyst", 1, None), ("Broken", 0, "linkedin Broken: HTTP 400")])
+        self.assertEqual(r["searches"][0]["location"], "Western Australia, Australia")
+        self.assertEqual(r["blocked_platforms"], [])
 
     def test_same_day_rerun_keeps_the_first_file(self):
         from common import keep_previous, save_json

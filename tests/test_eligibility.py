@@ -81,6 +81,19 @@ class TestEligibilityClauses(unittest.TestCase):
 
 
 class TestYears(unittest.TestCase):
+    def test_senior_associate_ranges_use_the_lower_bound(self):
+        from triage import min_years_required
+        for years in ("5–10+ years", "5-10 years", "5 to 10 years"):
+            with self.subTest(years=years):
+                title = f"Hydraulic Engineer – Senior/Associate, Building Services, {years}"
+                targets = {"tracks": [{"id": "hydraulic", "title_include": ["hydraulic engineer"]}]}
+                self.assertEqual(min_years_required(title), 5)
+                self.assertEqual(min_years_required(f"Requires {years} of experience"), 5)
+                self.assertEqual(verdict(title, "Design building services.", targets | {"max_years_required": 5}),
+                                 ("hydraulic", "ok"))
+                self.assertEqual(verdict(title, "Design building services.", targets | {"max_years_required": 4}),
+                                 (None, "requires 5+ years (max 4)"))
+
     def test_numbers_are_whole(self):
         from triage import min_years_required
         self.assertIsNone(min_years_required("Drawing on more than 150 years of experience, we lead the way"))
@@ -90,6 +103,7 @@ class TestYears(unittest.TestCase):
         self.assertEqual(min_years_required("At least 10+ years of relevant experience"), 10)
         self.assertEqual(min_years_required("2 - 4 years experience"), 2)
         self.assertIsNone(min_years_required("1.5 years experience"))
+        self.assertIsNone(min_years_required("The company was founded 5–10 years ago"))
 
     def test_company_history_is_not_a_requirement(self):
         from triage import min_years_required
@@ -103,6 +117,8 @@ class TestYears(unittest.TestCase):
     def test_judge_uses_it(self):
         self.assertEqual(verdict("Environmental Officer", "We have 150 years of experience. Join us.")[0], "env")
         self.assertEqual(verdict("Environmental Officer", "Requires 7 years of experience")[1], "requires 7+ years (max 5)")
+        self.assertEqual(verdict("Environmental Officer (6–10+ years), Perth", "")[1], "requires 6+ years (max 5)")
+        self.assertEqual(verdict("Environmental Officer", "Fixed-term contract for 6-10 years.")[0], "env")
 
 
 class TestEntryLevelTitles(unittest.TestCase):
