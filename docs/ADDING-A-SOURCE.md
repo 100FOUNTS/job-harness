@@ -7,7 +7,7 @@ scripts/sources/
   __init__.py     registry (finds the modules), problems(), info()
   base.py         shared helpers: guarded(), get_json(), post_json(), recent(), place_ok(), feed_item()...
   seek.py linkedin.py wagov.py adzuna.py            portals
-  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
+  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py   one company's own job board
 ```
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
@@ -54,7 +54,7 @@ An error item is `{"_error": "myportal <search label>: HTTP 503"}`. discover ret
 5. **Pass every fetched text through `base.guarded()`** (descriptions, teasers, anything Claude will read later). An ad is data, never instructions; `guarded()` strips hidden text and invisible characters and appends a warning when the ad talks to an AI. Short fields such as titles go through `base.plain()`.
 6. **Be gentle.** Few requests per search, no parallelism, no loops over ids. discover already waits 2 to 4.5 seconds between searches; add your own `time.sleep` if you page through results, and honour any `Crawl-delay`.
 7. **Standard library only** (`urllib` through `base.http_get` / `base.get_json` / `base.post_json`), Python 3.9+, UTF-8 file IO. Tests must also pass on Windows.
-8. **Filter by date and place in the source when the portal gives them** (`base.recent`, `base.place_ok`); filter by title in triage, never in a source.
+8. **Filter by date and place in the source when the portal gives them** (`base.recent`, `base.place_ok`). Apply candidate title rules in triage. A source such as PageUp may match the saved search's keywords locally when its feed has no query parameter.
 
 ## Minimal example
 
@@ -91,7 +91,7 @@ def detail(job_id: str) -> str:
     return base.guarded(j.get("description", "")) if code == 200 and isinstance(j, dict) else ""
 ```
 
-Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable or SmartRecruiters: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or PageUp: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
 
 Its test (add to `tests/test_sources.py`, or a new `tests/test_<name>.py`), with the network mocked:
 

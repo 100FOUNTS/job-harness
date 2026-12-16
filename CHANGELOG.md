@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- **PageUp discovery.** Read public employer RSS feeds (including Monash University, Melbourne Water and Deakin), with full ad text and local keyword matching. Applications are tagged as external and usually require an employer account.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

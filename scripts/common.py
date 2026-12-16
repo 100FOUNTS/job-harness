@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 for _s in (sys.stdout, sys.stderr):      # Windows defaults to cp1252 and crashes on arrows and emoji
     if hasattr(_s, "reconfigure") and (_s.encoding or "").lower().replace("-", "") != "utf8":
@@ -213,12 +213,26 @@ def keep_previous(path: Path) -> None:
         path.rename(path.with_name(f"{path.stem}.{stamp}{path.suffix}"))
 
 
-def http_get(url: str, timeout: int = 25) -> tuple[int, str]:
+class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allowed: Callable[[str], bool]):
+        self.allowed = allowed
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not self.allowed(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def http_get(url: str, timeout: int = 25, *,
+             redirect_ok: Callable[[str], bool] | None = None) -> tuple[int, str]:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        open_url = (urllib.request.build_opener(_RestrictedRedirect(redirect_ok)).open
+                    if redirect_ok is not None else urllib.request.urlopen)
+        with open_url(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", errors="ignore")
     except urllib.error.HTTPError as e:  # type: ignore[attr-defined]
+        e.close()
         return e.code, ""
     except Exception as e:  # network errors are reported, never raised into the daily run
         return 0, str(e)

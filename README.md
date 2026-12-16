@@ -45,7 +45,7 @@ New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
 ## Features
 | | |
 |---|---|
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
+| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp) and Adzuna with a free key. You can also paste a link to any ad. |
 | **Filtering and ranking** | Your titles, seniority, years asked, citizenship or clearance rules and locations. Scored by fit plus odds, with track priorities and near misses you can rescue. |
 | **Checked documents** | Up to 15 tailored CVs and letters a day (docx and PDF), verified against `facts.json` and your own rules (`job lint`). |
 | **Tailoring and interviews** | `/job-tailor` runs a writer and a separate reviewer on the day's top jobs. `/job-interview` builds a prep pack and runs mock interviews. |
@@ -70,7 +70,7 @@ flowchart LR
     subgraph SRC["Job sources (public, no login)"]
         direction TB
         B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (optional, free key)"]
+        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp<br/>Adzuna (optional, free key)"]
     end
     PASTE["You paste a link<br/>in the panel"]
     DISC["Discover<br/>sources registry, new ads only"]
