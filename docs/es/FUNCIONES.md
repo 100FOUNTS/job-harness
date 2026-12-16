@@ -72,6 +72,7 @@ Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi
 - **Panel y plan.** La pestaña *Improve profile* del panel muestra lo mismo. `/job-improve <slug>` hace que Claude lo convierta en un plan ordenado (`improve.md`), te pregunte por lo que tienes y nunca anotaste y proponga agregar cosas al catálogo. Los lunes el reporte diario muestra las tres principales de cada tipo.
 
 ## Empresas y visitas
+- **Patrocinio en anuncios.** `job sponsor-history <slug>` resume por empresa los anuncios con descripción. Las preguntas no cuentan como ofertas. Un empate entre anuncios positivos y negativos da `mixed`. Si `--min-ads` es menor que 3, se ajusta a 3 con un aviso.
 - **Empresas favoritas.** Marca una empresa con estrella para armar tu propia lista de empresas a las que postular o seguir de cerca. Puedes hacerlo en una tarjeta del tablero, en la pestaña *Companies* o en *Visits* (en la lista o en la ventana del mapa, donde su pin lleva una ★). También puedes escribir su nombre ahí, aunque no tenga avisos todavía.
   - **Qué muestra cada una:** lo que tienes con ella en el tablero (por postular, postuladas, entrevistas), una nota y un link para buscar un contacto.
   - **Filtro:** *Favourites* limita el tablero, la tabla de empresas y el mapa de Visits a esas empresas.

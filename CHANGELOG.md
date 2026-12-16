@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- Job cards open a private sponsorship summary with dated ad quotes, employer ad history and Home Affairs list matches. The same evidence appears in application package summaries.
+- `job sponsor-history <slug>` summarises sponsorship evidence by employer from ads you have seen, with dates and linked quotes. These labels do not establish employer policy.
+- An ad-only visa sponsorship classifier reports explicit offers, refusals, conditional language and work eligibility requirements with literal quotes.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.
