@@ -47,7 +47,7 @@ def days_ago(n):
 class TestRegistry(unittest.TestCase):
     def test_every_source_is_registered_and_valid(self):
         self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "adzuna", "greenhouse", "lever", "workable",
-                                                "smartrecruiters", "ashby", "pageup"})
+                                                "smartrecruiters", "ashby", "pageup", "dayforce"})
         for name, mod in sources.REGISTRY.items():
             self.assertEqual(sources.problems(mod), [], name)
             self.assertEqual(mod.NAME, name)
@@ -55,7 +55,7 @@ class TestRegistry(unittest.TestCase):
             self.assertTrue(mod.DESCRIPTION and mod.COUNTRY)
 
     def test_optional_functions(self):
-        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup"):
+        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup", "dayforce"):
             self.assertTrue(sources.has(n, "detail") and sources.has(n, "alive"), n)
         self.assertFalse(sources.has("adzuna", "detail"))
         self.assertFalse(sources.has("nope", "detail"))
@@ -465,8 +465,8 @@ class TestDiscoverDispatch(unittest.TestCase):
         self.assertEqual(keys[0], "demo:1")
         self.assertTrue(keys[1].startswith("greenhouse:acme/"))
         self.assertEqual([j["search"] for j in r["new_jobs"]], ["x", "acme"])      # a company feed is labelled by its company
-        self.assertEqual(len(r["errors"]), 1)
-        self.assertTrue(r["errors"][0].startswith("unknown platform 'nowhere' (available: adzuna, ashby, greenhouse"))
+        available = ", ".join([*sources.names(), "demo"])
+        self.assertEqual(r["errors"], [f"unknown platform 'nowhere' (available: {available})"])
         with unittest.mock.patch.dict(sources.REGISTRY, {"demo": demo}):
             self.assertEqual(discover.detail("demo", "7"), "full ad 7")
             self.assertEqual(discover.alive("demo:7"), (False, "2026-01-01"))

@@ -8,6 +8,7 @@ scripts/sources/
   base.py         shared helpers: guarded(), get_json(), post_json(), recent(), place_ok(), feed_item()...
   seek.py linkedin.py wagov.py adzuna.py            portals
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py   one company's own job board
+  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py dayforce.py   one company's own job board
 ```
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
@@ -92,6 +93,9 @@ def detail(job_id: str) -> str:
 ```
 
 Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or PageUp: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Dayforce: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+
+**Dayforce** uses `{"platform": "dayforce", "client": "sydneywater", "keywords": "graduate", "company": "Sydney Water"}`. The documented public Job Feeds endpoint returns a 302 to a regional host. Both the www and regional hosts publish `Disallow: /` in `robots.txt`. The module flags this under [rule 3 above](#rules-these-are-not-optional), which allows documented public APIs intended for job boards. The terms allow personal use at a human pace. Adding the search is an opt-in decision.
 
 Its test (add to `tests/test_sources.py`, or a new `tests/test_<name>.py`), with the network mocked:
 
