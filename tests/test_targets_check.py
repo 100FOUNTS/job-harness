@@ -66,7 +66,7 @@ class TestFiles(unittest.TestCase):
 
     def test_missing_cv_and_letter(self):
         (self.tmp / "docs").mkdir()
-        (self.tmp / "docs/cv.json").write_text("{}")
+        (self.tmp / "docs/cv.json").write_text("{}", encoding="utf-8")
         t = T(("a", ["gis analyst"], {"cv": "docs/cv.json", "letter": "docs/letter.json"}))
         e = found(t, "error", self.tmp)
         self.assertEqual(len(e), 1); self.assertIn("letter", e[0]["msg"])
@@ -99,8 +99,8 @@ class TestCli(unittest.TestCase):
         d = self.tmp / "ana"
         d.mkdir()
         (d / "targets.json").write_text(json.dumps(T(("a", ["gis analyst", "water engineer"], {}),
-                                                     ("b", ["gis analyst"], {}))))
-        (d / "state.json").write_text(json.dumps({"mode": "dry-run"}))
+                                                     ("b", ["gis analyst"], {}))), encoding="utf-8")
+        (d / "state.json").write_text(json.dumps({"mode": "dry-run"}), encoding="utf-8")
         con = sqlite3.connect(d / "jobs.db")
         con.execute("CREATE TABLE jobs (key TEXT, title TEXT, last_seen TEXT)")
         con.executemany("INSERT INTO jobs VALUES (?,?,?)", [
@@ -114,7 +114,7 @@ class TestCli(unittest.TestCase):
 
     def run_cli(self, *args):
         return subprocess.run([sys.executable, str(ROOT / "scripts/targets_check.py"), *args], env=self.env,
-                              capture_output=True, text=True)
+                              capture_output=True, encoding="utf-8")
 
     def test_json_with_and_without_check_word(self):
         for args in (("check", "ana", "--json"), ("ana", "--json")):
@@ -126,7 +126,7 @@ class TestCli(unittest.TestCase):
             self.assertIn("water engineer", d["info"][0]["msg"])              # only seen 90 days ago
 
     def test_exit_code_and_text(self):
-        (self.tmp / "ana/targets.json").write_text(json.dumps(T(("a", ["x one"], {"cv": "nope.json"}))))
+        (self.tmp / "ana/targets.json").write_text(json.dumps(T(("a", ["x one"], {"cv": "nope.json"}))), encoding="utf-8")
         r = self.run_cli("check", "ana")
         self.assertEqual(r.returncode, 1)
         self.assertTrue(r.stdout.startswith("ERRORS (1)")); self.assertIn("1 errors", r.stdout)

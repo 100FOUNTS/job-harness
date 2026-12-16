@@ -144,7 +144,7 @@ cd job-harness
 bin/job setup               # en Windows: bin\job.cmd setup
 claude                      # abre Claude Code en esta carpeta (las protecciones solo cargan aquí)
 ```
-`job setup` revisa Python y Node.js, instala las herramientas de documentos, deja `job` en tu PATH y crea la carpeta de paquetes. Se puede volver a ejecutar sin problema. En un clon las habilidades tienen nombres cortos: `/job-start`, `/job-onboard`, ...
+`job setup` revisa Python y Node.js, instala las herramientas de documentos, crea el enlace a `job` en macOS/Linux o explica cómo agregarlo a Path en Windows, y crea la carpeta de paquetes. Se puede volver a ejecutar sin problema. En un clon las habilidades tienen nombres cortos: `/job-start`, `/job-onboard`, ...
 </details>
 
 <details>
@@ -161,6 +161,22 @@ Hay una guía por aplicación (en inglés), con su nivel de soporte, instalació
 
 Para conectar desde otro equipo: crea el token con `job mcp token` e inicia `job mcp http --remote`, que por defecto solo permite leer. Las herramientas MCP y las de navegador están en [MCP.md](../MCP.md) (en inglés).
 </details>
+
+### Instalación en Windows con PowerShell
+
+Instala Python 3.9 o posterior desde [python.org](https://www.python.org/downloads/windows/) y [Node.js LTS](https://nodejs.org/) (20 o posterior). Descomprime el proyecto en una ruta corta como `C:\Jobs`. En el Explorador de archivos, abre la carpeta que contiene `bin`, escribe `powershell` en la barra de direcciones y pulsa Enter.
+
+```powershell
+.\bin\job.cmd setup
+.\bin\job.cmd doctor
+.\bin\job.cmd panel
+```
+
+Mantén la ventana abierta mientras usas el panel. Pulsa Ctrl+C para cerrarlo. Donde la guía diga `job`, usa `.\bin\job.cmd`. También puedes agregar la carpeta `bin` del proyecto a la variable Path de tu usuario y volver a abrir PowerShell. Para automatizar el navegador, instala Google Chrome y ejecuta `.\bin\job.cmd setup --apply-tools`.
+
+Cuando termines la configuración, sustituye `ana` por el nombre de tu carpeta de candidato. Ejecuta `.\bin\job.cmd schedule install ana --hour 9 --dry-run` para ver el comando `schtasks` sin crear la tarea. Quita `--dry-run` para instalarla a las 9 de la mañana, hora local. Comprueba el resultado con `.\bin\job.cmd schedule status ana`. A esa hora el PC debe estar encendido y sin suspender.
+
+**Al actualizar desde 0.12.1 (en cualquier sistema) se espera una reaprobación del go-live.** Esta versión cambia tres archivos que sella el go-live (`scripts/apply.py`, `apply/apply_seek.js` y `scripts/browser.py`). Por eso un go-live firmado con 0.12.1 aparece como "seal broken" y el envío queda en pausa hasta que apruebes un go-live nuevo en **Perfil → Aprobaciones** o en tu propia terminal. Es intencional: los archivos sellados deciden si algo se envía, así que una firma anterior no puede responder por los nuevos. No hay que renovar nada más.
 
 ## Primeros pasos
 1. **Empieza:** `/job-start` (con el plugin: `/job-harness:job-start`). Claude revisa tu computador, te explica qué pasa y te pregunta tu nombre y dónde están tus documentos.

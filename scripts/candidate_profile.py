@@ -21,7 +21,7 @@ SETUP_STAGES = 6                              # onboarding stages 0 to 5; 6 and 
 
 
 def package_dir(slug: str) -> Path:
-    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))) / slug
+    return Path(setting("JOB_PACKAGE_DIR", str(Path.home() / "job-packages"))).expanduser() / slug
 
 
 def approvals(slug: str) -> list[dict[str, Any]]:

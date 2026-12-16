@@ -89,7 +89,7 @@ def ad_text(slug: str, key: str) -> str:
     db = cand_dir(slug) / "jobs.db"
     if not db.exists():
         return ""
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         row = con.execute("SELECT title, company, description FROM jobs WHERE key = ?", (key,)).fetchone()
     except sqlite3.Error:
@@ -133,7 +133,7 @@ def build_prompt(paths: dict[str, Path]) -> str:
 def help_text(cmd: list[str]) -> str:
     """The engine's own `--help` text, to learn which optional flags this version has ('' when it cannot be read)."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace", timeout=30)
     except (OSError, subprocess.SubprocessError):
         return ""
     return (r.stdout or "") + (r.stderr or "")
@@ -208,7 +208,7 @@ def run_review(slug: str, key: str, engine: str | None = None, dry: bool = False
               + " ".join(f"'{c}'" if " " in c else c for c in shown))
         return None
     try:
-        r = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        r = subprocess.run(cmd, cwd=folder, capture_output=True, encoding="utf-8", errors="replace", timeout=TIMEOUT, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as e:
         raise ReviewError(f"The {chosen} session could not run: {e}")
     answer = (r.stdout or "").strip()

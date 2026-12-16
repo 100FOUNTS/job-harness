@@ -25,6 +25,7 @@ import random
 import re
 import secrets
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -97,7 +98,7 @@ def create_permit(slug: str) -> str:
                 claim.unlink(missing_ok=True)
         except FileNotFoundError:
             pass
-    atomic_file(path, json.dumps({"expires": now + PERMIT_SECONDS}).encode("utf-8"), create_only=True)
+    atomic_file(path, json.dumps({"expires": now + PERMIT_SECONDS, "python": sys.executable}).encode("utf-8"), create_only=True)
     return token
 
 
@@ -174,13 +175,15 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
                 continue
             cv_choice = [saved[a["track"]]]
         env = node_env(apply_tools_dir()) or dict(os.environ)
+        env.pop("JOB_PYTHON", None)
         env.pop("JOB_SUBMIT_PERMIT", None)
         token = create_permit(slug) if live else ""
         if token:
             env["JOB_SUBMIT_PERMIT"] = token
         try:
-            r = subprocess.run(["node", str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
-                                "submit" if live else "dry", str(profile_dir(slug)), a["key"], *cv_choice],
+            r = subprocess.run([osutil.node(), str(APPLY / "apply_seek.js"), slug, job_id, a["cv"], a["letter"],
+                                "submit" if live else "dry", "--launcher-stdin", str(profile_dir(slug)), a["key"], *cv_choice],
+                               input=json.dumps(sys.executable),
                                capture_output=True, encoding="utf-8", cwd=APPLY, timeout=600, env=env)
         finally:
             if token:

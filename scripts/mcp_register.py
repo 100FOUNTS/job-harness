@@ -39,7 +39,7 @@ def installed(app, path):
 
 
 def cli(args):
-    return subprocess.run(args, capture_output=True, text=True, timeout=5, check=False)
+    return subprocess.run([shutil.which(args[0]) or args[0], *args[1:]], capture_output=True, encoding="utf-8", errors="replace", timeout=5, check=False)
 
 
 def claude_command(action):

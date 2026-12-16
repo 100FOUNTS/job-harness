@@ -5,7 +5,7 @@ Windows Task Scheduler (schtasks), Linux systemd user timer (a crontab line is p
   job schedule uninstall <slug>
   job schedule status <slug>
   job schedule run-now <slug>          one run immediately, without the random delay (for testing)
-  add --print to any of them to see what would be installed or run, without doing it
+  add --dry-run (or --print) to any of them to see what would be installed or run, without doing it
 
 Installed as a plugin, the OS scheduler never points at the plugin folder (a plugin update replaces it): it calls a
 small launcher in the data folder (run.sh / run.cmd) that reads the current code folder from <data dir>/.harness_root.
@@ -57,6 +57,8 @@ def launcher_text(name: str) -> str:
     py = osutil.python()[0]
     if name == "win":
         return f"""@echo off
+setlocal DisableDelayedExpansion
+chcp 65001 >nul
 rem job-harness launcher: finds the current plugin folder, so a plugin update never breaks the schedule.
 set "D=%~dp0"
 set "ROOT="
@@ -72,7 +74,7 @@ set A=%A% "%~1"
 shift
 goto next
 :run
-"{py}" "%ROOT%\\scripts\\%S%.py" %A%
+"{py.replace('%', '%%')}" "%ROOT%\\scripts\\%S%.py" %A%
 exit /b %errorlevel%
 :missing
 echo %date% %time% job-harness: the plugin folder in "%D%.harness_root" is missing or gone. Open Claude Code and run `job setup`. >> "%D%launcher.log"
@@ -103,7 +105,8 @@ def write_launcher(name: str) -> Path:
     f = launcher_path(name)
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(launcher_text(name), encoding="utf-8")
-    f.chmod(0o755)
+    if name != "win":
+        f.chmod(0o755)
     remember_root()
     return f
 
@@ -222,6 +225,8 @@ def install(a: argparse.Namespace, name: str) -> None:
     for argv, ignore in pl["cmds"]:
         r = sh(argv)
         if r.returncode and not ignore:
+            if name == "win":
+                raise SystemExit(r.stderr or r.stdout or "Task Scheduler could not create the task.")
             return print(r.stderr or r.stdout)
     if pl["note"]:
         return print(pl["note"])
@@ -236,9 +241,11 @@ def main() -> None:
     ap.add_argument("--hour", type=int, default=9); ap.add_argument("--minute", type=int, default=0)
     ap.add_argument("--runner", choices=["prepare", "agent"], default="prepare",
                     help="prepare = scripts only (default); agent = Claude + browser (run_daily)")
-    ap.add_argument("--print", action="store_true", help="show what would be installed or run, change nothing")
+    ap.add_argument("--print", "--dry-run", action="store_true", help="show what would be installed or run, change nothing")
     a = ap.parse_args()
     name = osutil.os_name()
+    if a.cmd == "install" and name == "win" and not (0 <= a.hour <= 23 and 0 <= a.minute <= 59):
+        ap.error("Use a local hour from 0 to 23 and a minute from 0 to 59.")
     if a.cmd == "install":
         return install(a, name)
     if a.cmd == "run-now":

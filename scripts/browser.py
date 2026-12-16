@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import apply
 import tracker
+import osutil
 from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, setting
 
 if os.name == "nt":
@@ -97,7 +98,7 @@ class Session:
         env.pop("JOB_SUBMIT_PERMIT", None)
         try:
             self.child = subprocess.Popen(
-                ["node", str(ROOT / "apply/harness_browser.js"), str(profile), fixture_url or ""],
+                [osutil.node(), str(ROOT / "apply/harness_browser.js"), str(profile), fixture_url or ""],
                 cwd=ROOT / "apply", stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 env=env,
             )

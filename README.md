@@ -144,7 +144,7 @@ cd job-harness
 bin/job setup               # Windows: bin\job.cmd setup
 claude                      # open Claude Code in this folder (the hooks only load inside it)
 ```
-`job setup` checks Python and Node.js, installs the document tools, puts `job` on your PATH and creates the package folder. It is safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, ...
+`job setup` checks Python and Node.js, installs the document tools, links `job` on macOS/Linux or shows how to add it to Path on Windows, and creates the package folder. It is safe to run again. In a clone the skills have short names: `/job-start`, `/job-onboard`, ...
 </details>
 
 <details>
@@ -161,6 +161,22 @@ One guide per app, with its support level, install steps, sign-in and a safety n
 
 To connect from another computer, create a token with `job mcp token` and start `job mcp http --remote` (read-only by default). The MCP tools and the browser tools are documented in [docs/MCP.md](docs/MCP.md).
 </details>
+
+### Windows installation (PowerShell)
+
+Install Python 3.9 or newer from [python.org](https://www.python.org/downloads/windows/) and [Node.js LTS](https://nodejs.org/) (20 or newer). Extract the project to a short path such as `C:\Jobs`. In File Explorer, open the folder containing `bin`, type `powershell` in the address bar and press Enter.
+
+```powershell
+.\bin\job.cmd setup
+.\bin\job.cmd doctor
+.\bin\job.cmd panel
+```
+
+Keep the window open while using the panel. Press Ctrl+C to stop it. Use `.\bin\job.cmd` wherever this guide says `job`, or add the project's `bin` folder to your user Path and reopen PowerShell. For optional browser automation, install Google Chrome and run `.\bin\job.cmd setup --apply-tools`.
+
+After onboarding, replace `ana` with your candidate name. Preview the daily task with `.\bin\job.cmd schedule install ana --hour 9 --dry-run`. This prints the `schtasks` command without creating a task. Remove `--dry-run` to install it at 9 am local time. Check it with `.\bin\job.cmd schedule status ana`. Keep the PC awake at that time.
+
+**Upgrading from 0.12.1 (any system): one go-live re-approval is expected.** This release changes three files that the go-live approval seals (`scripts/apply.py`, `apply/apply_seek.js` and `scripts/browser.py`). A go-live signed under 0.12.1 therefore shows "seal broken" and sending pauses until you approve a new go-live in **Profile → Approvals** or in your own terminal. This is deliberate: the sealed files decide whether anything is sent, so an older signature cannot vouch for the new ones. Nothing else needs renewing.
 
 ## Quick start
 1. **Start:** `/job-start` (plugin: `/job-harness:job-start`). Claude checks your machine, explains what happens, and asks your first name and where your documents are.

@@ -81,13 +81,94 @@ class TestCanSubmit(Base):
         env = os.environ.copy()
         env.pop("JOB_SUBMIT_PERMIT", None)
         result = subprocess.run(["node", str(ROOT / "apply/apply_seek.js"), "ana", "123",
-                                 "cv.pdf", "letter.pdf", "submit", str(profile), "seek:123"],
-                                capture_output=True, text=True, env=env, timeout=10)
+                                 "cv.pdf", "letter.pdf", "submit", "--launcher-stdin", str(profile), "seek:123"],
+                                input=json.dumps(sys.executable),
+                                capture_output=True, encoding="utf-8", env=env, timeout=10)
         self.assertEqual(result.returncode, 3, result.stderr)
         outcome = json.loads(result.stdout)
         self.assertEqual(outcome["outcome"], "refused")
         self.assertIn("permit", outcome["note"])
         self.assertFalse(profile.exists())
+
+    # --- the verifier of a send is never chosen by the caller (JOB_PYTHON, stdin of a stand-alone run, other profile) ---
+
+    def fake_python(self):
+        marker = self.tmp / "fake-ran"
+        fake = self.tmp / "fake" / "python3"
+        fake.parent.mkdir()
+        fake.write_text(f"#!/bin/sh\ntouch '{marker}'\necho '{{\"ok\": true}}'\n")
+        fake.chmod(0o755)
+        return fake, marker
+
+    def submit_gate(self, python, token, profile, *, env=None, launched=True):
+        """Run only submitAllowed() of the real apply_seek.js (no browser), with a stand-in stdin and argv."""
+        from common import browser_dir
+        script = r"""
+const vm = require("node:vm");
+const path = require("node:path");
+const source = require("node:fs").readFileSync("apply/apply_seek.js", "utf8");
+const [argv, env] = JSON.parse(process.argv[1]);
+const ctx = {require, process: {argv, env, stdin: {isTTY: false}}, __dirname: path.resolve("apply"), console};
+vm.runInNewContext(source.split("(async () => {")[0] + ";this.out = submitAllowed(false)", ctx);
+console.log(JSON.stringify(ctx.out));
+"""
+        argv = [None, None, "ana", "123", "cv.pdf", "letter.pdf", "submit"] + (["--launcher-stdin"] if launched else []) + [
+            str(profile or browser_dir("ana")), "seek:123"]
+        child_env = os.environ.copy() | (env or {})
+        r = subprocess.run(["node", "-e", script, json.dumps([argv, {"JOB_SUBMIT_PERMIT": token}])], cwd=ROOT,
+                           input=json.dumps(python), capture_output=True, encoding="utf-8", env=child_env, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    @unittest.skipUnless(shutil.which("node") and os.name != "nt", "Node and a POSIX shell are needed")
+    def test_verifier_comes_from_the_launcher_and_its_permit_never_from_the_environment(self):
+        from apply import create_permit, permit_path
+        from common import browser_dir
+        go_live()
+        fake, marker = self.fake_python()
+        token = create_permit("ana")
+        # The launcher's own interpreter, recorded in the private permit, is accepted.
+        self.assertTrue(self.submit_gate(sys.executable, token, None)["ok"])
+        # JOB_PYTHON (the old override) is ignored: the fake is never run, the real verifier decides.
+        self.assertTrue(self.submit_gate(sys.executable, token, None, env={"JOB_PYTHON": str(fake)})["ok"])
+        self.assertFalse(marker.exists())
+        # A different interpreter on the pipe, even a correctly named one that always says yes, is refused unrun.
+        for label, python, profile in (("fake python3", str(fake), None), ("not python", "/bin/sh", None),
+                                       ("relative", "python3", None), ("nothing", None, None),
+                                       ("other profile", sys.executable, self.tmp / "elsewhere" / "ana")):
+            with self.subTest(label):
+                out = self.submit_gate(python, token, profile, env={"JOB_PYTHON": str(fake)})
+                self.assertFalse(out["ok"], out)
+                self.assertFalse(marker.exists())
+                self.assertTrue(permit_path("ana", token).exists())      # a refusal spends nothing
+        # Without the launcher flag (a stand-alone run) there is no verifier at all.
+        self.assertFalse(self.submit_gate(sys.executable, token, None, launched=False)["ok"])
+        self.assertTrue(browser_dir("ana").parent.name == "browser")
+
+    @unittest.skipUnless(shutil.which("node") and os.name != "nt", "Node and a POSIX shell are needed")
+    def test_standalone_helper_fails_closed_even_with_a_real_permit_and_a_fake_verifier(self):
+        from apply import create_permit, permit_path
+        go_live()
+        fake, marker = self.fake_python()
+        token = create_permit("ana")
+        env = os.environ | {"JOB_SUBMIT_PERMIT": token, "JOB_PYTHON": str(fake), "PATH": f"{fake.parent}:{os.environ['PATH']}"}
+        for mode in ("submit", "dry"):
+            r = subprocess.run(["node", str(ROOT / "apply/apply_seek.js"), "ana", "123", "cv.pdf", "letter.pdf", mode,
+                                str(self.tmp / "profile"), "seek:123"], capture_output=True, encoding="utf-8", env=env, timeout=60)
+            out = json.loads(r.stdout.strip().splitlines()[-1])
+            self.assertEqual((r.returncode, out["outcome"]), (3, "refused"), mode)
+            self.assertIn("Missing Python launcher", out["note"])
+        self.assertFalse(marker.exists())                               # neither JOB_PYTHON nor a PATH python3 ran
+        self.assertTrue(permit_path("ana", token).exists())
+        self.assertFalse((self.tmp / "profile").exists())
+
+    def test_launcher_records_its_interpreter_in_the_permit_and_does_not_forward_job_python(self):
+        from apply import create_permit, permit_path
+        token = create_permit("ana")
+        self.assertEqual(json.loads(permit_path("ana", token).read_text())["python"], sys.executable)
+        source = (ROOT / "apply/apply_seek.js").read_text(encoding="utf-8")
+        self.assertNotIn("JOB_PYTHON", source)
+        self.assertNotIn('"python3"', source)
 
     def test_quota_spent_refuses(self):
         from apply import can_submit
@@ -105,10 +186,10 @@ class TestSeekScriptAsksTheHarness(Base):
         save_state("ana", default_state("ana"))
         r = subprocess.run(["node", str(ROOT / "apply/apply_seek.js"), "ana", "123", "cv.pdf", "letter.pdf", "submit",
                             str(self.tmp / "profile"), "seek:123"], capture_output=True, encoding="utf-8",
-                           env=os.environ.copy(), timeout=60)
+                           env=os.environ | {"JOB_PYTHON": sys.executable}, timeout=60)
         out = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertEqual(out["outcome"], "refused")
-        self.assertIn("not easy/full", out["note"])
+        self.assertIn("Missing Python launcher", out["note"])
         self.assertFalse((self.tmp / "profile").exists())               # no browser was opened
 
 

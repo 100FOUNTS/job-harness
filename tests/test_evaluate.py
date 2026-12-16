@@ -82,6 +82,6 @@ class TestEvaluate(Base):
         self.assertEqual(result["by_track"]["gis"]["auc"], 0.5)
 
         command = [sys.executable, str(ROOT / "bin" / "job"), "eval", "ana"]     # Windows cannot run the shebang script directly
-        output = subprocess.check_output(command, text=True)
+        output = subprocess.check_output(command, encoding="utf-8")
         self.assertIn("not enough data (need >= 5 positives and >= 20 negatives)", output.splitlines())
-        self.assertEqual(json.loads(subprocess.check_output(command + ["--json"], text=True)), result)
+        self.assertEqual(json.loads(subprocess.check_output(command + ["--json"], encoding="utf-8")), result)
