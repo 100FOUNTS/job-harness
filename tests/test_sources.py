@@ -46,7 +46,7 @@ def days_ago(n):
 
 class TestRegistry(unittest.TestCase):
     def test_every_source_is_registered_and_valid(self):
-        self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "actgov", "adzuna", "greenhouse", "lever", "workable", "smartrecruiters", "ashby", "pageup", "dayforce", "jobtools", "sagov", "ntgov"})
+        self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "actgov", "adzuna", "greenhouse", "lever", "workable", "smartrecruiters", "ashby", "pageup", "dayforce", "jobtools", "sagov", "ntgov", "apsjobs"})
         for name, mod in sources.REGISTRY.items():
             self.assertEqual(sources.problems(mod), [], name)
             self.assertEqual(mod.NAME, name)
@@ -54,7 +54,7 @@ class TestRegistry(unittest.TestCase):
             self.assertTrue(mod.DESCRIPTION and mod.COUNTRY)
 
     def test_optional_functions(self):
-        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup", "dayforce", "actgov", "jobtools", "sagov", "ntgov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters"):
+        for n in ("seek", "linkedin", "wagov", "greenhouse", "lever", "ashby", "workable", "smartrecruiters", "pageup", "dayforce", "actgov", "jobtools", "sagov", "ntgov", "apsjobs", "greenhouse", "lever", "ashby", "workable", "smartrecruiters"):
             self.assertTrue(sources.has(n, "detail") and sources.has(n, "alive"), n)
         self.assertFalse(sources.has("adzuna", "detail"))
         self.assertFalse(sources.has("nope", "detail"))

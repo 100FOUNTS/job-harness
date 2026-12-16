@@ -30,6 +30,8 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - I WORK FOR SA (`sagov`) searches public South Australian government vacancies by keyword and location, checks closing dates and identifies portal or external applications.
 - **NT Government Jobs** (`ntgov`) searches public vacancies by keyword and optional location, checks closing dates and identifies eRecruit, direct agency and external program applications. Attachments are excluded.
 
+- APSJobs searches for Australian Public Service vacancies, with agency filters, full ad text, closing dates and external application routes, including Chris21.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

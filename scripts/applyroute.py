@@ -48,7 +48,7 @@ ACCOUNT_ATS = {"bigredsky": r"(?:^|\.)bigredsky\.com$|^(?:www\.)?iworkfor\.sa\.g
                "taleo": r"taleo\.net", "icims": r"icims\.com", "successfactors": r"successfactors\.(com|eu)|sapsf\.",
                "oracle": r"oraclecloud\.com", "neogov": r"governmentjobs\.com|neogov\.com", "jobvite": r"jobvite\.com",
                "bamboohr": r"bamboohr\.com", "livehire": r"livehire\.com", "dayforce": r"dayforcehcm\.com",
-               "employmenthero": r"employmenthero\.com", "elmo": r"elmotalent\.com",
+               "employmenthero": r"employmenthero\.com", "chris21": r"chris21\.com", "elmo": r"elmotalent\.com",
                "aurion": r"(?:^|\.)aurion\.cloud$",
                "jobtools": r"^(?:jobs\.careers\.vic\.gov\.au|smartjobs\.qld\.gov\.au|apply\.correctionsjobs\.vic\.gov\.au)$"}
 OPEN, ACCOUNT = tuple(OPEN_ATS), tuple(ACCOUNT_ATS)

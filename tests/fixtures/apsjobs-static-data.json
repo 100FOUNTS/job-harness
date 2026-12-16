@@ -1,0 +1,45 @@
+{
+  "actions": [
+    {
+      "state": "SUCCESS",
+      "returnValue": {
+        "returnValue": {
+          "stateOptions": [
+            {
+              "label": "VIC",
+              "value": "VIC"
+            },
+            {
+              "label": "NSW",
+              "value": "NSW"
+            }
+          ],
+          "departmentOptions": [
+            {
+              "label": "Aboriginal Hostels Limited",
+              "value": "Aboriginal Hostels Limited"
+            },
+            {
+              "label": "Aboriginal Investment NT",
+              "value": "Aboriginal Investment NT"
+            }
+          ],
+          "apsClassificationOptions": [
+            {
+              "label": "APS Level 1",
+              "value": "APS Level 1"
+            },
+            {
+              "label": "APS Level 2",
+              "value": "APS Level 2"
+            }
+          ],
+          "sortOptions": [
+            "Posted Date (Newest First)",
+            "Posted Date (Oldest First)"
+          ]
+        }
+      }
+    }
+  ]
+}
