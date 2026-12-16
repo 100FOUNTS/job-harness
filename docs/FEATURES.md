@@ -102,6 +102,7 @@ Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will u
 
 ## Employers and visits
 - **Data freshness.** `job doctor` warns separately when active or accredited sponsor lists are over 18 months old or WGEA data is over 24 months old. It checks the latest date for each list in the directory and any local import.
+- **Sponsorship in ads.** `job sponsor-history <slug>` summarises ads with descriptions by employer. Questions do not count as offers. A tie between positive and negative ads gives `mixed`. Values of `--min-ads` below 3 are raised to 3 with a notice.
 - **Favourite companies.** Star an employer to keep your own list of companies to apply to or follow closely. You can star it on a board card, in the *Companies* tab or in *Visits* (in the list or the map pop-up, where its pin gets a ★). You can also type its name there, even if it has no ads yet.
   - **What each one shows:** what you have with it on the board (to apply, applied, interviews), a note, and a link to find a contact.
   - **Filter:** *Favourites* narrows the board, the companies table and the Visits map to them.

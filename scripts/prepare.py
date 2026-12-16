@@ -33,7 +33,7 @@ from employers import line as employer_line
 from facts import extract_text
 from flags import check_job
 from jobdb import REPOST_SIMILARITY, descriptions, record_outcome, similarity
-from sponsors import describe as sponsor_line
+from sponsor_evidence import HEADINGS, evidence, lines
 from tracker import add, load, set_flags, set_status
 from triage import dedupe_key
 
@@ -318,7 +318,6 @@ def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None 
                 f"; {L[k]}: {', '.join(c[k][:6])}" for k in ("have_it", "gaps") if c[k])
     return {"role": first or job["title"], "fits": ", ".join(hits[:5]) or L["check_ad"], "coverage": cov,
             "prob": L.get(odds.get("prob", ""), ""), "watch": "; ".join(watch) or "—", "how": how,
-            "sponsor": sponsor_line(job.get("company") or "", lang),
             "employer": employer_line(job.get("company") or "", lang)}
 
 
@@ -451,16 +450,31 @@ def ad_link(url: Any, label: str) -> str:
 
 
 def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
+    from jobdb import connect
     day, L = pkg.name, labels(slug)
+    lang = "es" if L is LABELS["es"] else "en"
+    *headings, caveat = HEADINGS[lang]
+    db = cand_dir(slug) / "jobs.db"
+    ads = {}
+    if db.is_file():
+        with connect(slug, readonly=True) as con:
+            for item in items:
+                row = con.execute("SELECT * FROM jobs WHERE key = ?", (item.get("key"),)).fetchone()
+                if row:
+                    ads[row["key"]] = {k: v for k, v in dict(row).items() if v}
     cards, md = [], [f"# {L['title']} · {day} ({len(items)})", "", L["howto"], ""]
     for x in items:
+        # Render only after document generation. Do not enrich items.json or the original ad.
+        display = lines(evidence(x | ads.get(x.get("key"), {}), db), lang)
+        rows = list(zip(headings, (display[k] for k in ("ad", "history", "official"))))
+        md_evidence = [f"- **{label}:** {html.escape(value, quote=False)}" for label, value in rows] + [f"- {caveat}"]
         n = x.get("notes") or {"role": x["title"], "fits": "", "watch": "—", "how": x["platform"]}
         prob = f"{n['prob']} ({L['score']} {x['fit']})" if n.get("prob") else f"{L['score']} {x['fit']}"
         md += [f"## {x['n']}. {x['title']} — {x['company']}", f"- **{L['what']}:** {n['role']}", f"- **{L['fits']}:** {n['fits']}",
                f"- **{L['odds']}:** {prob}", f"- **{L['watch']}:** {n['watch']}", f"- **{L['apply']}:** {n['how']}",
                *([f"- **{L['flags']}:** {n['flags']}"] if n.get("flags") else []),
                *([f"- **{L['match']}:** {n['coverage']}"] if n.get("coverage") else []),
-               *([f"- **{L['sponsor']}:** {n['sponsor']}"] if n.get("sponsor") else []),
+               *md_evidence,
                *([f"- **{L['employer']}:** {n['employer']}"] if n.get("employer") else []),
                f"- **{L['ad']}:** {x['url']}", f"- **{L['folder']}:** `{x['dir']}`", ""]
         (pkg / x["dir"]).mkdir(exist_ok=True)
@@ -469,14 +483,15 @@ def write_index(pkg: Path, items: list[dict[str, Any]], slug: str) -> None:
             f"- {L['watch']}: {n['watch']}\n- {L['apply']}: {n['how']}\n"
             + (f"- {L['flags']}: {n['flags']}\n" if n.get("flags") else "")
             + (f"- {L['match']}: {n['coverage']}\n" if n.get("coverage") else "")
-            + (f"- {L['sponsor']}: {n['sponsor']}\n" if n.get("sponsor") else "")
+            + "\n".join(md_evidence) + "\n"
             + (f"- {L['employer']}: {n['employer']}\n" if n.get("employer") else "") + f"- {L['ad']}: {x['url']}\n\n{L['upload']}\n", encoding="utf-8")
         cards.append(f"<li style='margin-bottom:14px'><b>{esc(x['n'])}. {esc(x['title'])}</b> — {esc(x['company'])}"
                      f"<br><i>{esc(n['role'])}</i><br>✅ {esc(n['fits'])}<br>🎯 {esc(L['odds'])}: {esc(prob)}"
                      f"<br>⚠️ {esc(n['watch'])}"
                      + (f"<br>🚩 {esc(L['flags'])}: {esc(n['flags'])}" if n.get("flags") else "")
                      + (f"<br>🔑 {esc(L['match'])}: {esc(n['coverage'])}" if n.get("coverage") else "")
-                     + (f"<br>🛂 {esc(L['sponsor'])}: {esc(n['sponsor'])}" if n.get("sponsor") else "")
+                     + "".join(f"<br><b>{esc(label)}</b>: {esc(value)}" for label, value in rows)
+                     + f"<br><small>{esc(caveat)}</small>"
                      + (f"<br>🏢 {esc(L['employer'])}: {esc(n['employer'])}" if n.get("employer") else "") +
                      f"<br>📝 {esc(n['how'])} · {ad_link(x['url'], L['open_ad'])} · <a href='{esc(x['dir'])}/'>{esc(L['folder'])}</a></li>")
     pkg.joinpath(L["summary_file"]).write_text("\n".join(md), encoding="utf-8")

@@ -939,6 +939,11 @@ const TR = {
   "dw.closes": ["Closes", "Cierra"], "dw.daysleft.one": ["{n} day left", "queda {n} día"], "dw.daysleft.other": ["{n} days left", "quedan {n} días"], "dw.closed": ["closed", "cerrado"], "dw.nodate": ["No date published", "Sin fecha publicada"],
   "dw.exp": ["Experience required", "Experiencia pedida"], "dw.years": ["{n}+ years", "{n}+ años"], "dw.notstated": ["Not stated", "No se indica"],
   "dw.how": ["How to apply", "Cómo postular"], "dw.where": ["Where to apply", "Dónde se postula"],
+  "ev.title": ["Sponsorship evidence", "Indicios de patrocinio"],
+  "ev.ad": ["In the ad", "En el anuncio"],
+  "ev.history": ["From the ads you have seen of this employer", "De los anuncios que has visto de esta empresa"],
+  "ev.official": ["Official lists", "Listas oficiales"],
+  "ev.note": ["Evidence only. Sponsorship is not guaranteed.", "Son indicios. No garantizan el patrocinio."],
   "dw.sponsor": ["Sponsor lists (for you only)", "Listas de sponsor (solo para ti)"], "dw.nodata": ["No data", "Sin datos"], "dw.employer": ["Employer (for you only)", "Empleador (solo para ti)"],
   "dw.salary": ["Salary", "Sueldo"], "dw.track": ["Track", "Línea"], "dw.history": ["History", "Historial"],
   "dw.byagent": ["Marked by an AI agent, not by you or a script: check it was really sent", "La marcó un agente de IA, no tú ni un script: revisa que de verdad se envió"],
@@ -1657,6 +1662,7 @@ function card(a) {
       ${a.fit != null ? `<div class="score num ${scoreCls(a.fit)}" title="${esc(t("card.score"))}">${a.fit}</div>` : ""}
       ${a.col === "todo" ? `<button class="drop-btn" data-drop="${esc(a.key)}" aria-label="${esc(t("card.drop.aria", {x: a.title}))}" title="${esc(t("card.drop.tip"))}" draggable="false">${icon.nope}</button>` : ""}</div>
     <div class="tags">${tags}</div>${body}
+    <button class="btn" data-open="${esc(a.key)}" data-tab="resumen">${icon.passport} ${esc(t("ev.title"))}</button>
     <div class="actions">${primary}${draftLink}${a.url ? `<a class="btn" href="${esc(a.url)}" target="_blank" rel="noopener" draggable="false" aria-label="${esc(t("card.ad.aria", {x: a.title}))}" title="${esc(t("card.ad.tip"))}">${icon.ext}</a>` : ""}<button class="btn" data-open="${esc(a.key)}" aria-label="${esc(t("card.details.aria", {x: a.title}))}" title="${esc(t("card.details.tip"))}">${icon.info}</button>
       <button class="grip" aria-label="${esc(t("card.move.aria", {x: a.title}))}" title="${esc(t("card.move.tip"))}" tabindex="-1">${icon.grip}</button></div>
   </article>`;
@@ -2880,12 +2886,14 @@ function drawer() {
       <div><b class="c2">${esc(t("dw.have"))} · ${c.have_it.length}</b><span>${c.have_it.length ? esc(c.have_it.join(", ")) + ". " + esc(t("dw.have.note")) : "—"}</span></div>
       <div class="${c.gaps.length ? "gapbox" : ""}"><b class="c3">${esc(t("dw.gap"))} · ${c.gaps.length}</b><span>${c.gaps.length ? esc(c.gaps.join(", ")) + ". " + esc(t("dw.gap.note")) : esc(t("dw.gap.none"))}</span></div></div></section>`
       : `<section><h2>${esc(t("dw.fits"))}</h2><p style="margin:0;color:var(--muted)">${esc(t("dw.nodesc"))}</p></section>`;
+    if (j.sponsor_evidence) body += `<section><h2>${esc(t("ev.title"))}</h2>
+      ${["ad", "history", "official"].map(k => `<p><b>${esc(t("ev." + k))}</b><br>${esc(j.sponsor_evidence[k])}</p>`).join("")}
+      <small>${esc(t("ev.note"))}</small></section>`;
     body += `<section class="facts">
       <div><span>${esc(t("dw.closes"))}</span><b>${j.closes ? esc(fmt(j.closes) + (d >= 0 ? " · " + tn("dw.daysleft", d) : " · " + t("dw.closed"))) : esc(t("dw.nodate"))}</b></div>
       <div><span>${esc(t("dw.exp"))}</span><b>${j.years ? esc(t("dw.years", {n: j.years})) : esc(t("dw.notstated"))}</b></div>
       <div><span>${esc(t("dw.how"))}</span><b>${esc(j.how || platName(j.platform))}</b></div>
       ${(() => { const r = D.apps.find(x => x.key === j.key); return r && APPLY_TAG[r.apply] ? `<div><span>${esc(t("dw.where"))}</span><b>${esc(t((GATE_TAG[r.apply_gate] || APPLY_TAG[r.apply])[0]) + (r.apply_ats ? " · " + r.apply_ats : ""))}</b></div>` : ""; })()}
-      <div><span>${esc(t("dw.sponsor"))}</span><b>${esc(j.sponsor || t("dw.nodata"))}</b></div>
       ${j.employer ? `<div><span>${esc(t("dw.employer"))}</span><b>${esc(j.employer)}</b></div>` : ""}
       ${j.salary ? `<div><span>${esc(t("dw.salary"))}</span><b>${esc(j.salary)}</b></div>` : ""}<div><span>${esc(t("dw.track"))}</span><b>${esc(j.track || "—")}</b></div></section>`;
     body += `<section><h2>${esc(t("dw.history"))}</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(statusName(h.status))}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(noteText(h.note))}</small>` : ""}${h.by === "agent" && (h.status === "submitted" || h.status === "applied") ? `<br><small class="byagent">${esc(t("dw.byagent"))}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;

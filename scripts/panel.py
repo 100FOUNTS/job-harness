@@ -542,6 +542,7 @@ def ui_lang(slug: str, asked: str | None = None) -> str:
 def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     from employers import line as employer_line
     from sponsors import describe
+    from sponsor_evidence import evidence, lines
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
     if not app:
@@ -559,7 +560,9 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     c = cover(slug, app, ad)
     desc = ad.get("description") or ad.get("teaser") or ""
     lang = ui_lang(slug, lang)
-    return {"key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
+    display = evidence(app | {k: v for k, v in ad.items() if v}, cand_dir(slug) / "jobs.db")
+    return {"sponsor_evidence": lines(display, lang),
+            "key": key, "title": app["title"], "company": app.get("company") or "", "url": app["url"],
             "location": app.get("location") or "", "platform": app["platform"], "status": app["status"],
             "col": column(app["status"]), "fit": app.get("fit"), "track": app.get("track") or "",
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
