@@ -4,13 +4,7 @@
 
 **An honest, daily job-search assistant for Australia, built for Claude Code.**
 
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs and ACT Government Jobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs, Careers Vic and Queensland SmartJobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs and I WORK FOR SA, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs and NT Government Jobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs and APSJobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn, WA Government Jobs and EthicalJobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
-It finds new jobs on SEEK, LinkedIn and WA Government Jobs, Gumtree Jobs (optional, written permission required), ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply.
+It finds new jobs on SEEK, LinkedIn, Australian government boards (WA, ACT, VIC, QLD, SA, NT, APSJobs) and EthicalJobs, ranks them against your real profile, and prepares a checked CV and cover letter for the best ones. You click Apply. See [Daily discovery](#features) for all sources.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](LICENSE)
@@ -51,14 +45,7 @@ New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
 ## Features
 | | |
 |---|---|
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Dayforce) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, ACT Government Jobs (RSS), employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, Careers Vic, Queensland SmartJobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, I WORK FOR SA, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, NT Government Jobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, APSJobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
-| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, EthicalJobs, employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) and Adzuna with a free key. You can also paste a link to any ad. |
+| **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (optional, written permission required), employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) and Adzuna with a free key. You can also paste a link to any ad. |
 | **Filtering and ranking** | Your titles, seniority, years asked, citizenship or clearance rules and locations. Scored by fit plus odds, with track priorities and near misses you can rescue. |
 | **Checked documents** | Up to 15 tailored CVs and letters a day (docx and PDF), verified against `facts.json` and your own rules (`job lint`). |
 | **Tailoring and interviews** | `/job-tailor` runs a writer and a separate reviewer on the day's top jobs. `/job-interview` builds a prep pack and runs mock interviews. |
@@ -84,17 +71,8 @@ flowchart LR
     SCHED["Scheduler 09:00<br/>launchd / Task Scheduler / systemd-cron<br/>a STOP file turns it off"]
     subgraph SRC["Job sources (public, no login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp<br/>Adzuna (optional, free key)"]
-        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, Dayforce<br/>Adzuna (optional, free key)"]
-        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, Careers Vic, Queensland SmartJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs,<br/>I WORK FOR SA"]
-        B1["SEEK, LinkedIn, WA Government Jobs, NT Government Jobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, APSJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, EthicalJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, Gumtree"]
-        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (optional, free key)"]
+        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs (RSS)<br/>Careers Vic, Queensland SmartJobs, I WORK FOR SA<br/>NT Government Jobs, APSJobs, EthicalJobs<br/>Gumtree Jobs (optional, written permission required)"]
+        B2["ATS feeds: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp, Dayforce<br/>Adzuna (optional, free key)"]
     end
     PASTE["You paste a link<br/>in the panel"]
     DISC["Discover<br/>sources registry, new ads only"]
@@ -303,22 +281,9 @@ The hook uses pattern matching. It stops mistakes and casual workarounds, not de
 - **Agent mode:** the agent runs in **guided** mode by default (harness tools only). To let it use a shell: `job settings set agent_mode developer`.
 
 ## Limitations
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, ACT Government Jobs, Australian work-rights questions.
-- **Sites change.** When a job source changes their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, Careers Vic, Queensland SmartJobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn, WA Government Jobs, Careers Vic or Queensland SmartJobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, I WORK FOR SA, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn, WA Government Jobs or I WORK FOR SA change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, NT Government Jobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn, WA Government Jobs or NT Government Jobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, APSJobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn, WA Government Jobs or APSJobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, EthicalJobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn, WA Government Jobs or EthicalJobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is deliberately not scripted. The default run only reads public search results.
-- **Australia only** as built: SEEK AU, LinkedIn with Australian locations, WA Government Jobs, Australian work-rights questions.
-- **Sites change.** When SEEK, LinkedIn or WA Government Jobs change their pages or block requests, a search returns nothing until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests; one run a day is fine.
-- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is off by default. [Scheduled sends](docs/METHODS.md) require your signed risk consent and go-live. The default run only reads public search results.
+- **Australia only** as built. The harness covers SEEK AU, LinkedIn with Australian locations, WA Government Jobs, ACT Government Jobs, Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs and EthicalJobs, plus Australian work-rights questions.
+- **Sites change.** If a job source changes its pages or blocks requests, the affected search can return no results until the harness is updated. LinkedIn's guest pages rate-limit (HTTP 429) after many requests. One run a day is fine.
+- **Platform terms.** Scripted applying is against LinkedIn's terms and likely SEEK's, and can get an account restricted. LinkedIn Easy Apply is off by default. [Scheduled sends](docs/METHODS.md) require you to sign the risk approval and go-live yourself. The default run only reads public search results.
 - **Ranking is scoring, not prediction.** It orders the list; you decide. Read every ad before applying: SEEK sometimes shortens an ad and drops its eligibility paragraph.
 - **External application systems** (Workday, PageUp, ...) usually need an account, so they are left to you.
 - **The schedule** only runs while the computer is on. macOS and systemd catch up on wake.

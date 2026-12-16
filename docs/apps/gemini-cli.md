@@ -16,7 +16,7 @@ Run `gemini` and follow its own sign-in the first time. job-harness never handle
 
 ## What works, and what does not
 - **Works:** The safe tools, the skills, `AGENTS.md`. The independent review runs through `job review` (it launches Claude or Codex, so you need one of them installed and signed in).
-- **Does not:** There is no Claude in Chrome: browser steps are done by you. The daily AI step (`JOB_ENGINE`) supports only Claude and Codex; the scripts-only daily run works with any setup.
+- **Does not:** There is no Claude in Chrome. For [LinkedIn Easy Apply](../METHODS.md), use the local job MCP browser tools. When a step needs your personal Chrome extension, the AI tells you what to do and you do it yourself, then tell it what happened and it records it. The daily AI step (`JOB_ENGINE`) supports only Claude and Codex; the scripts-only daily run works with any setup.
 
 ## Your first sentence
 Open the app in your data folder and paste:

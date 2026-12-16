@@ -4,13 +4,7 @@
 
 **Un asistente diario y honesto para buscar trabajo en Australia, hecho para Claude Code.**
 
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y ACT Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs, Careers Vic y Queensland SmartJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs e I WORK FOR SA, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y NT Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y APSJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y EthicalJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
-Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, Gumtree Jobs (opcional, requiere permiso escrito), las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
+Busca ofertas nuevas en SEEK, LinkedIn, portales públicos australianos (WA, ACT, VIC, QLD, SA, NT y APSJobs) y EthicalJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar. La fila [Búsqueda diaria](#funciones) reúne todas las fuentes.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](../../LICENSE)
@@ -52,14 +46,7 @@ Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, Gumtree Jobs (opcio
 ## Funciones
 | | |
 |---|---|
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Dayforce) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, ACT Government Jobs (RSS), feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, Careers Vic, Queensland SmartJobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, I WORK FOR SA, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, NT Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, APSJobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, EthicalJobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
+| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (opcional, requiere permiso escrito), feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
 | **Filtro y ranking** | Tus títulos, nivel, años pedidos, reglas de ciudadanía o habilitación y lugares. Puntaje por calce más probabilidad, con prioridades por línea y ofertas que casi calzaron para rescatar. |
 | **Documentos revisados** | Hasta 15 CV y cartas adaptados al día (docx y PDF), verificados contra `facts.json` y tus propias reglas (`job lint`). |
 | **Adaptación y entrevistas** | `/job-tailor` usa un redactor y un revisor independiente para las mejores ofertas del día. `/job-interview` arma la preparación y hace entrevistas de práctica. |
@@ -85,17 +72,8 @@ flowchart LR
     SCHED["Programador 09:00<br/>launchd / Programador de tareas / systemd-cron<br/>un archivo STOP lo apaga"]
     subgraph SRC["Fuentes de ofertas (públicas, sin login)"]
         direction TB
-        B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp<br/>Adzuna (opcional, clave gratis)"]
-        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, Dayforce<br/>Adzuna (opcional, clave gratis)"]
-        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, Careers Vic, Queensland SmartJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs,<br/>I WORK FOR SA"]
-        B1["SEEK, LinkedIn, WA Government Jobs, NT Government Jobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, APSJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, EthicalJobs"]
-        B1["SEEK, LinkedIn, WA Government Jobs, Gumtree"]
-        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
+        B1["SEEK, LinkedIn, WA Government Jobs, ACT Government Jobs (RSS)<br/>Careers Vic, Queensland SmartJobs, I WORK FOR SA<br/>NT Government Jobs, APSJobs, EthicalJobs<br/>Gumtree Jobs (opcional, requiere permiso escrito)"]
+        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp, Dayforce<br/>Adzuna (opcional, clave gratis)"]
     end
     PASTE["Pegas un link<br/>en el panel"]
     DISC["Buscar<br/>registro de fuentes, solo avisos nuevos"]
@@ -305,22 +283,9 @@ La protección de `hooks/gate.py` funciona por patrones. Detiene errores y atajo
 - **Modo del agente:** por defecto trabaja en modo **guiado** (solo las herramientas del harness). Para dejar que use una terminal: `job settings set agent_mode developer`.
 
 ## Límites
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, ACT Government Jobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si una fuente cambia sus páginas o bloquea pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, Careers Vic, Queensland SmartJobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn, WA Government Jobs, Careers Vic o Queensland SmartJobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, I WORK FOR SA, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn, WA Government Jobs o I WORK FOR SA cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, NT Government Jobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn, WA Government Jobs o NT Government Jobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, APSJobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn, WA Government Jobs o APSJobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, EthicalJobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn, WA Government Jobs o EthicalJobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. LinkedIn Easy Apply no se automatiza a propósito. La corrida por defecto solo lee resultados públicos.
-- **Solo Australia**, tal como está hecho: SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, preguntas australianas sobre permisos de trabajo.
-- **Los sitios cambian.** Si SEEK, LinkedIn o WA Government Jobs cambian sus páginas o bloquean pedidos, una búsqueda no devuelve nada hasta que se actualiza el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429); una corrida al día no tiene problema.
-- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. Easy Apply de LinkedIn está desactivado por defecto. Los [envíos programados](../METHODS.md) requieren tu firma de riesgo y go-live. La corrida por defecto solo lee resultados públicos.
+- **Solo Australia** en la configuración actual. Cubre SEEK AU, LinkedIn con ubicaciones en Australia, WA Government Jobs, ACT Government Jobs, Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs y EthicalJobs, además de preguntas australianas sobre permisos de trabajo.
+- **Los sitios cambian.** Si una fuente cambia sus páginas o bloquea pedidos, la búsqueda afectada puede quedar sin resultados hasta que se actualice el harness. Las páginas públicas de LinkedIn limitan los pedidos (HTTP 429). Una corrida al día no tiene problema.
+- **Condiciones de las plataformas.** Postular con scripts va contra las condiciones de LinkedIn, y probablemente contra las de SEEK, y puede restringir una cuenta. Easy Apply de LinkedIn está desactivado por defecto. Los [envíos programados](../METHODS.md) requieren que firmes personalmente la aprobación de riesgo y el go-live. La corrida por defecto solo lee resultados públicos.
 - **El ranking es puntaje, no predicción.** Ordena la lista; tú decides. Lee cada aviso antes de postular: SEEK a veces acorta un aviso y le quita el párrafo de requisitos.
 - **Sistemas externos de postulación** (Workday, PageUp, ...): suelen pedir una cuenta, así que quedan para ti.
 - **La corrida programada** solo corre con el computador encendido. macOS y systemd la recuperan al despertar.

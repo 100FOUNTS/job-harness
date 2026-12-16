@@ -6,17 +6,8 @@ Every place `job discover` reads ads from is one small Python file in `scripts/s
 scripts/sources/
   __init__.py     registry (finds the modules), problems(), info()
   base.py         shared helpers: guarded(), get_json(), post_json(), recent(), place_ok(), feed_item()...
-  seek.py linkedin.py wagov.py adzuna.py            portals
-  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py   one company's own job board
-  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py dayforce.py   one company's own job board
-  seek.py linkedin.py wagov.py actgov.py adzuna.py            portals
-  seek.py linkedin.py wagov.py jobtools.py adzuna.py            portals
-  seek.py linkedin.py wagov.py sagov.py adzuna.py            portals
-  seek.py linkedin.py wagov.py ntgov.py adzuna.py            portals
-  seek.py linkedin.py wagov.py apsjobs.py adzuna.py  portals
-  seek.py linkedin.py wagov.py ethicaljobs.py adzuna.py            portals
-  seek.py linkedin.py wagov.py gumtree.py adzuna.py            portals
-  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
+  seek.py linkedin.py wagov.py actgov.py jobtools.py sagov.py ntgov.py apsjobs.py ethicaljobs.py gumtree.py adzuna.py   portals
+  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py dayforce.py   one company's own job board
 ```
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
@@ -103,8 +94,7 @@ def detail(job_id: str) -> str:
     return base.guarded(j.get("description", "")) if code == 200 and isinstance(j, dict) else ""
 ```
 
-Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or PageUp: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
-Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters or Dayforce: `{"platform": "lever", "company": "acme", "location": "Perth"}`.
+Then in `targets.json`: `{"platform": "examplenz", "keywords": "gis analyst"}`. A company's own board needs no code if it runs on Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp or Dayforce. For example, use `{"platform": "lever", "company": "acme", "location": "Perth"}`.
 
 **Dayforce** uses `{"platform": "dayforce", "client": "sydneywater", "keywords": "graduate", "company": "Sydney Water"}`. The documented public Job Feeds endpoint returns a 302 to a regional host. Both the www and regional hosts publish `Disallow: /` in `robots.txt`. The module flags this under [rule 3 above](#rules-these-are-not-optional), which allows documented public APIs intended for job boards. The terms allow personal use at a human pace. Adding the search is an opt-in decision.
 
