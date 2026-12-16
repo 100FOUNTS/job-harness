@@ -899,6 +899,8 @@ const TR = {
   "dw.salary": ["Salary", "Sueldo"], "dw.track": ["Track", "Línea"], "dw.history": ["History", "Historial"],
   "dw.byagent": ["Marked by an AI agent, not by you or a script: check it was really sent", "La marcó un agente de IA, no tú ni un script: revisa que de verdad se envió"],
   "note.dropped": ["dropped from the panel", "descartada desde el panel"], "note.restored": ["restored from the panel", "restaurada desde el panel"], "note.panel": ["from the panel", "desde el panel"],
+  "dw.contacts": ["Contacts in the ad", "Contactos del aviso"],
+  "dw.generic": ["Generic inbox", "Buzón genérico"],
   "dw.nodescription": ["No saved description. Open the ad on the site.", "No hay una descripción guardada. Abre el aviso en el sitio."],
   "dw.docs.tailored": ["Documents tailored to this ad", "Documentos adaptados a este aviso"], "dw.docs.package": ["Documents in this package", "Documentos de este paquete"],
   "dw.doc.cv": ["CV", "CV"], "dw.doc.letter": ["Cover letter", "Carta de presentación"], "dw.doc.notes": ["Employer notes", "Notas del empleador"],
@@ -2843,6 +2845,11 @@ function drawer() {
     body += `<section><h2>${esc(t("dw.history"))}</h2><ol class="timeline">${j.history.map(h => `<li><span class="dot"></span><span><b>${esc(statusName(h.status))}</b>${h.note && h.note !== "from the panel" ? `<br><small>${esc(noteText(h.note))}</small>` : ""}${h.by === "agent" && (h.status === "submitted" || h.status === "applied") ? `<br><small class="byagent">${esc(t("dw.byagent"))}</small>` : ""}</span><small class="num">${fmt(h.date)}</small></li>`).join("")}</ol></section>`;
   } else if (S.tab === "aviso") {
     body = j.description ? `<section><div class="desc">${esc(j.description)}</div></section>` : `<p style="color:var(--muted)">${esc(t("dw.nodescription"))}</p>`;
+    if (j.contacts?.length) {
+      body = `<section><h3>${esc(t("dw.contacts"))}</h3>${j.contacts.map(c =>
+        `<p><strong>${esc(c.value)}</strong>${c.generic ? " (" + esc(t("dw.generic")) + ")" : ""}<br>${esc(c.quote)}</p>`
+      ).join("")}</section>` + body;
+    }
   } else if (S.tab === "docs") {
     body = `<section><h2>${esc(j.tailored ? t("dw.docs.tailored") : t("dw.docs.package"))}</h2>${j.docs.length ? `<div class="docs">${j.docs.map(f => `<a class="doc" href="${f.url}" target="_blank" rel="noopener">${icon.doc}<span><b>${esc(f.kind === "cv" ? t("dw.doc.cv") : f.kind === "letter" ? t("dw.doc.letter") : t("dw.doc.notes"))}</b><small>${esc(f.name)}</small></span></a>`).join("")}</div>` : `<p style="color:var(--muted)">${esc(t("dw.nodocs"))}</p>`}</section>
       ${j.has_folder && D.local ? `<button class="btn" data-folder="${esc(j.key)}">${icon.folder}${esc(t("dw.folder.long"))}</button>` : ""}`;

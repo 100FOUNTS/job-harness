@@ -23,6 +23,8 @@
   job report <slug> [--notify]                 daily summary
   job flags <slug> [key]                       red flags in an ad (pay, unpaid, fees, scams): warnings only
   job inbox <slug> query|check <file>|apply <file> --keys k|--all   employer replies from Gmail → tracker (inside Claude: /job-inbox)
+  job contacts <slug> [--job KEY] [--json]   published contacts from shortlisted ads
+  job reachout <slug> --job KEY [--contact EMAIL]   draft only, never sent
   job followup <slug> due|draft <key>|draft-all   follow-up email drafts after 10 days (never sent)
   job state <slug> show|stage|mode|limits ...  bookkeeping (mode live needs a signed go-live)
   job ask <slug> add|list|close ...            open questions for the candidate
@@ -93,6 +95,8 @@ def main():
     cmd, rest = argv[0], argv[1:]
     if cmd in DIRECT:
         run(DIRECT[cmd], rest)
+    elif cmd in ("contacts", "reachout"):
+        run("reachout.py", [cmd, *rest])
     elif cmd == "ask" and rest:
         run("state.py", [rest[0], "ask", *rest[1:]])
     elif cmd == "gate" and len(rest) >= 2:

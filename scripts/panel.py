@@ -542,6 +542,7 @@ def ui_lang(slug: str, asked: str | None = None) -> str:
 def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
     from employers import line as employer_line
     from sponsors import describe
+    from adcontacts import extract_from_job
     from triage import min_years_required
     app = next((a for a in load(slug) if a["key"] == key), None)
     if not app:
@@ -565,7 +566,7 @@ def detail(slug: str, key: str, lang: str | None = None) -> dict[str, Any]:
             "salary": ad.get("salary") or "", "closes": closes_of(app, it), "years": min_years_required(desc),
             "how": (it.get("notes") or {}).get("how", ""), "sponsor": describe(app.get("company") or "", lang),
             "employer": (it.get("notes") or {}).get("employer") or employer_line(app.get("company") or "", lang),
-            "coverage": c, "description": desc, "summary": app.get("summary") or "",
+            "contacts": extract_from_job(ad), "coverage": c, "description": desc, "summary": app.get("summary") or "",
             "history": [{"date": h["date"][:10], "status": h["status"], "note": h.get("note") or "", "by": h.get("by") or ""}
                         for h in reversed(app.get("history", []))],
             "notes": app.get("notes") or "", "docs": docs, "has_folder": d is not None,

@@ -6,6 +6,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- `job contacts` groups shortlisted ad contacts by employer. The panel shows quoted contacts in the job description tab. `job reachout` saves an unsent English draft under the candidate package root in `followups/reachouts/`, alongside `ledger.json`. Limit to one per employer every 30 days and five per rolling week by default (`job state <slug> limits --reachout-per-week N`).
+- Extract published contact names, email addresses and Australian phone numbers from job ad text, with source quotes.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

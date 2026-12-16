@@ -72,6 +72,7 @@ Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi
 - **Panel y plan.** La pestaña *Improve profile* del panel muestra lo mismo. `/job-improve <slug>` hace que Claude lo convierta en un plan ordenado (`improve.md`), te pregunte por lo que tienes y nunca anotaste y proponga agregar cosas al catálogo. Los lunes el reporte diario muestra las tres principales de cada tipo.
 
 ## Empresas y visitas
+- **Contactos publicados.** `job contacts <slug>` vincula nombres y datos de contacto solo si el anuncio los relaciona explícitamente. `job reachout <slug> --job <key>` prepara un borrador sin enviarlo, firma con el nombre del CV maestro y avisa si difiere del registro inicial. Bloquea menciones de visas, residencia y permisos de trabajo. El límite predeterminado es de 5 borradores en los últimos 7 días. Puedes elegir entre 1 y 20 con `job state <slug> limits --reachout-per-week N`.
 - **Empresas favoritas.** Marca una empresa con estrella para armar tu propia lista de empresas a las que postular o seguir de cerca. Puedes hacerlo en una tarjeta del tablero, en la pestaña *Companies* o en *Visits* (en la lista o en la ventana del mapa, donde su pin lleva una ★). También puedes escribir su nombre ahí, aunque no tenga avisos todavía.
   - **Qué muestra cada una:** lo que tienes con ella en el tablero (por postular, postuladas, entrevistas), una nota y un link para buscar un contacto.
   - **Filtro:** *Favourites* limita el tablero, la tabla de empresas y el mapa de Visits a esas empresas.
