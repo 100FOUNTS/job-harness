@@ -2,50 +2,54 @@
 // Helvetica is a standard PDF font without ligatures, so ATS text extraction stays clean.
 // Usage: node generar_pdf.js cv|letter <input.json> <output.pdf>
 const fs = require("fs");
-const PDFDocument = require("pdfkit");
 
 const [, , kind, input, output] = process.argv;
 const d = JSON.parse(fs.readFileSync(input, "utf8"));
 // Dates: ASCII hyphen and 3-letter months (see cvtext.js).
-const { cleanDates, orgLine } = require("./cvtext.js");
+const { cleanDates, orgLine, cvLayout, inlineSkills } = require("./cvtext.js");
+const { compact, technical } = cvLayout(kind === "cv" ? d : {});
+const PDFDocument = require("pdfkit");
 const GREEN = "#1F4E3D", GREY = "#44564D";
-const M = 54; // ~1.9 cm margins
-const doc = new PDFDocument({ size: "A4", margins: { top: 40, bottom: 40, left: M, right: M },
+const M = compact ? 40 : 54;
+const vertical = compact ? 30 : 40;
+const lineGap = compact ? 0.5 : 1.5;
+const doc = new PDFDocument({ size: "A4", margins: { top: vertical, bottom: vertical, left: M, right: M },
   info: { Title: `${d.name || "Candidate"} – ${kind === "cv" ? "Resume" : "Cover Letter"}`, Author: d.name || "" } });
 doc.pipe(fs.createWriteStream(output));
 const W = doc.page.width - 2 * M;
 const BODY = 9.3;
+const bulletSize = technical ? 10 : BODY;
 
 const ensure = (h) => { if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage(); };
 const para = (t, o = {}) => doc.font(o.bold ? "Helvetica-Bold" : o.italic ? "Helvetica-Oblique" : "Helvetica")
-  .fontSize(o.size || BODY).fillColor(o.color || "black").text(t, M, doc.y, { width: W, lineGap: 1.5, align: o.align || "left" });
+  .fontSize(o.size || BODY).fillColor(o.color || "black").text(t, M, doc.y, { width: W, lineGap, align: o.align || "left" });
 
 function heading(t) {
   ensure(60);
-  doc.moveDown(0.7);
-  doc.font("Helvetica-Bold").fontSize(11.2).fillColor(GREEN).text(t.toUpperCase(), M, doc.y, { width: W });
+  doc.moveDown(compact ? 0.35 : 0.7);
+  doc.font("Helvetica-Bold").fontSize(technical && t === "Key Skills" ? 13 : 11.2).fillColor(GREEN).text(t.toUpperCase(), M, doc.y, { width: W });
   const y = doc.y + 1.5;
   doc.moveTo(M, y).lineTo(M + W, y).lineWidth(0.7).strokeColor(GREEN).stroke();
-  doc.y = y + 5;
+  doc.y = y + (compact ? 3 : 5);
 }
 
 function bullet(t, boldLead) {
-  const h = doc.font("Helvetica").fontSize(BODY).heightOfString(t, { width: W - 14, lineGap: 1.5 });
+  const h = doc.font("Helvetica").fontSize(bulletSize).heightOfString(t, { width: W - 14, lineGap });
   ensure(h + 2);
   const y = doc.y;
-  doc.font("Helvetica").fontSize(BODY).fillColor("black").text("•", M + 2, y);
+  doc.font("Helvetica").fontSize(bulletSize).fillColor("black").text("•", M + 2, y);
   if (boldLead) {
-    doc.font("Helvetica-Bold").text(`${boldLead}: `, M + 14, y, { width: W - 14, lineGap: 1.5, continued: true })
+    doc.font("Helvetica-Bold").text(`${boldLead}: `, M + 14, y, { width: W - 14, lineGap, continued: true })
       .font("Helvetica").text(t);
   } else {
-    doc.text(t, M + 14, y, { width: W - 14, lineGap: 1.5 });
+    doc.text(t, M + 14, y, { width: W - 14, lineGap });
   }
-  doc.y += 2.2;
+  doc.y += compact ? 1 : 2.2;
 }
 
 function entry(e, i) {
   ensure(50);
-  if (i > 0) doc.moveDown(0.55);
+  if (i > 0) doc.moveDown(compact ? 0.25 : 0.55);
   para(e.role, { bold: true });
   para(orgLine(e), { italic: true, color: GREY });
   doc.y += 2;
@@ -57,8 +61,14 @@ if (kind === "cv") {
   para(d.title, { size: 11.5, color: GREY });
   doc.y += 2;
   para(d.contact, { size: 9.2 });
+  function skills() {
+    heading("Key Skills");
+    if (compact) para(inlineSkills(d.skills));
+    else d.skills.forEach(([k, v]) => bullet(v, k));
+  }
+  if (technical) skills();
   heading("Professional Summary"); para(d.summary);
-  heading("Key Skills"); d.skills.forEach(([k, v]) => bullet(v, k));
+  if (!technical) skills();
   heading("Work Experience"); d.experience.forEach(entry);
   if (d.entrepreneurship?.length) { heading("Entrepreneurship"); d.entrepreneurship.forEach(entry); }
   const projectsTitle = d.projects_heading || "Projects";
