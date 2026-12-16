@@ -14,6 +14,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - CVs now support optional `compact` and `technical` layouts in DOCX and PDF. Omit `layout` to keep the original `classic` design.
 - Target proposals now offer niche sources for explicit opt-in. Suggestions check the live registry, flag access restrictions and separate alerts and agent-run connectors from searches.
 - `job sources-suggest <slug>` recommends Australian niche job sources and shows ready-to-paste searches for supported portals. It leaves targets unchanged.
+### Fixed
+- Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
+- Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
 
 ## [0.12.1] - 2026-12-10
 

@@ -557,6 +557,50 @@ iframe.pdf { width: 100%; height: 78vh; min-height: 420px; border: 1px solid var
 pre.cmd { margin: 0; padding: 10px 12px; background: var(--sunken); border-radius: 8px; overflow-x: auto; }
 .guide { padding: 8px 0; max-height: 60vh; overflow: auto; } .guide h4 { margin: 10px 0 4px; } .guide p, .guide ul { margin: 4px 0; }
 @media (max-width: 800px) { .docgrid, .decide { grid-template-columns: minmax(0, 1fr); } }
+
+/* Phones: keep navigation and wide tables scrollable within their own rows. */
+@media (max-width: 600px) {
+  body { overflow-wrap: anywhere; }
+  .top { gap: 8px; padding-block: 8px; }
+  .tabs { flex: 0 0 100%; padding: 2px; }
+  .tabs, .dtabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tab, .dtab { flex: none; padding-inline: 10px; white-space: nowrap; }
+  .search kbd { display: none; }
+
+  .page > *, .panel, .panel > *, .field, .scroll, .drawer, input, select, textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .panel { padding-inline: 12px; }
+  .scroll { overflow-x: auto; }
+  .scroll table { min-width: 32rem; }
+  .maybe li { grid-template-columns: minmax(0, 1fr); }
+  .maybe .btn { grid-area: auto; }
+  .btn, .pill, .sortrow .field, .addrow .lbl { white-space: normal; }
+  .rvrow { flex-direction: column; align-items: stretch; }
+  .favadd, .vrow { flex-wrap: wrap; }
+
+  button, .btn, .chip, .tab, .rm, .vpbtns .vst, .lang button, .fsum .clear, .vpop .btn,
+  summary, #state, input, .vbar select, select, .field > select, .field > input {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+  }
+  .top > button, .search input, .vchk input { min-width: 44px; }
+  input, select, textarea, .day-field select, .favdetails textarea { font-size: 16px; }
+  .guide a, .maybe .who > a, .vjobs a, .scroll td a:not(.btn) {
+    display: inline-block;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+  }
+
+  .drawer, .help > div { max-height: 100vh; max-height: 100dvh; overflow-y: auto; }
+  .drawer header, .dbody { padding-inline: 16px; flex: none; }
+  .dtabs { margin-inline: -16px; padding-inline: 16px; }
+  .dbody { overflow: visible; }
+  .help > div { max-height: 90vh; max-height: 90dvh; padding: 16px; }
+}
 </style>
 </head>
 <body>
@@ -964,7 +1008,10 @@ const TR = {
   "phase.save.tracks": ["Save track order", "Guardar el orden"],
   "phase.mode": ["Application mode", "Modo de postulación"],
   "phase.dry-run": ["Prepare only", "Solo preparar"],
+  "phase.prepare": ["Prepare only", "Solo preparar"],
   "phase.easy": ["Apply on its own", "Postular automáticamente"],
+  "phase.full": ["Apply on SEEK and company sites", "Postular en SEEK y en sitios de empresas"],
+  "phase.live": ["Apply in live mode", "Postular en modo en vivo"],
   "phase.current": ["Current mode: {mode}", "Modo actual: {mode}"],
   "phase.save.mode": ["Save mode", "Guardar el modo"],
   "phase.saved": ["Saved.", "Guardado."],
@@ -993,6 +1040,7 @@ const TR = {
   "appr.st.valid": ["Signed", "Firmada"], "appr.st.pending": ["Waiting for a signature", "Esperando una firma"], "appr.st.broken": ["Seal broken", "Sello roto"], "appr.st.none": ["Not asked yet", "Aún no se pide"],
   "prof.steps": ["Setup steps", "Pasos de configuración"], "prof.th.step": ["Step", "Paso"], "prof.th.note": ["Note", "Nota"],
   "stage.done": ["done", "listo"], "stage.pending": ["pending", "pendiente"], "stage.in-progress": ["in-progress", "en curso"], "stage.skipped": ["skipped", "omitido"],
+  "stage.blocked": ["blocked", "bloqueado"],
   "prof.nosteps": ["Nothing recorded yet. The first step is <code>/job-onboard 0 {slug}</code>.", "Aún no hay nada registrado. El primer paso es <code>/job-onboard 0 {slug}</code>."],
   "prof.limits": ["Sending limits: {a} per portal a day, {b} a day, {c} a week.", "Límites de envío: {a} por portal al día, {b} al día, {c} a la semana."],
   "prof.folders": ["Folders and documents", "Carpetas y documentos"], "prof.candfiles": ["Candidate files", "Archivos del candidato"], "prof.packages": ["Daily packages", "Paquetes diarios"],
