@@ -6,6 +6,9 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- ACT Government Jobs discovery from a configurable public RSS feed, with a 20-second crawl delay and local keyword filtering.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

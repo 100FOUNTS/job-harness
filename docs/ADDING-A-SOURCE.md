@@ -6,7 +6,7 @@ Every place `job discover` reads ads from is one small Python file in `scripts/s
 scripts/sources/
   __init__.py     registry (finds the modules), problems(), info()
   base.py         shared helpers: guarded(), get_json(), post_json(), recent(), place_ok(), feed_item()...
-  seek.py linkedin.py wagov.py adzuna.py            portals
+  seek.py linkedin.py wagov.py actgov.py adzuna.py            portals
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
 ```
 

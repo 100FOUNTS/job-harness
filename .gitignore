@@ -29,6 +29,8 @@ STOP
 # Visa sponsor lists imported with `job sponsors import` (third-party data, rebuilt locally)
 /data/
 /.cache/
+# ACT Government Jobs request timing shared by the CLI commands
+/.actgov-crawl.sqlite3*
 
 # Built lite-pack zips (python3 scripts/build_lite.py)
 /dist/

@@ -254,7 +254,8 @@ def fill_letter(tpl: dict[str, Any], job: dict[str, Any], hits: list[str], track
     # would fail the facts check
     role = re.sub(r"\s*[\(\[][^)\]]*[\)\]]", "", job["title"].split(" | ")[0])   # "Role | Site | 8/6 Roster"
     role = re.sub(r"\s*[-–|]\s*\d+\s*(month|mth|year|yr|week)\w*.*$", "", role, flags=re.I).strip() or job["title"]
-    source = job.get("source") or {"seek": "SEEK", "wagov": "WA Government Jobs"}.get(job["platform"], "LinkedIn")
+    source = job.get("source") or {"seek": "SEEK", "wagov": "WA Government Jobs",
+                                  "actgov": "ACT Government Jobs"}.get(job["platform"], "LinkedIn")
     focus = focus_phrases(hits, job, track, role)
     strengths = track.get("letter_strengths", "practical experience, careful documentation and a reliable approach")
     l["date"] = f"{date.today().day} {date.today():%B %Y}"

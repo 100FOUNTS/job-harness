@@ -213,10 +213,11 @@ def keep_previous(path: Path) -> None:
         path.rename(path.with_name(f"{path.stem}.{stamp}{path.suffix}"))
 
 
-def http_get(url: str, timeout: int = 25) -> tuple[int, str]:
+def http_get(url: str, timeout: int = 25, *, opener: urllib.request.OpenerDirector | None = None) -> tuple[int, str]:
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        open_url = opener.open if opener is not None else urllib.request.urlopen
+        with open_url(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", errors="ignore")
     except urllib.error.HTTPError as e:  # type: ignore[attr-defined]
         return e.code, ""

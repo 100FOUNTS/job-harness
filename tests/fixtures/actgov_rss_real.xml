@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+    <channel>
+        <title>ACT Government Jobs - All Vacant</title>
+        <link>https://www.jobs.act.gov.au/opportunities/organisation</link>
+        <description>All Vacant vacant jobs available within the ACT Government.</description>
+        <language>en</language>
+        <copyright>https://www.jobs.act.gov.au/copyright</copyright>
+        <ttl>15</ttl>
+        <item>
+            <title>Senior Officer Grade C -- $127,597 - $136,873</title>
+            <description>Assistant Director, Content and Change -- [Temporary with a Possibility of Permanency] -- Position no: 56911 -- Contact officer: Test Contact on (02) 5550 0100 or contact@example.org -- Closing date: 2026-12-30</description>
+            <pubDate>Wed, 16 Dec 2026 00:00:00 +1100</pubDate>
+            <guid>https://www.jobs.act.gov.au/jobs/digital-canberra/temporary/56911#56911</guid>
+            <link>https://www.jobs.act.gov.au/jobs/digital-canberra/temporary/56911#56911</link>
+        </item><item>
+            <title>School Leader C -- $145,938 - $149,107</title>
+            <description>School Leader C Mathematics and Certification on the Senior College Site -- [Permanent] -- Position no: 64865 -- Contact officer: Test Contact on (02) 5550 0100 or contact@example.org -- Closing date: 2026-12-30</description>
+            <pubDate>Wed, 16 Dec 2026 00:00:00 +1100</pubDate>
+            <guid>https://www.jobs.act.gov.au/jobs/education/permanent/64865#64865</guid>
+            <link>https://www.jobs.act.gov.au/jobs/education/permanent/64865#64865</link>
+        </item><item>
+            <title>Senior Officer Grade C -- $127,597 - $136,873</title>
+            <description>Assistant Director, Development Solutions -- [Temporary] -- Position no: 72941 -- Contact officer: Test Contact on (02) 5550 0100 or contact@example.org -- Closing date: 2027-01-13</description>
+            <pubDate>Wed, 16 Dec 2026 00:00:00 +1100</pubDate>
+            <guid>https://www.jobs.act.gov.au/jobs/city-and-environment/temporary/72941#72941</guid>
+            <link>https://www.jobs.act.gov.au/jobs/city-and-environment/temporary/72941#72941</link>
+        </item>    </channel>
+</rss>
