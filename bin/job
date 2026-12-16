@@ -47,6 +47,7 @@
   job coverage <slug> <cv> --job <key>         ad keywords: covered / have it / gap (Jobscan-style match %)
   job block <slug> add "Company" [--note "why"] | remove "Company" | list   companies to skip (no re-signing needed)
   job fav <slug> add "Company" [--note "why"] | remove "Company" | list     your favourite companies (the panel's star)
+  job ats-boards [--niche gis|water-eng|tech] [--json]   Australian employer boards and searches for targets.json
   job targets check <slug> [--days 30] [--json]   targets.json linter: dead or shadowed phrases, penalised titles, missing files
   job nearmiss <slug> [--days 14] [--json]     ads the pre-filter rejected by a little: phrases to add, exclusions doing the most work
   job gaps <slug> [--days 30] [--track <id>] [--category <cat>] [--json]   what the ads ask for that your CV lacks, by kind (licence, certificate, check, membership, tool, knowledge): have it / gap, required first
@@ -70,7 +71,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
 DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
-          "triage": "triage.py", "db": "jobdb.py", "sources": "sources_report.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py",
+          "triage": "triage.py", "db": "jobdb.py", "sources": "sources_report.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py", "ats-boards": "ats_boards.py",
           "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py"}
 
 
