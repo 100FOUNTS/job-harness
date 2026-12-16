@@ -249,6 +249,13 @@ def focus_phrases(hits: list[str], job: dict[str, Any], track: dict[str, Any], r
     return out
 
 
+# Where the ad was published, as the letter names it ("as advertised on {{source}}"). Company boards and unknown
+# platforms fall back to the employer's own careers page, never to another job board.
+SOURCE_NAMES = {"seek": "SEEK", "linkedin": "LinkedIn", "indeed": "Indeed", "jora": "Jora", "wagov": "WA Government Jobs",
+                "apsjobs": "APSJobs", "actgov": "ACT Government Jobs", "sagov": "I WORK FOR SA", "ntgov": "NT Government Jobs",
+                "ethicaljobs": "EthicalJobs", "gumtree": "Gumtree", "workable-connector": "Jobs by Workable"}
+
+
 def fill_letter(tpl: dict[str, Any], job: dict[str, Any], hits: list[str], track: dict[str, Any] | None = None) -> dict[str, Any]:
     l = json.loads(json.dumps(tpl))
     l.pop("_instrucciones", None)
@@ -258,8 +265,9 @@ def fill_letter(tpl: dict[str, Any], job: dict[str, Any], hits: list[str], track
     # would fail the facts check
     role = re.sub(r"\s*[\(\[][^)\]]*[\)\]]", "", job["title"].split(" | ")[0])   # "Role | Site | 8/6 Roster"
     role = re.sub(r"\s*[-–|]\s*\d+\s*(month|mth|year|yr|week)\w*.*$", "", role, flags=re.I).strip() or job["title"]
-    source = job.get("source") or {"seek": "SEEK", "wagov": "WA Government Jobs", "actgov": "ACT Government Jobs",
-                                  "sagov": "I WORK FOR SA", "ntgov": "NT Government Jobs"}.get(job["platform"], "LinkedIn")
+    source = (job.get("source") or SOURCE_NAMES.get(job["platform"])
+              or ({"vic": "Careers Vic", "qld": "Smart Jobs and Careers"}.get(str(job.get("id", "")).split("/")[0])
+                  if job["platform"] == "jobtools" else None) or "your careers page")
     focus = focus_phrases(hits, job, track, role)
     strengths = track.get("letter_strengths", "practical experience, careful documentation and a reliable approach")
     l["date"] = f"{date.today().day} {date.today():%B %Y}"
