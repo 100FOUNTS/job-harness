@@ -31,6 +31,23 @@ Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi
 - **Empresas que contratan en Australia.** Ejecuta `job ats-boards --niche gis` y pega una búsqueda en `searches` del perfil objetivo en `targets.json`. El [catálogo](../../reference/README.md#ats_boardsjson) recoge ofertas con ubicación australiana detectadas en las API públicas el 16 de diciembre de 2026. Las búsquedas abarcan todas las ubicaciones. En esas cinco API no encontramos portales de grandes consultoras de agua e ingeniería como GHD, Aurecon, Arup, WSP, Jacobs, Stantec y AECOM. La mayoría usa Workday, PageUp o sistemas propios. Consulta esos portales o configura alertas.
 - **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
 
+### Working Holiday en Australia
+
+Sustituye `ana` por el identificador de tu perfil. Revisa los cambios con el primer comando y aplícalos con el segundo si estás de acuerdo.
+
+```sh
+job track-preset ana working-holiday --dry-run
+job track-preset ana working-holiday --apply
+```
+
+Se añade una línea de búsqueda al final de `targets.json`. Si ya existe `working-holiday`, se conserva intacta. Revisa las rutas del CV y de la carta que se copian de la línea principal (o de la primera) y comprueba que los documentos encajen. El cambio invalida los sellos vigentes de `targets` y `go-live`.
+
+SEEK busca en toda Australia trabajo agrícola, recolección y empaque de fruta, cosecha, ayudantes de cocina, baristas, personal de barra y de sala, limpieza de habitaciones y otros espacios, peones, personal de almacén, asistentes de tienda y puestos polivalentes de hostelería. LinkedIn busca guías turísticos y personal de hostales. Se priorizan los empleos ocasionales y temporales sin excluir otros contratos. Puedes acotar la zona con `where` en SEEK o `location` en LinkedIn. Se mantienen las reglas de ubicación y experiencia del perfil.
+
+La nota de preselección recuerda el límite habitual de seis meses por empleador y sus posibles excepciones. Para los 88 días de trabajo regional especificado, verifica por tu cuenta la actividad y el código postal. La plantilla no calcula la elegibilidad ni añade información sobre permisos de trabajo al CV o a la carta.
+
+Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Este último se usará solo mediante alertas por correo porque muestra una verificación antibots. No se intentará eludirla.
+
 ## Ranking y filtros
 - **Revisar tus filtros.** `job targets check <slug>` revisa `targets.json` y avisa de:
   - frases que una exclusión deja inútiles;
