@@ -20,6 +20,8 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Job cards open a private sponsorship summary with dated ad quotes, employer ad history and Home Affairs list matches. The same evidence appears in application package summaries.
 - `job sponsor-history <slug>` summarises sponsorship evidence by employer from ads you have seen, with dates and linked quotes. These labels do not establish employer policy.
 - An ad-only visa sponsorship classifier reports explicit offers, refusals, conditional language and work eligibility requirements with literal quotes.
+- `job contacts` groups shortlisted ad contacts by employer. The panel shows quoted contacts in the job description tab. `job reachout` saves an unsent English draft under the candidate package root in `followups/reachouts/`, alongside `ledger.json`. Limit to one per employer every 30 days and five per rolling week by default (`job state <slug> limits --reachout-per-week N`).
+- Extract published contact names, email addresses and Australian phone numbers from job ad text, with source quotes.
 
 ## [0.12.1] - 2026-12-10
 

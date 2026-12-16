@@ -172,9 +172,8 @@ def cv_json_warnings(cv: Any) -> list[str]:
     return out
 
 
-def lint(slug: str, path: Path, kind: str) -> dict[str, Any]:
+def text_issues(slug: str, text: str) -> list[str]:
     rules = load_intake(slug).get("rules", {})
-    text = extract_text(path)
     issues: list[str] = []
     for term in rules.get("never_mention", []):
         if re.search(rf"\b{re.escape(term)}\b", text, re.I):
@@ -186,6 +185,12 @@ def lint(slug: str, path: Path, kind: str) -> dict[str, Any]:
     for term in CLICHES + AI_TELLS:
         if term not in allowed and re.search(rf"(?<!\w){re.escape(term)}(?!\w)" if term[0].isalpha() else re.escape(term), text, re.I):
             issues.append(f"{'generated-text leftover' if term in AI_TELLS else 'cliché'}: '{term}'")
+    return issues
+
+
+def lint(slug: str, path: Path, kind: str) -> dict[str, Any]:
+    text = extract_text(path)
+    issues = text_issues(slug, text)
     if path.suffix == ".docx":
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
