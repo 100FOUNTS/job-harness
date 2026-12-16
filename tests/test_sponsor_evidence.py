@@ -1,9 +1,13 @@
 """Private decision evidence, using only fictional jobs."""
 import json
 import os
+from datetime import date
 from unittest.mock import patch
 
 from test_core import Base, ROOT
+from test_eligibility import FIXED_TERM_ADS
+from answer import decide
+from common import read_json, run_dir, save_json
 import jobdb
 import panel
 import prepare
@@ -11,6 +15,7 @@ import review
 import sponsor_evidence as ev
 import sponsors
 import tracker
+import triage
 
 
 class EvidenceTests(Base):
@@ -109,3 +114,52 @@ class EvidenceTests(Base):
         for path in inputs.values():
             self.assertNotIn("2025-01-15", path.read_text())
             self.assertNotIn("sponsor_evidence", path.read_text())
+
+    def test_fixed_term_note_is_visible_in_triage_package_and_panel_only(self):
+        cv_summary = "Analyst experienced in monitoring and audits."
+        save_json(self.d / "master.json", {"summary": cv_summary})
+        (self.d / "master.pdf").write_text(cv_summary, encoding="utf-8")
+        save_json(self.d / "letter.json", {"paragraphs": {"intro": "I am applying for {{position}}."}})
+        targets = {"tracks": [{"id": "a", "title_include": ["analyst"], "cv": "master.json",
+                               "letter": "letter.json", "cv_pdf": "master.pdf",
+                               "keywords": {"core": ["monitoring", "audits"]}}],
+                   "exclude_text": ["Australian citizen", "Australian citizens", "permanent resident", "permanent residents"]}
+        save_json(self.d / "targets.json", targets)
+        for platform, wording in (("wagov", FIXED_TERM_ADS[-1]), ("indeed", FIXED_TERM_ADS[0])):
+            with self.subTest(platform=platform):
+                day = date.today().isoformat()
+                desc = "The team conducts monitoring and audits."
+                flagged = self.job | {"key": f"{platform}:1", "id": "1", "platform": platform,
+                                      "description": f"{desc} {wording}"}
+                plain = self.job | {"key": "indeed:2", "id": "2", "platform": "indeed",
+                                    "company": "Beta", "description": desc}
+                jobs = [flagged, plain]
+                jobdb.record_seen("ana", jobs, day)
+                save_json(run_dir("ana") / "jobs.json", {"new_jobs": jobs})
+                with patch("applyroute.detect", return_value=("", "")):
+                    triage.triage("ana", day, 10, rejudge_days=0)
+                short = read_json(run_dir("ana") / "shortlist.json")["shortlist"]
+                self.assertEqual([j["key"] for j in short], [flagged["key"], plain["key"]])
+                self.assertTrue(short[0]["fixed_term_eligibility"])
+                self.assertFalse(short[1].get("fixed_term_eligibility"))
+                self.assertEqual(prepare.score(short[0], targets)[0], prepare.score(short[1], targets)[0] - 10)
+                if platform != "wagov":
+                    continue
+                with patch.multiple(prepare, build=lambda *a: {"ok": True, "pdf": "letter.pdf"},
+                                    extract_text=lambda p: p.read_text(encoding="utf-8"),
+                                    alive=lambda key: (True, "")), patch("prepare.time.sleep"):
+                    items = prepare.prepare("ana", 10)
+                self.assertEqual([item["key"] for item in items], [plain["key"], flagged["key"]])
+                pkg = prepare.package_dir("ana")
+                self.assertIn("Temporary visa holders may be considered", (pkg / "SUMMARY.md").read_text())
+                for lang, fragment in (("en", "Temporary visa holders may be considered"),
+                                       ("es", "con visa temporal podrían optar")):
+                    self.assertIn(fragment, panel.detail("ana", flagged["key"], lang)["fixed_term_eligibility"])
+                self.assertIn("esc(j.fixed_term_eligibility)", (ROOT / "templates/panel.html").read_text())
+                folder = pkg / items[1]["dir"]
+                form_answer = decide("ana", "Tell us about yourself", "textarea", [])["answer"]
+                self.assertIn(cv_summary.rstrip("."), form_answer)
+                cv = next(folder.glob("*_Resume.pdf")).read_text()
+                self.assertEqual(cv, cv_summary)
+                for output in (cv, (folder / "letter.json").read_text(), form_answer):
+                    self.assertNotRegex(output.lower(), r"visa|work(?:ing)? rights|sponsor|citizen|residen")

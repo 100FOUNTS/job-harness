@@ -1,11 +1,13 @@
 """Eligibility clauses, years of experience and entry-level title exceptions in the deterministic filter."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
@@ -15,6 +17,15 @@ TARGETS = {"exclude_title": ["manager", "operator", "director", "head"],
            "exclude_text": ["australian citizen", "australian citizenship", "permanent resident", "permanent residency", "security clearance"],
            "max_years_required": 5,
            "tracks": [{"id": "env", "title_include": ["environmental", "project", "water treatment"]}]}
+
+FIXED_TERM_ADS = (
+    "This is a permanent position open to Australian citizens and permanent residents; "
+    "temporary visa holders may be considered for fixed-term/temporary/contract opportunities.",
+    "Australian citizenship or permanent residency is required for permanent positions. "
+    "Applicants with temporary work rights may be considered for fixed term appointments.",
+    "Must be an Australian citizen or permanent resident, but candidates on a temporary visa "
+    "can be considered for similar non-permanent positions.",
+)
 
 
 def verdict(title: str, text: str, targets: dict | None = None) -> tuple[str | None, str]:
@@ -73,6 +84,31 @@ class TestEligibilityClauses(unittest.TestCase):
         text = "Australian citizenship or valid work rights. A security clearance is required."
         self.assertIn("security clearance", verdict("Environmental Officer", text)[1].lower())
 
+    def test_fixed_term_openings_lift_citizenship_or_pr_exclusions(self):
+        targets = TARGETS | {"exclude_text": [*TARGETS["exclude_text"], "permanent residents", "australian citizens"]}
+        for text in (*FIXED_TERM_ADS, "Australian citizenship is required for permanent roles.\n\n"
+                     "• Temporary visa holders can apply for a fixed‑term appointment."):
+            with self.subTest(text=text):
+                self.assertEqual(verdict("Environmental Officer", text, targets), ("env", "ok"))
+
+    def test_fixed_term_opening_does_not_clear_other_requirements(self):
+        text = FIXED_TERM_ADS[-1].removesuffix(".") + ", and a security clearance is required."
+        self.assertIn("security clearance", verdict("Environmental Officer", text)[1].lower())
+        text = FIXED_TERM_ADS[1] + " Australian citizenship is mandatory for this vacancy."
+        self.assertIn("Australian citizenship", verdict("Environmental Officer", text)[1])
+
+    def test_fixed_term_language_without_an_opening_still_rejects(self):
+        for text in (
+            "Australian citizenship is essential. This is a fixed-term role.",
+            "Australian citizenship is essential. Temporary visa holders cannot be considered for fixed-term roles.",
+            "Australian citizenship is essential. Temporary visa holders may not be considered for fixed-term roles.",
+            "Australian citizenship is essential. Can temporary visa holders be considered for fixed-term roles?",
+            "Australian citizenship is essential. Temporary visa holders may be considered for permanent positions.",
+            "Australian citizenship is essential. This is an office role. Temporary visa holders may be considered for fixed-term roles.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(verdict("Environmental Officer", text), (None, "requirement excluded ('Australian citizenship')"))
+
     def test_requirement_hit_returns_the_barrier(self):
         from triage import requirement_hit, rx
         ex = rx(TARGETS["exclude_text"])
@@ -92,7 +128,7 @@ class TestYears(unittest.TestCase):
                 self.assertEqual(verdict(title, "Design building services.", targets | {"max_years_required": 5}),
                                  ("hydraulic", "ok"))
                 self.assertEqual(verdict(title, "Design building services.", targets | {"max_years_required": 4}),
-                                 (None, "requires 5+ years (max 4)"))
+                                 ("hydraulic", "ok"))
 
     def test_numbers_are_whole(self):
         from triage import min_years_required
@@ -116,9 +152,46 @@ class TestYears(unittest.TestCase):
 
     def test_judge_uses_it(self):
         self.assertEqual(verdict("Environmental Officer", "We have 150 years of experience. Join us.")[0], "env")
-        self.assertEqual(verdict("Environmental Officer", "Requires 7 years of experience")[1], "requires 7+ years (max 5)")
-        self.assertEqual(verdict("Environmental Officer (6–10+ years), Perth", "")[1], "requires 6+ years (max 5)")
+        self.assertEqual(verdict("Environmental Officer", "Requires 7 years of experience"), ("env", "ok"))
+        self.assertEqual(verdict("Environmental Officer (6–10+ years), Perth", ""), ("env", "ok"))
         self.assertEqual(verdict("Environmental Officer", "Fixed-term contract for 6-10 years.")[0], "env")
+
+    def test_large_gaps_still_reject_at_twice_the_maximum(self):
+        for years, minimum in [("10–15", 10), ("15+", 15)]:
+            with self.subTest(years=years):
+                self.assertEqual(verdict("Senior Environmental Officer", f"Requires {years} years of experience."),
+                                 (None, f"requires {minimum}+ years (max 5)"))
+
+    def test_description_only_track_keeps_the_years_filter(self):
+        targets = TARGETS | {"tracks": [{"id": "env", "title_include": ["environmental"],
+                                        "description_include": {"words": ["monitoring"], "min": 1}}]}
+        self.assertEqual(verdict("Field Officer", "Monitoring. Requires 7 years of experience.", targets),
+                         (None, "requires 7+ years (max 5)"))
+
+    def test_same_track_experience_gap_lowers_score_and_is_explained(self):
+        from prepare import notes_for, score
+        targets = TARGETS | {"tracks": [{"id": "env", "title_include": ["environmental"],
+                                        "keywords": {"core": ["monitoring", "audits", "mapping"]}}]}
+        base = {"track": "env", "platform": "wagov", "title": "Senior Environmental Officer"}
+        near = base | {"description": "Monitoring, audits and mapping. Requires 5–10+ years of experience."}
+        over = base | {"description": "Monitoring, audits and mapping. Requires 7 years of experience."}
+        points, hits, odds = score(over, targets)
+        self.assertEqual(points, score(near, targets)[0] - 6)
+        self.assertIn("experience_gap:-6", odds["why"])
+        self.assertIn("-6", notes_for(over, hits, odds)["watch"])
+        title_only = near | {"title": "Senior Environmental Officer (7–10+ years), Perth",
+                             "description": "Monitoring, audits and mapping."}
+        self.assertIn("experience_gap:-6", score(title_only, targets)[2]["why"])
+        capped = over | {"description": "Monitoring, audits and mapping. Requires 13 years of experience."}
+        self.assertIn("experience_gap:-15", score(capped, targets | {"max_years_required": 8})[2]["why"])
+
+    def test_experience_gap_still_affects_order_at_the_score_floor(self):
+        from prepare import score
+        base = {"title": "Senior Environmental Engineer", "track": "env"}
+        at_max = score(base | {"description": "Requires 5–10+ years of experience."}, TARGETS)
+        above_max = score(base | {"description": "Requires 7 years of experience."}, TARGETS)
+        self.assertEqual((at_max[0], above_max[0]), (0, 0))
+        self.assertEqual(above_max[2]["rank"], at_max[2]["rank"] - 6)
 
 
 class TestEntryLevelTitles(unittest.TestCase):
@@ -171,7 +244,50 @@ class TestTwinBar(unittest.TestCase):
         self.assertNotIn(key, bar_twins({key: "requirement excluded"}, [a | {"description": "Australian citizen or valid visa"}], TARGETS))
 
 
+    def test_stored_fixed_term_opening_lifts_the_twin_bar(self):
+        from triage import bar_twins
+        stored = {"title": "Environmental Officer", "company": "Acme", "teaser": "", "description": FIXED_TERM_ADS[1]}
+        self.assertEqual(bar_twins({"environmental officer|acme": "requirement excluded"}, [stored], TARGETS), {})
+
+
 class TestTriageEndToEnd(unittest.TestCase):
+    def test_citizenship_in_a_preview_is_checked_against_the_full_ad(self):
+        from common import run_dir, save_json
+        from triage import triage
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"JOB_CANDIDATES_DIR": tmp}):
+            save_json(Path(tmp) / "ana" / "targets.json", TARGETS)
+            preview = FIXED_TERM_ADS[1].split(". ", 1)[0] + "."
+            job = {"key": "wagov:1", "id": "1", "platform": "wagov", "title": "Environmental Officer",
+                   "company": "Acme", "teaser": preview}
+            save_json(run_dir("ana") / "jobs.json", {"new_jobs": [job]})
+            with patch("sources.wagov.detail", return_value=FIXED_TERM_ADS[1]) as detail, patch("time.sleep"), \
+                    patch("applyroute.detect", return_value=("", "")):
+                out = triage("ana", None, 40, rejudge_days=0)
+            detail.assert_called_once_with("1")
+            self.assertTrue(out["shortlist"][0]["fixed_term_eligibility"])
+
+    def test_recent_rejections_are_rejudged_after_the_rules_change(self):
+        from common import save_json
+        from jobdb import connect, record_seen
+        from triage import triage
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"JOB_CANDIDATES_DIR": tmp}):
+            save_json(Path(tmp) / "ana" / "targets.json", TARGETS)
+            jobs = [
+                {"key": "wagov:1", "platform": "wagov", "title": "Environmental Officer",
+                 "company": "Acme", "description": FIXED_TERM_ADS[1]},
+                {"key": "indeed:2", "platform": "indeed", "title": "Project Officer",
+                 "company": "Beta", "description": "Requires 7 years of experience."},
+            ]
+            record_seen("ana", jobs, date.today().isoformat())
+            legacy_hash = hashlib.sha1(json.dumps(TARGETS, sort_keys=True).encode()).hexdigest()[:12]
+            with connect("ana") as con:
+                con.executemany("UPDATE jobs SET verdict='rejected', reason=?, judged_with=? WHERE key=?",
+                                [("requirement excluded ('Australian citizenship')", legacy_hash, "wagov:1"),
+                                 ("requires 7+ years (max 5)", legacy_hash, "indeed:2")])
+            with patch("applyroute.detect", return_value=("", "")):
+                out = triage("ana", None, 40)
+            self.assertEqual({j["key"] for j in out["shortlist"]}, {"wagov:1", "indeed:2"})
+
     def test_twin_of_a_still_barred_ad_is_dropped_and_a_lifted_one_is_kept(self):
         from jobdb import connect, record_seen
         import triage
