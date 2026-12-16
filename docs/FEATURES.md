@@ -15,6 +15,7 @@ The [README](../README.md) gives the short version. This page has the details of
 ## The daily run
 Every day, at the hour you choose, the harness:
 1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs, ACT Government Jobs via RSS). It uses no browser, no login and no AI.
+1. **discovers** new jobs from your saved searches (SEEK's search JSON, LinkedIn's public guest pages, WA Government Jobs, Careers Vic and Queensland SmartJobs). It uses no browser, no login and no AI.
 2. **filters** them by your rules: target titles, seniority, years asked, citizenship or clearance requirements and location. Titles match with small variations ("web developer" also finds "Web/UI Developer"). When a title is too generic, it reads the ad and keeps it if it names your core skills.
 3. **ranks** them by **fit** (your keywords found in the ad) plus **odds** (title level, years asked, fields you are not in, credentials or licences you lack, preferred places). You can move a whole track, or some titles, down or up.
 4. **prepares** up to 15 jobs: a CV and cover letter for each (docx and PDF), checked for invented figures and rule breaks.
@@ -167,3 +168,7 @@ Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will u
 - **Browser profiles.** Playwright profiles live in `~/.config/job-harness/browser/<slug>`. If a legacy profile is locked and the move is deferred, close Chrome.
 - **Launcher.** `job launcher` creates a double-click shortcut for the local panel; `job launcher --remove` removes it.
 - **Updates.** The panel checks GitHub's public release at most every six hours and shows the update command when a newer release exists. `JOB_UPDATE_CHECK=0` turns the check off.
+
+## Victorian and Queensland government searches
+
+Add a search with `"platform": "jobtools"` and `"board": "vic"` for Careers Vic or `"board": "qld"` for Queensland SmartJobs. Optional `keywords` goes to the portal, `location` filters locally and `pages` caps requests (default 2).

@@ -25,6 +25,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - **PageUp discovery.** Read public employer RSS feeds (including Monash University, Melbourne Water and Deakin), with full ad text and local keyword matching. Applications are tagged as external and usually require an employer account.
 - Dayforce employer Job Feeds with local keyword filtering, cached descriptions and a documented robots.txt policy flag.
 - ACT Government Jobs discovery from a configurable public RSS feed, with a 20-second crawl delay and local keyword filtering.
+- **Careers Vic and Queensland SmartJobs.** The public `jobtools` source discovers government vacancies with `board: "vic"` or `board: "qld"` and identifies application routes from the vacancy page.
 
 ## [0.12.1] - 2026-12-10
 

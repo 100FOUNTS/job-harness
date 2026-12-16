@@ -46,7 +46,9 @@ ACCOUNT_ATS = {"workday": r"myworkdayjobs\.com|myworkdaysite\.com|workday\.com",
                "taleo": r"taleo\.net", "icims": r"icims\.com", "successfactors": r"successfactors\.(com|eu)|sapsf\.",
                "oracle": r"oraclecloud\.com", "neogov": r"governmentjobs\.com|neogov\.com", "jobvite": r"jobvite\.com",
                "bamboohr": r"bamboohr\.com", "livehire": r"livehire\.com", "dayforce": r"dayforcehcm\.com",
-               "employmenthero": r"employmenthero\.com", "elmo": r"elmotalent\.com"}
+               "employmenthero": r"employmenthero\.com", "elmo": r"elmotalent\.com",
+               "aurion": r"(?:^|\.)aurion\.cloud$",
+               "jobtools": r"^(?:jobs\.careers\.vic\.gov\.au|smartjobs\.qld\.gov\.au|apply\.correctionsjobs\.vic\.gov\.au)$"}
 OPEN, ACCOUNT = tuple(OPEN_ATS), tuple(ACCOUNT_ATS)
 CLASSES = ("quick", "open-ats", "account-ats", "company-site", "unknown")
 GATES = ("open", "login", "captcha", "blocked")
