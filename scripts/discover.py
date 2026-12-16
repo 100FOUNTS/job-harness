@@ -2,7 +2,7 @@
 
 Each search names its `platform`; the portal code lives in scripts/sources/ (one small module per portal, see
 docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, adzuna and the company feeds greenhouse, lever, workable,
-smartrecruiters, ashby. A handful of requests per day, spaced out, like a person opening their alerts.
+smartrecruiters, ashby, pageup. A handful of requests per day, spaced out, like a person opening their alerts.
 
   job discover <slug> [--max-age-days 3] [--dry]
   → candidates/<slug>/data/<date>/jobs.json  (new jobs only: tracked ads and ads already rejected under the same

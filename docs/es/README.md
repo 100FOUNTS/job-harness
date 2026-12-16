@@ -46,7 +46,7 @@ Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, las ordena según t
 ## Funciones
 | | |
 |---|---|
-| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
+| **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
 | **Filtro y ranking** | Tus títulos, nivel, años pedidos, reglas de ciudadanía o habilitación y lugares. Puntaje por calce más probabilidad, con prioridades por línea y ofertas que casi calzaron para rescatar. |
 | **Documentos revisados** | Hasta 15 CV y cartas adaptados al día (docx y PDF), verificados contra `facts.json` y tus propias reglas (`job lint`). |
 | **Adaptación y entrevistas** | `/job-tailor` usa un redactor y un revisor independiente para las mejores ofertas del día. `/job-interview` arma la preparación y hace entrevistas de práctica. |
@@ -71,7 +71,7 @@ flowchart LR
     subgraph SRC["Fuentes de ofertas (públicas, sin login)"]
         direction TB
         B1["SEEK, LinkedIn, WA Government Jobs"]
-        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
+        B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby, PageUp<br/>Adzuna (opcional, clave gratis)"]
     end
     PASTE["Pegas un link<br/>en el panel"]
     DISC["Buscar<br/>registro de fuentes, solo avisos nuevos"]
