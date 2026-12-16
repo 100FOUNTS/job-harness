@@ -23,7 +23,7 @@ import osutil
 import pdftext
 import methods
 import sources
-from common import UA, apply_tools_dir, plugin_mode, reference_dir, setting, sponsors_file, tools_dir
+from common import UA, apply_tools_dir, macos_ca_bundle, plugin_mode, reference_dir, setting, sponsors_file, tools_dir
 
 MIN_PY, MIN_NODE = (3, 9), 20
 SPONSOR_MAX_AGE_MONTHS = 18
@@ -148,6 +148,13 @@ def reach(url: str) -> bool:
         return False
 
 
+def macos_tls_hint() -> str | None:
+    if sys.platform == "darwin" and (bundle := macos_ca_bundle()).is_file():
+        return (f"A TLS certificate check needed the macOS keychain fallback ({bundle}). "
+                "Update Python's CA bundle if its default trust store is missing system roots.")
+    return None
+
+
 def install_hint(tool: str) -> str:
     o = os_name()
     return {
@@ -205,6 +212,7 @@ def gather() -> dict:
         "launchd schedules": plists,
         **extra,
         "network: seek search": reach("https://www.seek.com.au/"),
+        "macos_tls_hint": macos_tls_hint(),
         "cloudflared": bool(shutil.which("cloudflared")),
         "sources": sources.info(),
         "reference_data": reference_checks(date.today()),
@@ -260,6 +268,9 @@ def show(r: dict) -> int:
         print(title)
         for ok, what, fix in rows:
             print(f"  {mark(ok, opt)} {what}" + ("" if ok else f"\n      fix: {fix}"))
+        print()
+    if hint := r.get("macos_tls_hint"):
+        print(hint)
         print()
     print("Job sources (platform names for targets.json searches; docs/ADDING-A-SOURCE.md)")
     for x in r.get("sources", []):

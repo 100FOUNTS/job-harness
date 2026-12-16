@@ -44,10 +44,10 @@ class TestJobtools(unittest.TestCase):
         self.assertTrue(job["url"].endswith("in_organid=14188&in_jnCounter=226658964"))
         self.http.assert_called_once()
 
-    def test_qld_results_skip_references_without_counters(self):
+    def test_qld_results_include_short_references_and_ignore_feedback_honeypot(self):
         self.http.return_value = (200, fixture("qld", "results"))
         jobs = jobtools.search({"board": "qld", "pages": 1}, 0)
-        self.assertEqual(len(jobs), 1)
+        self.assertEqual([j['id'] for j in jobs], ['qld/223220589', 'qld/QLD-123456-26'])
         job = next(j for j in jobs if j["id"] == "qld/223220589")
         self.assertEqual(job["title"], "Teacher - Engineering")
         self.assertEqual(job["company"], "TAFE Queensland")
@@ -57,7 +57,11 @@ class TestJobtools(unittest.TestCase):
         self.assertEqual(job["closes"], "2027-01-03")
         self.assertIn("career change", job["teaser"])
         self.assertTrue(job["url"].endswith("in_organid=14904&in_jnCounter=223220589"))
-        self.assertFalse(self.http.call_args.kwargs["redirect_ok"](jobtools.BOARDS["qld"][0] + "/jobs/QLD-EXAMPLE"))
+        reference = jobs[1]
+        self.assertEqual(reference["title"], "Project Engineer")
+        self.assertEqual(reference["company"], "Test Department")
+        self.assertEqual(reference["closes"], "2027-01-12")
+        self.assertEqual(reference["url"], jobtools.BOARDS["qld"][0] + "/jobs/QLD-123456-26")
 
     def test_posting_date_is_not_the_closing_date(self):
         body = fixture("qld", "results").replace(
@@ -68,7 +72,7 @@ class TestJobtools(unittest.TestCase):
         job = jobtools.search(query, 0)[0]
         self.assertEqual(job["closes"], "2027-01-03")
         self.assertTrue(job["listed"].startswith("2001-01-01"))
-        self.assertEqual(len(jobtools.search(query, 3)), 0)
+        self.assertEqual([j["id"] for j in jobtools.search(query, 3)], ["qld/QLD-123456-26"])
 
     def test_pagination_and_keyword_encoding(self):
         for board, organ in (("vic", "14188"), ("qld", "14904")):
@@ -78,8 +82,8 @@ class TestJobtools(unittest.TestCase):
                 self.http.reset_mock()
                 self.http.side_effect = [(200, first), (200, second)]
                 jobs = jobtools.search({"board": board, "pages": 2, "keywords": "civil & water"}, 0)
-                self.assertEqual(len(jobs), 2)
-                self.assertEqual(len({j["id"] for j in jobs}), 2)
+                self.assertEqual(len(jobs), 3 if board == "qld" else 2)
+                self.assertEqual(len({j["id"] for j in jobs}), len(jobs))
                 urls = [urlsplit(call.args[0]) for call in self.http.call_args_list]
                 self.assertTrue(all(url.path == jobtools.SEARCH_PATH for url in urls))
                 initial = {"in_organid": [organ], "in_jobDate": ["All"], "in_skills": ["civil & water"]}
@@ -161,6 +165,51 @@ class TestJobtools(unittest.TestCase):
             self.http.return_value = (200, body)
             self.assertIn("blocked", jobtools.search({"board": "vic"}, 0)[0]["_error"])
             self.assertEqual(jobtools.alive("vic/123"), (None, None))
+
+    def test_qld_reference_detail_alive_and_path_policy(self):
+        path = "/jobs/QLD-123456-26"
+        qld, vic = (jobtools.BOARDS[b][0] for b in ("qld", "vic"))
+        self.http.return_value = (200, fixture("qld", "reference"))
+        self.assertIn("Help deliver infrastructure projects", jobtools.detail("qld/QLD-123456-26"))
+        with patch.object(jobtools.time, "strftime", return_value="2027-01-12"):
+            self.assertEqual(jobtools.alive("qld/QLD-123456-26"), (True, "2027-01-12"))
+        with patch.object(jobtools.time, "strftime", return_value="2027-01-13"):
+            self.assertEqual(jobtools.alive("qld/QLD-123456-26"), (False, "2027-01-12"))
+        for request in self.http.call_args_list:
+            self.assertEqual(request.args, (qld + path,))
+        allow = self.http.call_args.kwargs["redirect_ok"]
+        self.assertTrue(allow(qld + path))
+        for url in (vic + path, qld + path + "/", qld + path + "/more", qld + path + "?in_SaveJob=Y",
+                    qld + "/jobs/QLD-123A-26", qld + "/jobs/QLD-123456-2026"):
+            self.assertFalse(allow(url))
+        self.http.reset_mock()
+        for board, bad_path in (("vic", path), ("qld", path + "/more"), ("qld", "/jobs/QLD-ABC-26")):
+            self.assertEqual(jobtools.public_get(board, bad_path), (0, ""))
+        self.assertEqual(jobtools.detail("vic/QLD-123456-26"), "")
+        self.http.assert_not_called()
+
+    def test_cloudflare_body_reports_challenge_even_for_http_errors(self):
+        body = (ROOT / "fixtures/challenge_cloudflare.html").read_text(encoding="utf-8")
+        for status in (200, 403, 429):
+            self.http.return_value = (status, body)
+            self.assertIn("blocked or challenged", jobtools.search({"board": "qld"}, 0)[0]["_error"])
+            self.assertEqual(jobtools.alive("qld/QLD-123456-26"), (None, None))
+
+    def test_challenge_widgets_and_messages_need_to_be_primary_content(self):
+        challenged = jobtools.base.challenged
+        for html in ("<h1>Attention Required</h1>", "<h2>Verify that you are human</h2>",
+                     '<main><div class="h-captcha" data-sitekey="example"></div></main>',
+                     '<main><div class="widget g-recaptcha" data-sitekey="example"></div></main>',
+                     '<form id="cf-chl-form"></form>'):
+            with self.subTest(html=html):
+                self.assertTrue(challenged(200, html))
+                self.assertFalse(challenged(200, html, has_content=True))
+        for html in ('<input type="text" name="captcha" id="feedback-captcha">',
+                     '<script src="https://www.recaptcha.net/recaptcha/api.js"></script>',
+                     '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>',
+                     '<main>No vacancies</main><footer><div class="h-captcha"></div></footer>',
+                     '<h1>Research Engineer</h1><p>Resolve access denied errors on shared systems.</p>'):
+            self.assertFalse(challenged(200, html), html)
 
     def test_vic_redirects_stop_before_second_request(self):
         from common import http_get

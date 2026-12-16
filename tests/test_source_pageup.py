@@ -105,3 +105,10 @@ class TestPageUp(unittest.TestCase):
                 self.http.return_value = (code, body)
                 self.assertEqual(pageup.alive(JOB_ID), (expected, None))
                 self.http.assert_called_with(f"{PORTAL}/job/693859", redirect_ok=pageup._allowed)
+
+    def test_alive_on_pageup_detail_with_hidden_body_and_recaptcha(self):
+        body = (Path(__file__).with_name("fixtures") / "pageup_detail.html").read_text(encoding="utf-8")
+        for html in (body, body.replace('class="apply-link button"', 'class="button"').replace("Apply now", "Continue"),
+                     body.replace("<strong>Job No.:</strong> 693859", "Project Coordinator")):
+            self.http.return_value = (200, html)
+            self.assertEqual(pageup.alive(JOB_ID), (True, None))

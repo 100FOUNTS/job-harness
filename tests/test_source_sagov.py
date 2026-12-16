@@ -46,6 +46,7 @@ class TestSAGov(unittest.TestCase):
         self.assertIn("$110k", item["salary"])
         self.assertEqual(item["classification"], "PO5 - Professional Officer")
         self.assertTrue(item["listed"].startswith("2026-12-10"))
+        self.assertEqual(item["closes"], "2027-01-10")
         self.assertEqual(sagov.search({"location": "Perth"}, 0), [])
         self.assertEqual(sagov.search({"keywords": "school"}, 1), [])
         self.assertEqual(len(sagov.search({"keywords": "engineer"}, 0)), 2)
@@ -90,6 +91,13 @@ class TestSAGov(unittest.TestCase):
         self.assertEqual(applyroute.klass(*route), "account-ats")
         self.assertEqual(self.http.call_count, 3)  # detail() also loaded the board (API)
 
+    def test_detail_alive_and_route_share_one_ad_request(self):
+        self.assertIn("Electrical Engineer", sagov.detail("939511"))
+        self.assertEqual(sagov.alive("939511"), (True, "2027-01-10"))
+        self.assertEqual(sagov.route("939511"), ("external", "bigredsky"))
+        self.assertEqual([c.args[0] for c in self.http.call_args_list],
+                         [sagov.HOME, sagov.API, sagov.AD + "939511"])
+
     def test_external(self):
         item, = sagov.search({"keywords": "school"}, 0)
         self.assertEqual(item["url"], "https://jobs.education.sa.gov.au/")
@@ -117,7 +125,7 @@ class TestSAGov(unittest.TestCase):
                 self.assertEqual([c.args[0] for c in self.http.call_args_list], [sagov.HOME])
 
     def test_api_challenge_is_reported(self):
-        self.responses[sagov.API] = (200, "<title>Just a moment...</title>")
+        self.responses[sagov.API] = (429, "<title>Just a moment...</title>")
         self.assertIn("blocked or challenged", sagov.search({}, 0)[0]["_error"])
 
     def test_pacing_is_shared_between_processes(self):
@@ -168,6 +176,8 @@ class TestSAGov(unittest.TestCase):
     def test_alive(self):
         self.assertEqual(sagov.alive("999"), (False, None))
         self.assertEqual(sagov.alive("939511"), (True, "2027-01-10"))
+        # Simulate a new board snapshot before checking later server responses.
+        self.board.expires = 0
         for result in [(200, "Applications have closed"), (200, "Job not found"), (404, ""), (410, "")]:
             self.responses[sagov.AD + "939511"] = result
             self.assertEqual(sagov.alive("939511"), (False, None))

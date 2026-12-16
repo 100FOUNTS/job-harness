@@ -131,6 +131,13 @@ class TestDayforce(unittest.TestCase):
             self.assertEqual(dayforce.alive(JOB_ID), (None, None))
             self.assertFalse(self.http.call_args.kwargs["redirect_ok"]("https://notdayforcehcm.com"))
 
+    def test_real_ad_with_recaptcha_and_challenged_feed(self):
+        title = self.jobs[0]["Title"]
+        body = f'<h1>{title}</h1><div class="g-recaptcha"></div>'
+        self.http.side_effect = [(200, self.body), (200, body), (429, "<h1>Access denied</h1>")]
+        self.assertEqual(dayforce.alive(JOB_ID), (True, None))
+        self.assertIn("blocked or challenged", dayforce.search(CONFIG, 0)[0]["_error"])
+
     def test_feed_errors_are_indeterminate(self):
         for code, body in ((200, "{"), (200, "{}"), (200, "[null]"), (403, ""), (429, ""), (0, ""), (404, "")):
             with self.subTest(code=code, body=body):

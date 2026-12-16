@@ -25,10 +25,6 @@ SITE = "https://www.jobs.act.gov.au"
 DEFAULT_FEED = SITE + "/rss/subscribe?search_page_449671_submit_button=all"
 CRAWL_DELAY = 20
 LOCATION = "Australian Capital Territory"
-BLOCKED = re.compile(
-    r"captcha|cf-chl-|challenge-platform|just a moment|access denied|request (?:blocked|rejected)"
-    r"|you have been blocked|verify (?:that )?you(?: are|'re) (?:a )?human|checking your browser"
-    r"|(?:^|>\s*)(?:security )?(?:challenge|blocked)\b|enable javascript and cookies", re.I)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -86,16 +82,23 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
     try:
         code, body = _get(feed)
         if code != 200:
+            if base.challenged(code, body):
+                return [{"_error": "actgov: blocked or challenged"}]
             return [{"_error": f"actgov: HTTP {code}"}]
-        channel = ET.fromstring(body).find("channel")
+        try:
+            channel = ET.fromstring(body).find("channel")
+        except ET.ParseError:
+            channel = None
         if channel is None:
-            raise ValueError("missing RSS channel")
+            reason = "blocked or challenged" if base.challenged(code, body) else "invalid RSS feed or URL"
+            return [{"_error": f"actgov: {reason}"}]
     except (ET.ParseError, ValueError, TypeError):
         return [{"_error": "actgov: invalid RSS feed or URL"}]
 
     terms = str(search.get("keywords") or "").casefold().split()
     out = []
     seen = set()
+    summaries = {}
     for item in channel.findall("item"):
         link = (item.findtext("link") or "").strip()
         guid = item.find("guid")
@@ -126,11 +129,12 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
                 labels[key.casefold()] = value.strip()
         path = parts.path.strip("/").split("/")
         company = "ACT Government"
+        job_id = path[-1]
         if len(path) >= 4 and path[0] == "jobs":
+            job_id = path[3]
             company = base.plain(unquote(path[1]).replace("-", " ")).title().replace(" And ", " and ")
             if not work_type and path[2] in ("temporary", "permanent"):
                 work_type = path[2].title()
-        job_id = labels.get("position no") or path[-1]
         name, _, contact = labels.get("contact officer", "").partition(" on ")
         phone, _, email = contact.partition(" or ")
         if "@" in phone and not email:
@@ -142,29 +146,33 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
                 or not base.recent(listed, max_age_days) or not base.place_ok(search, LOCATION, "ACT")):
             continue
         seen.add(job_id)
+        summaries[job_id] = description
         # Even long RSS descriptions contain only metadata. Fetch the ad on demand.
         out.append(base.feed_item(
             NAME, "", job_id, title=title, company=company, location=LOCATION, url=url,
             listed=listed, classification=grade, salary=salary, work_type=work_type,
-            contact_name=name, contact_phone=phone, contact_email=email,
+            contact_name=name, contact_phone=phone, contact_email=email, position_number=labels.get("position no", ""),
             closes=base.iso(labels.get("closing date"))[:10], teaser=description[:300]))
-    # Later commands receive only the position number, without the directorate path.
+    # Later commands receive the vacancy ID without its directorate path.
     if out:
         try:
             with _database() as db, db:
                 db.execute("BEGIN IMMEDIATE")
-                db.execute("CREATE TABLE IF NOT EXISTS vacancies (id TEXT PRIMARY KEY, url TEXT, closes TEXT)")
-                if "closes" not in {col[1] for col in db.execute("PRAGMA table_info(vacancies)")}:
-                    db.execute("ALTER TABLE vacancies ADD COLUMN closes TEXT")
-                db.executemany("INSERT OR REPLACE INTO vacancies (id, url, closes) VALUES (?, ?, ?)",
-                               ((job["id"], job["url"], job["closes"]) for job in out))
+                db.execute("CREATE TABLE IF NOT EXISTS vacancies (id TEXT PRIMARY KEY, url TEXT, closes TEXT, summary TEXT)")
+                columns = {col[1] for col in db.execute("PRAGMA table_info(vacancies)")}
+                for column in ("closes", "summary"):
+                    if column not in columns:
+                        db.execute(f"ALTER TABLE vacancies ADD COLUMN {column} TEXT")
+                db.executemany("INSERT OR REPLACE INTO vacancies (id, url, closes, summary) VALUES (?, ?, ?, ?)",
+                               ((job["id"], job["url"], job["closes"], summaries[job["id"]]) for job in out))
         except sqlite3.Error:
             return [{"_error": "actgov: could not save vacancy URLs"}]
     return out
 
 
-def _job_page(job_id: str) -> tuple[int, str, str | None]:
+def _job_page(job_id: str) -> tuple[int, str, str | None, str]:
     closes = None
+    summary = ""
     try:
         if "/" in job_id:  # Previously saved path-based IDs.
             url = f"{SITE}/{job_id}"
@@ -173,28 +181,59 @@ def _job_page(job_id: str) -> tuple[int, str, str | None]:
                 # Older caches have only id and url until the next discovery.
                 row = db.execute("SELECT * FROM vacancies WHERE id = ?", (job_id,)).fetchone()
             if not row:
-                return 0, "", None
+                return 0, "", None, ""
             url = row[1]
             closes = row[2] or None if len(row) > 2 else None
+            summary = row[3] or "" if len(row) > 3 else ""
         code, body = _get(url)
-        if code == 200 and BLOCKED.search(body):
-            return 0, "", None
-        return code, body, closes
+        has_ad = bool(re.search(r"""\bclass=["'][^"']*\bposition-details\b""", body, re.I))
+        if base.challenged(code, body, has_content=has_ad):
+            return 0, "", None, ""
+        return code, body, closes, summary
     except (sqlite3.Error, ValueError):
-        return 0, "", None
+        return 0, "", None, ""
 
 
 @lru_cache(maxsize=32)
-def _page_for_detail_or_route(job_id: str) -> tuple[int, str]:
-    return _job_page(job_id)[:2]
+def _page_for_detail_or_route(job_id: str) -> tuple[int, str, str | None, str]:
+    return _job_page(job_id)
+
+
+class VacancyBody(HTMLParser):
+    """Locate the whole vacancy container, including its nested divs."""
+
+    def __init__(self, raw: str):
+        super().__init__()
+        self.offsets = [0] + [match.end() for match in re.finditer("\n", raw)]
+        self.container = ""
+        self.depth = 0
+        self.start = self.end = None
+        self.feed(raw)
+
+    def _offset(self) -> int:
+        line, column = self.getpos()
+        return self.offsets[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if self.start is None and (tag == "main" or tag == "div" and dict(attrs).get("id") == "main"):
+            self.container = tag
+            self.start = self._offset() + len(self.get_starttag_text())
+        if tag == self.container and self.end is None:
+            self.depth += 1
+
+    def handle_endtag(self, tag):
+        if tag == self.container and self.end is None:
+            self.depth -= 1
+            if self.depth == 0:
+                self.end = self._offset()
 
 
 def detail(job_id: str) -> str:
-    code, body = _page_for_detail_or_route(job_id)
-    if code != 200:
+    code, body, _, summary = _page_for_detail_or_route(job_id)
+    if code != 200 or not body.strip():
         return ""
-    main = re.search(r"<main\b[^>]*>(.*?)</main\s*>", body, re.I | re.S)
-    return base.guarded(main.group(1) if main else body)
+    main = VacancyBody(body)
+    return base.guarded(body[main.start:main.end]) if main.end is not None else summary
 
 
 class ApplyLinks(HTMLParser):
@@ -224,7 +263,7 @@ class ApplyLinks(HTMLParser):
 def route(job_id: str) -> tuple[str, str] | None:
     from applyroute import ats_of
 
-    code, body = _page_for_detail_or_route(job_id)
+    code, body, _, _ = _page_for_detail_or_route(job_id)
     if code == 200:
         links = ApplyLinks()
         links.feed(body)
@@ -242,7 +281,7 @@ def route(job_id: str) -> tuple[str, str] | None:
 
 
 def alive(job_id: str) -> tuple[bool | None, str | None]:
-    code, body, closes = _job_page(job_id)
+    code, body, closes, _ = _job_page(job_id)
     if code in (404, 410):
         return False, None
     return (True, closes) if code == 200 and base.plain(body) else (None, None)

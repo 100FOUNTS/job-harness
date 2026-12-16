@@ -86,6 +86,33 @@ class TestActGov(unittest.TestCase):
         self.assertEqual(actgov.route(POSITION), ("external", "pageup"))
         self.assertEqual(self.calls, [(FEED, 100), (page, 120)])
 
+    def test_detail_extracts_nested_vacancy_and_falls_back_to_rss(self):
+        body = (ROOT / "tests/fixtures/actgov_detail.html").read_text(encoding="utf-8")
+        self.responses[PAGE] = (200, body)
+        self.search(keywords="content")
+        detail = actgov.detail(POSITION)
+        self.assertIn("Coordinate project delivery", detail)
+        self.assertIn("Position description", detail)
+        self.assertIn("Apply Now", detail)
+        self.assertNotIn("Search all opportunities", detail)
+        self.assertNotIn("Acknowledgement of Country", detail)
+        self.assertEqual(actgov.route(POSITION), ("external", "pageup"))
+        actgov._page_for_detail_or_route.cache_clear()
+        self.responses[PAGE] = (200, "<nav>Search all opportunities</nav><footer>Generic footer</footer>")
+        detail = actgov.detail(POSITION)
+        self.assertIn("Assistant Director, Content and Change", detail)
+        self.assertNotIn("Generic footer", detail)
+
+    def test_id_comes_from_url_with_or_without_position_number(self):
+        self.responses[FEED] = (200, FIXTURE
+                                .replace("/56911#56911", "/10001/Project title with spaces")
+                                .replace("Position no: 56911", "Position no: 10100")
+                                .replace("/64865#64865", "/10002/Different title")
+                                .replace(" -- Position no: 64865", ""))
+        first, second, _ = self.search()
+        self.assertEqual((first["id"], first["position_number"]), ("10001", "10100"))
+        self.assertEqual((second["id"], second["position_number"]), ("10002", ""))
+
     def test_crawl_delay_shared_by_feed_route_and_alive(self):
         page = PAGE
         self.search()
@@ -111,7 +138,8 @@ class TestActGov(unittest.TestCase):
     def test_bad_xml_and_http_errors(self):
         for response, message in [((200, "<html/>"), "invalid RSS"),
                                   ((302, ""), "HTTP 302"),
-                                  ((429, ""), "HTTP 429")]:
+                                  ((429, ""), "HTTP 429"),
+                                  ((429, "<h1>Attention Required</h1>"), "blocked or challenged")]:
             with self.subTest(response=response):
                 self.responses[FEED] = response
                 self.assertIn(message, self.search()[0]["_error"])

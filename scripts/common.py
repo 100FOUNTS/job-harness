@@ -7,9 +7,13 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import ssl
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
+from copy import copy
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -228,26 +232,89 @@ class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def macos_ca_bundle() -> Path:
+    return data_dir() / ".cache" / "macos-ca-bundle.pem"
+
+
+def _macos_ssl_context() -> ssl.SSLContext:
+    bundle = macos_ca_bundle()
+    if not bundle.is_file():
+        certificates = []
+        for keychain in ("/System/Library/Keychains/SystemRootCertificates.keychain",
+                         "/Library/Keychains/System.keychain"):
+            result = subprocess.run(
+                ["/usr/bin/security", "find-certificate", "-a", "-p", keychain],
+                capture_output=True, timeout=15, check=False)
+            if result.returncode == 0 and b"-----BEGIN CERTIFICATE-----" in result.stdout:
+                certificates.append(result.stdout.rstrip() + b"\n")
+        if not certificates:
+            raise OSError("macOS system keychains did not export any certificates")
+        bundle.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=bundle.parent, prefix=bundle.name + ".", delete=False) as pem:
+            temporary = Path(pem.name)
+            try:
+                pem.write(b"".join(certificates))
+                pem.close()
+                os.replace(temporary, bundle)
+            finally:
+                temporary.unlink(missing_ok=True)
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=str(bundle))
+    return context
+
+
+def _opener_with_context(opener: urllib.request.OpenerDirector,
+                         context: ssl.SSLContext) -> urllib.request.OpenerDirector:
+    """Keep source-specific pacing, cookies and redirect policy on the verified retry."""
+    retry = urllib.request.OpenerDirector()
+    for handler in opener.handlers:
+        # ProxyHandler installs closures bound to that instance when constructed.
+        clone = (urllib.request.ProxyHandler(handler.proxies)
+                 if type(handler) is urllib.request.ProxyHandler else copy(handler))
+        if isinstance(clone, urllib.request.HTTPSHandler):
+            clone._context = context
+        retry.add_handler(clone)
+    return retry
+
+
 def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] | None = None,
              opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True) -> tuple[int, str]:
     """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts.
-    follow_redirects=False: stop at the first redirect (its status is returned)."""
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
+    follow_redirects=False: stop at the first redirect (its status is returned).
+    Keep a bounded 403/429 body so sources can distinguish a challenge from a bare error."""
+    def fetch(context: ssl.SSLContext | None = None) -> tuple[int, str]:
+        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
+        try:
+            if opener is not None:
+                selected = _opener_with_context(opener, context) if context is not None else opener
+                response = selected.open(req, timeout=timeout)
+            elif context is not None:
+                response = urllib.request.urlopen(req, timeout=timeout, context=context)
+            else:
+                response = urllib.request.urlopen(req, timeout=timeout)
+            with response as r:
+                return r.status, r.read().decode("utf-8", errors="ignore")
+        except urllib.error.HTTPError as e:
+            with e:
+                try:
+                    body = e.read(256 * 1024).decode("utf-8", errors="ignore") if e.code in (403, 429) and e.fp else ""
+                except OSError:
+                    body = ""
+                return e.code, body
+
     try:
-        if opener is not None:
-            open_url = opener.open
-        elif not follow_redirects:
-            open_url = urllib.request.build_opener(_NoRedirect()).open
-        elif redirect_ok is not None:
-            open_url = urllib.request.build_opener(_RestrictedRedirect(redirect_ok)).open
-        else:
-            open_url = urllib.request.urlopen
-        with open_url(req, timeout=timeout) as r:
-            return r.status, r.read().decode("utf-8", errors="ignore")
-    except urllib.error.HTTPError as e:  # type: ignore[attr-defined]
-        e.close()
-        return e.code, ""
+        if opener is None and not follow_redirects:
+            opener = urllib.request.build_opener(_NoRedirect())
+        elif opener is None and redirect_ok is not None:
+            opener = urllib.request.build_opener(_RestrictedRedirect(redirect_ok))
+        return fetch()
     except Exception as e:  # network errors are reported, never raised into the daily run
+        reason = e.reason if isinstance(e, urllib.error.URLError) else e
+        if sys.platform == "darwin" and isinstance(reason, ssl.SSLCertVerificationError):
+            try:
+                return fetch(_macos_ssl_context())
+            except Exception as retry_error:
+                return 0, str(retry_error)
         return 0, str(e)
 
 

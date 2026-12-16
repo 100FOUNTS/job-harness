@@ -82,6 +82,51 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(addlink.key_for("https://www.seek.com.au/job/12345678"), "seek:12345678")
         self.assertEqual(addlink.canonical("seek", "12345678"), "https://www.seek.com.au/job/12345678")   # what discover stores
 
+    def test_jobtools_links_use_the_discovery_key_and_reader(self):
+        import addlink
+        from sources import jobtools
+
+        fixtures = Path(__file__).with_name("fixtures")
+        for board, path, filename, jid, title in (
+            ("vic", jobtools.DETAIL_PATH + "?in_jnCounter=226499317&in_organid=14188",
+             "jobtools_vic_detail.html", "226499317", "Field Officer"),
+            ("qld", "/jobs/QLD-123456-26", "jobtools_qld_reference.html", "QLD-123456-26", "Project Engineer"),
+        ):
+            url = jobtools.BOARDS[board][0] + path
+            job_id = f"{board}/{jid}"
+            body = (fixtures / filename).read_text(encoding="utf-8")
+            if board == "vic":
+                body = "<h1>Job details</h1><h2>Field Officer</h2>" + body
+            with self.subTest(board=board), unittest.mock.patch.object(jobtools.base, "http_get", return_value=(200, body)) as read, \
+                    unittest.mock.patch.object(addlink, "fetch_html") as generic:
+                self.assertEqual(addlink.recognise(url), ("jobtools", job_id))
+                self.assertEqual(addlink.key_for(url), f"jobtools:{job_id}")
+                job = addlink.fetch_job(url)
+                self.assertEqual((job["key"], job["title"]), (f"jobtools:{job_id}", title))
+                self.assertEqual(job["url"], jobtools.detail_url(board, jid))
+                self.assertIn("Help deliver infrastructure projects" if board == "qld" else "Help justice-involved",
+                              job["description"])
+                self.assertEqual(job["closes"], "2027-01-12" if board == "qld" else "")
+                read.assert_called_once()
+                generic.assert_not_called()
+
+    def test_jobtools_rejects_links_outside_the_source_policy(self):
+        import addlink
+        from sources import jobtools
+
+        vic = jobtools.BOARDS["vic"][0]
+        qld = jobtools.BOARDS["qld"][0]
+        paths = [vic + "/jobs/QLD-123456-26", qld + "/jobs/QLD-123456-26/edit",
+                 vic + jobtools.DETAIL_PATH + "?in_jnCounter=123&in_SaveJob=Y"]
+        paths += [vic + "/jobtools/" + p for p in ("JnCustomLogin.Login", "jncustomsearch.printJobs",
+                                                   "jncustomep.customemailJobs", "apCustomAppMgr.Welcome")]
+        with unittest.mock.patch.object(addlink._reader, "open") as read:
+            for url in paths:
+                self.assertIsNone(addlink.recognise(url), url)
+                with self.assertRaises(addlink.AdError):
+                    addlink.fetch_job(url)
+            read.assert_not_called()
+
     def test_other_links_get_a_hash_key_without_tracking_noise(self):
         import addlink
         a = addlink.normalise_url("careers.acme.com.au/jobs/1?utm_source=x&gclid=2")

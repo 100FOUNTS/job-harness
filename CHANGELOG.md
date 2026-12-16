@@ -40,6 +40,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Discovery stops a source for the rest of the run after a challenge page, and pasted links never fetch paths a source's policy excludes.
 
 ### Fixed
+- Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
 - Improved the panel on phones with larger touch targets, compact scrolling tabs, readable form fields and scrollable tables and dialogs. Documented phone access over Wi-Fi and through the remote tunnel.
 - Localised the panel labels for prepare, full and live application modes and blocked setup stages. Added tests for translation coverage and placeholder consistency in the panel and sign-in page.
 - Windows setup and launchers handle Python selection, npm, Playwright, Unicode paths and long package names. Doctor checks Chrome, npm and Windows long path support.

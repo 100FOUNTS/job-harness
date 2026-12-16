@@ -11,7 +11,7 @@ import re
 import time
 from datetime import datetime
 from typing import Any
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from sources import base
 
@@ -26,10 +26,7 @@ BOARDS = {
 }
 SEARCH_PATH = "/jobtools/jncustomsearch.searchResults"
 DETAIL_PATH = "/jobtools/jncustomsearch.viewFullSingle"
-BLOCKED = re.compile(
-    r"captcha|cf-chl-|challenge-platform|just a moment|access denied|request (?:blocked|rejected)"
-    r"|you have been blocked|verify (?:that )?you(?: are|'re) (?:a )?human|checking your browser"
-    r"|(?:^|>\s*)(?:security )?(?:challenge|blocked)\b|enable javascript and cookies", re.I)
+QLD_PATH = re.compile(r"/jobs/(QLD-[0-9]+-[0-9]{2})")
 NEXT_OFFSET = re.compile(r"in_pg\.value\s*=\s*([0-9]{1,8})\s*;\s*document\.resultsform\.in_nav\.value\s*=\s*['\"]next_set", re.I)
 ROW = {
     "vic": re.compile(r'<li\b[^>]*class="job-item"[^>]*>(.*?)(?=</li>|<li\b[^>]*class="job-item")', re.I | re.S),
@@ -48,10 +45,11 @@ def marked(body: str, tag: str, marker: str, attribute: str = "class") -> str:
 
 
 def date_iso(raw: str) -> str:
+    raw = raw.strip()
     date = base.listed_at(raw)
     if date:
         return date.date().isoformat()
-    for fmt in ("%d-%b-%Y", "%d %B %Y", "%d %b %Y"):
+    for fmt in ("%d-%b-%Y", "%d %B %Y", "%d %b %Y", "%A, %d %B %Y"):
         try:
             return datetime.strptime(raw, fmt).date().isoformat()
         except ValueError:
@@ -59,25 +57,51 @@ def date_iso(raw: str) -> str:
     return ""
 
 
+def _allowed(board: str, url: str) -> bool:
+    try:
+        target = urlsplit(url)
+    except ValueError:
+        return False
+    return (f"{target.scheme}://{target.netloc}" == BOARDS[board][0]
+            and "in_savejob" not in {key.lower() for key in parse_qs(target.query, keep_blank_values=True)}
+            and (target.path.lower() in (SEARCH_PATH.lower(), DETAIL_PATH.lower())
+                 or board == "qld" and bool(QLD_PATH.fullmatch(target.path))))
+
+
 def public_get(board: str, path: str, **params: Any) -> tuple[int, str]:
     site, organ = BOARDS[board]
-
-    def allowed(url: str) -> bool:
-        target = urlsplit(url)
-        return (f"{target.scheme}://{target.netloc}" == site
-                and "in_savejob" not in {key.lower() for key in parse_qs(target.query, keep_blank_values=True)}
-                and target.path.lower() in (SEARCH_PATH.lower(), DETAIL_PATH.lower()))
-
     if path in (SEARCH_PATH, DETAIL_PATH):
         path += "?" + urlencode({"in_organid": organ, **params})
     url = site + path
+
+    def allowed(url: str) -> bool:
+        return _allowed(board, url)
+
     return base.http_get(url, redirect_ok=allowed) if allowed(url) else (0, "")
 
 
 def detail_url(board: str, jid: str) -> str:
     site, organ = BOARDS[board]
+    if board == "qld" and QLD_PATH.fullmatch(f"/jobs/{jid}"):
+        return f"{site}/jobs/{jid}"
     if jid.isascii() and jid.isdecimal():
         return site + DETAIL_PATH + "?" + urlencode({"in_organid": organ, "in_jnCounter": jid})
+    return ""
+
+
+def link_id(url: str) -> str:
+    """The discovery ID of an allowed public vacancy URL."""
+    for board, (_, organ) in BOARDS.items():
+        if not _allowed(board, url):
+            continue
+        target = urlsplit(url)
+        if board == "qld" and (ref := QLD_PATH.fullmatch(target.path)):
+            return f"qld/{ref[1]}"
+        if target.path.lower() == DETAIL_PATH.lower():
+            query = {key.lower(): vals[0] for key, vals in parse_qs(target.query).items()}
+            jid = query.get("in_jncounter", "")
+            if query.get("in_organid", organ) == organ and jid.isascii() and jid.isdecimal():
+                return f"{board}/{jid}"
     return ""
 
 
@@ -93,16 +117,9 @@ def salary(body: str) -> str:
 
 def listing(board: str, row: str, agency: str) -> dict[str, Any] | None:
     heading = match(r"<h[23]\b[^>]*>(.*?)</h[23]>", row)
-    href = html.unescape(match(r'<a\b[^>]*href=["\']([^"\']+)["\']', heading))
-    link = urlsplit(href)
-    site, organ = BOARDS[board]
-    if link.netloc and f"{link.scheme}://{link.netloc}" != site:
-        return None
-    query = {key.lower(): vals[0] for key, vals in parse_qs(link.query).items()}
-    if (link.path.lower().removeprefix("/jobtools/") == DETAIL_PATH.lower().rsplit("/", 1)[1]
-            and query.get("in_organid") == organ):
-        jid = query.get("in_jncounter", "")
-    else:
+    href = html.unescape(match(r'<a\b[^>]*\shref\s*=\s*["\']([^"\']+)["\']', heading))
+    source, jid = base.split_id(link_id(urljoin(BOARDS[board][0] + SEARCH_PATH, href)))
+    if source != board:
         return None
     url = detail_url(board, jid)
     anchor = match(r"<a\b[^>]*>(.*?)</a>", heading)
@@ -158,18 +175,22 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
             time.sleep(random.uniform(*DETAIL_DELAY))
             params.update(in_pg=str(offset), in_nav="next_set")
         code, body = public_get(board, SEARCH_PATH, **params)
-        if code != 200:
-            return out + [{"_error": f"{NAME} {label}: HTTP {code}"}]
-        if BLOCKED.search(body):
-            return out + [{"_error": f"{NAME} {label}: blocked or challenged"}]
         agency = base.plain(match(r'<meta\b[^>]*property="og:site_name"\s+content="Careers at the ([^"]+)"', body))
-        fresh = False
+        listed = []
         for row in ROW[board].findall(body):
             try:
                 item = listing(board, row, agency)
             except ValueError:  # malformed href
                 continue
-            if not item or item["id"] in seen:
+            if item:
+                listed.append(item)
+        if base.challenged(code, body, has_content=bool(listed)):
+            return out + [{"_error": f"{NAME} {label}: blocked or challenged"}]
+        if code != 200:
+            return out + [{"_error": f"{NAME} {label}: HTTP {code}"}]
+        fresh = False
+        for item in listed:
+            if item["id"] in seen:
                 continue
             seen.add(item["id"])
             fresh = True
@@ -214,32 +235,37 @@ def apply_route(body: str) -> tuple[str, str]:
     return "external", NAME
 
 
-def page(job_id: str) -> tuple[bool | None, str | None, str, tuple[str, str] | None]:
+def read_ad(job_id: str) -> tuple[bool | None, dict[str, Any], tuple[str, str] | None]:
+    """Read availability, ad fields and application route in one public request."""
     board, jid = base.split_id(job_id)
     if board not in BOARDS or not detail_url(board, jid):
-        return None, None, "", None
-    code, body = public_get(board, DETAIL_PATH, in_jnCounter=jid)
+        return None, {}, None
+    code, body = (public_get(board, DETAIL_PATH, in_jnCounter=jid) if jid.isdecimal()
+                  else public_get(board, f"/jobs/{jid}"))
     if code in (404, 410):
-        return False, None, "", None
-    if code != 200 or BLOCKED.search(body):
-        return None, None, "", None
+        return False, {}, None
 
     posting = job_posting(body)
     description = (marked(body, "div", "jobDesc") if board == "vic"
                    else marked(body, "div", "overview", "id"))
-    if description and re.match(
+    visible = base.plain(description)
+    if base.challenged(code, body, has_content=bool(visible or posting.get("description"))) or code != 200:
+        return None, {}, None
+    if re.match(
             r"^(?:(?:this|the) )?(?:job|vacancy|position)(?: is)? (?:no longer available|not found)\b",
-            base.plain(description), re.I):
-        return False, None, "", None
+            visible, re.I):
+        return False, {}, None
     if not description and not posting:
         if re.search(r"(?:no longer (?:available|advertised)|(?:job|vacancy) (?:was )?not found|invalid job)", base.plain(body), re.I):
-            return False, None, "", None
-        return None, None, "", None
+            return False, {}, None
+        return None, {}, None
 
     fields = [(base.plain(k).rstrip(":"), base.guarded(v)) for k, v in re.findall(
         r'<tr\b[^>]*>\s*<th\b[^>]*>(.*?)</th>\s*<td\b[^>]*>(.*?)</td>\s*</tr>', body, re.I | re.S)]
     closes = date_iso(str(posting.get("validThrough", ""))) or next(
         (date_iso(value) for key, value in fields if key.lower() in ("closing date", "application close date")), "")
+    if board == "qld" and not closes:
+        closes = date_iso(base.plain(match(r"Closing Date:\s*<strong\b[^>]*>(.*?)</strong>", description)))
     if board == "qld" and (pay := salary(body)):
         fields.append(("Salary", pay))
     organisation = posting.get("hiringOrganization")
@@ -249,7 +275,26 @@ def page(job_id: str) -> tuple[bool | None, str | None, str, tuple[str, str] | N
     text = base.guarded(description or (fallback if isinstance(fallback, str) else ""))
     if fields:
         text = "\n".join([text, *(f"{k}: {v}" for k, v in fields if k and v)]).strip()
-    return not (closes and closes < time.strftime("%Y-%m-%d")), closes or None, text, apply_route(body)
+    metadata = {key.lower(): value for key, value in fields}
+    title = base.plain(str(posting.get("title") or "")) or metadata.get("position title") or metadata.get("job title")
+    if not title:
+        # Search pages may have hidden headings and generic "Job details" headings.
+        headings = re.finditer(r"<(h[12])\b[^>]*>.*?</\1\s*>", body, re.I | re.S)
+        title = next((label for heading in headings if (label := base.plain(heading[0]))
+                      and label.casefold() not in ("job search", "job details", "position details")), "")
+    if not title:
+        title = base.plain(match(r"<title\b[^>]*>(.*?)</title\s*>", body))
+    ad = {"title": title, "description": text, "closes": closes,
+          "company": metadata.get("employer") or metadata.get("agency") or metadata.get("department", ""),
+          "location": metadata.get("workplace location") or metadata.get("location", ""),
+          "listed": date_iso(str(posting.get("datePosted") or "")),
+          "salary": metadata.get("salary range") or metadata.get("salary", "")}
+    return not (closes and closes < time.strftime("%Y-%m-%d")), ad, apply_route(body)
+
+
+def page(job_id: str) -> tuple[bool | None, str | None, str, tuple[str, str] | None]:
+    active, ad, application = read_ad(job_id)
+    return active, ad.get("closes") or None, ad.get("description", ""), application
 
 
 def detail(job_id: str) -> str:

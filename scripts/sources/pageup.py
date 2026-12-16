@@ -22,12 +22,7 @@ NS = {"job": "http://pageuppeople.com/"}
 SEGMENT = re.compile(r"[A-Za-z0-9_-]+")
 SALARY = re.compile(r"(?:remuneration|salary(?: range)?):\s*(\$[\d,.]+(?:\s+[-–—]\s+\$[\d,.]+)?)", re.I)
 _last_descriptions: dict[str, str] = {}
-
-
-BLOCKED = re.compile(
-    r"captcha|cf-chl-|challenge-platform|just a moment|access denied|request (?:blocked|rejected)"
-    r"|you have been blocked|verify (?:that )?you(?: are|'re) (?:a )?human|checking your browser"
-    r"|(?:^|>\s*)(?:security )?(?:challenge|blocked)\b|enable javascript and cookies", re.I)
+_APPLY_LINK = re.compile(r"""<a\b[^>]*\sclass\s*=\s*["'](?:[^"']*\s)?apply-link(?=[\s"'])""", re.I)
 
 
 def _allowed(url: str) -> bool:
@@ -46,14 +41,15 @@ def _date(value: str) -> str:
         return ""
 
 
-def _feed(portal: str) -> tuple[int, ET.Element | None]:
+def _feed(portal: str) -> tuple[int, ET.Element | None, bool]:
     code, body = base.http_get(f"{SITE}/{portal}/rss", redirect_ok=_allowed)
     if code != 200:
-        return code, None
+        return code, None, base.challenged(code, body)
     try:
-        return code, ET.fromstring(body).find("channel")
+        channel = ET.fromstring(body).find("channel")
     except (ET.ParseError, ValueError):
-        return code, None
+        channel = None
+    return code, channel, channel is None and base.challenged(code, body)
 
 
 def _field(item: ET.Element, name: str) -> str:
@@ -82,7 +78,9 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
         return [{"_error": "pageup: the search needs a valid `client`, `portal` and `lang`"}]
     portal = "/".join(parts)
     label = base.label(search)
-    code, channel = _feed(portal)
+    code, channel, blocked = _feed(portal)
+    if blocked:
+        return [{"_error": f"pageup {label}: blocked or challenged"}]
     if code != 200:
         return [{"_error": f"pageup {label}: HTTP {code}"}]
     if channel is None:
@@ -140,7 +138,7 @@ def detail(job_id: str) -> str:
     portal, ref = _job_parts(job_id)
     if not portal:
         return ""
-    _, channel = _feed(portal)
+    _, channel, _ = _feed(portal)
     if channel is not None:
         for item in channel.findall("item"):
             if _reference(item) == ref:
@@ -155,12 +153,15 @@ def alive(job_id: str) -> tuple[bool | None, str | None]:
     code, body = base.http_get(f"{SITE}/{portal}/job/{ref}", redirect_ok=_allowed)
     if code in (404, 410):
         return False, None
-    if code != 200 or BLOCKED.search(body):
+    # PageUp initially hides the entire body until its JavaScript has initialised.
+    has_ad = bool(_APPLY_LINK.search(body)
+                  or re.search(r"\bjob (?:no\.?|number):(?:\s|<[^>]+>)*" + re.escape(ref) + r"\b", body, re.I)
+                  or re.search(r'"@type"\s*:\s*"JobPosting"', body, re.I))
+    if base.challenged(code, body, has_content=has_ad) or code != 200:
         return None, None
-    text = base.plain(body).casefold()
+    text = base.plain(re.sub(r"<body\b[^>]*>", "<body>", body, count=1, flags=re.I)).casefold()
     if "no longer available" in text or "applications have closed" in text:
         return False, None
-    if (re.search(r"\bapply now\b", text) or re.search(r"job (?:no\.?|number):\s*" + re.escape(ref) + r"\b", text)
-            or re.search(r'"@type"\s*:\s*"JobPosting"', body, re.I)):
+    if has_ad or re.search(r"\bapply now\b", text):
         return True, None
     return None, None

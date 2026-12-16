@@ -30,12 +30,6 @@ API = "https://www.dayforcehcm.com/api"
 _feed_cache: dict[str, dict[str, dict[str, Any]]] = {}
 
 
-BLOCKED = re.compile(
-    r"captcha|cf-chl-|challenge-platform|just a moment|access denied|request (?:blocked|rejected)"
-    r"|you have been blocked|verify (?:that )?you(?: are|'re) (?:a )?human|checking your browser"
-    r"|(?:^|>\s*)(?:security )?(?:challenge|blocked)\b|enable javascript and cookies", re.I)
-
-
 def _allowed(url: str) -> bool:
     try:
         parts = urlsplit(url)
@@ -50,14 +44,14 @@ def _field(job: dict[str, Any], name: str) -> str:
     return base.plain(str(value)) if value is not None else ""
 
 
-def _feed(client: str) -> tuple[int, dict[str, dict[str, Any]] | None]:
+def _feed(client: str) -> tuple[int, dict[str, dict[str, Any]] | None, bool]:
     code, body = base.http_get(f"{API}/{quote(client, safe='')}/v1/jobfeeds", redirect_ok=_allowed)
     try:
         data = json.loads(body) if code == 200 else None
     except ValueError:
-        return code, None
+        data = None
     if not isinstance(data, list):
-        return code, None
+        return code, None, base.challenged(code, body)
     jobs = {}
     for job in data:
         if not isinstance(job, dict):
@@ -76,9 +70,9 @@ def _feed(client: str) -> tuple[int, dict[str, dict[str, Any]] | None]:
             continue
         jobs[ref] = job
     if data and not jobs:
-        return code, None
+        return code, None, False
     _feed_cache[client] = jobs
-    return code, jobs
+    return code, jobs, False
 
 
 def _description(job: dict[str, Any]) -> str:
@@ -89,9 +83,9 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
     client = str(search.get("client") or "").strip()
     if not client:
         return [{"_error": "dayforce: the search needs a `client`"}]
-    code, jobs = _feed(client)
+    code, jobs, blocked = _feed(client)
     if jobs is None:
-        reason = "invalid job feed" if code == 200 else f"HTTP {code}"
+        reason = "blocked or challenged" if blocked else "invalid job feed" if code == 200 else f"HTTP {code}"
         return [{"_error": f"dayforce {client}: {reason}"}]
 
     limit = base.age_limit(search, max_age_days)
@@ -124,7 +118,7 @@ def detail(job_id: str) -> str:
         return ""
     jobs = _feed_cache.get(client)
     if jobs is None:
-        _, jobs = _feed(client)
+        _, jobs, _ = _feed(client)
     return _description((jobs or {}).get(reference, {}))
 
 
@@ -132,7 +126,7 @@ def alive(job_id: str) -> tuple[bool | None, str | None]:
     client, reference = base.split_id(job_id)
     if not client or not reference:
         return None, None
-    _, jobs = _feed(client)
+    _, jobs, _ = _feed(client)
     if jobs is None:
         return None, None
     if reference not in jobs:
@@ -143,6 +137,10 @@ def alive(job_id: str) -> tuple[bool | None, str | None]:
     code, body = base.http_get(url, redirect_ok=_allowed)
     if code in (404, 410):
         return False, None
-    if code != 200 or not body.strip() or BLOCKED.search(body):
+    title = _field(jobs[reference], "Title").casefold()
+    headings = re.findall(r"<(title|h[12])\b[^>]*>(.*?)</\1\s*>", body, re.I | re.S)
+    has_ad = (bool(title and any(title == base.plain(heading).casefold() for _, heading in headings))
+              or bool(re.search(r'"@type"\s*:\s*"JobPosting"', body, re.I)))
+    if code != 200 or not body.strip() or base.challenged(code, body, has_content=has_ad):
         return None, None
     return True, None

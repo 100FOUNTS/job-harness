@@ -5,8 +5,9 @@ it on the board like any discovered job.
   (the panel's "Paste a job link" box calls add_link() the same way)
 
 What it does, in order:
-  1. Reads the ad. SEEK, LinkedIn and WA, SA and NT Government URLs go through discover's own readers (same key format,
-     seek:<id>, linkedin:<id>, wagov:<slug>, sagov:<id>, ntgov:<id>). Any other URL is fetched like a browser would (normal user agent, no login,
+  1. Reads the ad. SEEK, LinkedIn, WA, SA and NT Government, Careers Vic and SmartJobs QLD go through discover's own
+     readers. The keys are seek:<id>, linkedin:<id>, wagov:<slug>, sagov:<id>, ntgov:<id> and jobtools:<board>/<id>.
+     Any other URL is fetched like a browser would (normal user agent, no login,
      no captcha or anti-bot workarounds): schema.org JobPosting JSON-LD first, then <title>/og: tags and the visible text.
      If the page cannot be read (blocked, 4xx, login wall) it says so and asks for the ad text instead (--text-file, or
      the panel's "paste the ad text" box). Pasted text never touches the network. Key for other links: link:<sha1(url)[:12]>.
@@ -34,6 +35,7 @@ from typing import Any
 
 from common import UA, cand_dir, read_json, save_json, today
 from guard import clean, suspicious
+from sources import jobtools
 from sources.seek import GQL as SEEK_GQL
 
 MAX_BYTES = 2_000_000
@@ -86,9 +88,11 @@ def _private_host(host: str) -> bool:
 
 
 def recognise(url: str) -> tuple[str, str] | None:
-    """('seek'|'linkedin'|'wagov'|'sagov'|'ntgov'|'gumtree', id) for the ad pages discover knows, else None."""
+    """(platform, id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
+    if jid := jobtools.link_id(url):
+        return "jobtools", jid
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
         m = re.match(r"/job/(\d+)", path)
         return ("seek", m.group(1)) if m else None
@@ -114,6 +118,9 @@ def recognise(url: str) -> tuple[str, str] | None:
 
 
 def canonical(platform: str, jid: str) -> str:
+    if platform == "jobtools":
+        board, reference = jid.split("/", 1)
+        return jobtools.detail_url(board, reference)
     return {"seek": f"https://www.seek.com.au/job/{jid}", "linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
             "sagov": f"https://www.iworkfor.sa.gov.au/page.php?pageID=160&AdvertID={jid}",
             "ntgov": f"https://jobs.nt.gov.au/Home/JobDetails?rtfId={jid}",
@@ -146,7 +153,7 @@ def _unescape_html(s: str) -> str:
 
 def _check_generic(url: str) -> None:
     host = urllib.parse.unquote(urllib.parse.urlsplit(url).hostname or "").lower().rstrip(".")
-    if (_private_host(host) or host == "jobs.nt.gov.au" or host == "gumtree.com.au"
+    if (_private_host(host) or host in ("jobs.nt.gov.au", "jobs.careers.vic.gov.au", "smartjobs.qld.gov.au", "gumtree.com.au")
             or host.endswith(".gumtree.com.au")):
         raise AdError("Use the direct job details link or paste the ad text.", need_text=True)
 
@@ -291,7 +298,7 @@ def from_text(text: str, title: str = "", company: str = "") -> dict[str, Any]:
             "salary": "", "description": desc, "warn": bad}
 
 
-# ---------- SEEK, LinkedIn, WA Government: discover's readers + the metadata they do not return ----------
+# ---------- Discover's readers and metadata for pasted vacancy links ----------
 
 def _seek_meta(jid: str) -> dict[str, Any]:
     q = {"operationName": "jobDetails", "variables": {"jobId": jid}, "query":
@@ -365,6 +372,14 @@ def from_ntgov(jid: str) -> dict[str, Any]:
     return job | {"description": desc}
 
 
+def from_jobtools(jid: str) -> dict[str, Any]:
+    _, ad, _ = jobtools.read_ad(jid)
+    if not ad.get("title") or not ad.get("description"):
+        raise AdError("Careers Vic or SmartJobs QLD did not show me that ad. Paste the text of the ad instead.",
+                      need_text=True)
+    return ad
+
+
 def from_wagov(jid: str) -> dict[str, Any]:
     import discover
     from sources import wagov
@@ -407,7 +422,7 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
             job = from_page(url, raw)
     elif rec:
         job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov, "sagov": from_sagov,
-               "ntgov": from_ntgov}[rec[0]](rec[1])
+               "ntgov": from_ntgov, "jobtools": from_jobtools}[rec[0]](rec[1])
         from prepare import GUARD_MARK
         job["warn"] = GUARD_MARK in job["description"]
     else:

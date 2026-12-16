@@ -23,10 +23,6 @@ HOME = "https://www.iworkfor.sa.gov.au/"
 API = HOME + "iworkforsa/api/jobs.php"
 AD = HOME + "page.php?pageID=160&AdvertID="
 CRAWL_DELAY = 2  # robots.txt Crawl-delay, kept between commands too
-BLOCKED = re.compile(
-    r"captcha|cf-chl-|challenge-platform|just a moment|access denied|request (?:blocked|rejected)"
-    r"|you have been blocked|verify (?:that )?you(?: are|'re) (?:a )?human|checking your browser"
-    r"|(?:^|>\s*)(?:security )?(?:challenge|blocked)\b|enable javascript and cookies", re.I)
 # Search form c_181[] and c_185[].
 TYPES = {40484: "Full time", 40485: "Part time", 40695: "Casual", 40696: "Long Term Contract",
          40697: "Ongoing", 40698: "Short Term Contract"}
@@ -78,13 +74,14 @@ class _Board:
         self.jobs = {}
         self.expires = 0
         self.routes = {}
+        self.pages = {}
 
     def get(self, url):
         if self.blocked:  # a challenge page: stop, do not call the API
             return 403, ""
         if not self.started:
             code, body = base.http_get(HOME, opener=self.opener)
-            if code == 200 and BLOCKED.search(body):
+            if base.challenged(code, body):
                 self.blocked = True
                 return 403, ""
             if code != 200:
@@ -100,6 +97,9 @@ class _Board:
         if self.blocked:
             return "blocked or challenged: stopped without calling the API"
         if code != 200:
+            if base.challenged(code, body):
+                self.blocked = True
+                return "blocked or challenged"
             return f"HTTP {code}"
         try:
             data = json.loads(body)
@@ -109,17 +109,23 @@ class _Board:
                     or not all(jid.isdecimal() for jid in jobs)):
                 return "incomplete board"
         except (ValueError, KeyError, TypeError):
-            if BLOCKED.search(body):
+            if base.challenged(code, body):
                 self.blocked = True
                 return "blocked or challenged"
             return "invalid board"
         self.routes.clear()
+        self.pages.clear()
         self.jobs = jobs
         self.expires = time.monotonic() + 60
         return None
 
 
 _board = _Board()
+
+
+def start_run() -> None:
+    global _board
+    _board = _Board()
 
 
 def _external(row):
@@ -153,7 +159,8 @@ def _filter(search, max_age_days):
             continue
         ids = (row.get("job_type_ids") or []) + (row.get("position_status_ids") or [])
         items.append(base.feed_item(NAME, "", jid, title=title, company=agency, location=location,
-                                    listed=base.iso(row.get("posted_at")), url=_external(row) or AD + jid,
+                                    listed=base.iso(row.get("posted_at")), closes=base.iso(row.get("closes_at"))[:10],
+                                    url=_external(row) or AD + jid,
                                     salary=base.plain(", ".join(row.get("salary") or [])),
                                     classification=classification, work_type=", ".join(TYPES[i] for i in ids if i in TYPES)))
     return items
@@ -165,7 +172,12 @@ def _ats(url):
 
 
 def _page(job_id):
+    if job_id in _board.pages:
+        return _board.pages[job_id]
     code, body = _board.get(AD + urllib.parse.quote(job_id, safe=""))
+    ad = re.search(r"""<div class=['"]aContainer['"]>""", body, re.I)
+    if base.challenged(code, body, has_content=bool(ad)):
+        return 403, ""
     if code != 200:
         return code, ""
     # Only inspect application controls. The page defines notifyRedirect even for on-site ads.
@@ -179,11 +191,14 @@ def _page(job_id):
         _board.routes[job_id] = _ats(html.unescape(redirect[1]))
     elif re.search(r"""name=['"]applyBtn['"]""", body, re.I):
         _board.routes[job_id] = ("external", "bigredsky")
-    ad = re.search(r"""<div class=['"]aContainer['"]>""", body, re.I)
     if ad:
         content = re.split(r"""<!--\s*<div class=['"]aFooter['"]|<div class=['"]mobile-option-btn['"]""",
                            body[ad.end():], maxsplit=1, flags=re.I)[0]
-        return code, base.guarded(content)
+        if text := base.guarded(content):
+            if len(_board.pages) >= 32:
+                _board.pages.pop(next(iter(_board.pages)))
+            _board.pages[job_id] = (code, text)
+            return code, text
     text = base.plain(body)
     return code, text if _closed(text) else ""
 
