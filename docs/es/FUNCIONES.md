@@ -44,6 +44,7 @@ Añade `"layout": "compact"` en el nivel superior de `docs/cv_<track>.json` del 
 Los tres usan una columna y mantienen el contenido, las verificaciones y el máximo de tres páginas. Cualquier otro valor impide generar el CV. La carta queda igual.
 
 ## Encontrar ofertas
+- **Búsquedas guardadas y alertas.** `job session <slug> alerts --file <dump.json>` compara una captura local de SEEK o LinkedIn con `targets.json` por palabras clave y ubicación. Con `--json` devuelve los filtros visibles y los cambios listos para la propuesta de objetivos. Revisa las búsquedas propuestas antes de incorporarlas. Si falta una alerta para una búsqueda, el informe sugiere activarla por correo. La persona crea o modifica la alerta en el portal.
 - **Fuentes sugeridas.** `job sources-suggest <slug>` propone búsquedas sin guardarlas. Una URL como `https://apply.workable.com/acme/` en `employers` del track identifica una cuenta del ATS público de Workable. Solo se omiten búsquedas con la misma configuración. Indeed, Jora y Jobs by Workable MCP son conectores externos sin entrada de búsqueda.
 - **I WORK FOR SA**. Empleo público de Australia Meridional. Filtra las ofertas del portal por palabras clave y, si quieres, por ubicación (`{"platform": "sagov", "keywords": "engineer", "location": "Adelaide"}`).
 - **APSJobs (empleo público federal).** Añade `{"platform":"apsjobs","keywords":"data","state":["VIC"],"classification":["APS Level 6"],"max_pages":2}` a tus búsquedas. Cada página trae hasta 15 vacantes y el límite predeterminado es de dos páginas. También puedes filtrar por agencia (`department`) y ordenar con `sortBy`. Usa los valores de APSJobs y listas para estado, clasificación y agencia. La postulación se hace en el portal de la agencia. Del 17 de diciembre de 2026 al 4 de enero de 2027, APSJobs pausa la publicación de vacantes nuevas. Es normal que la búsqueda no devuelva resultados.
@@ -106,6 +107,10 @@ Próximamente se incorporarán Gumtree, Indeed, Jora y Backpacker Job Board. Est
 - **Preparar entrevistas.** `/job-interview <slug> <clave>` arma un paquete de preparación: preguntas probables, respuestas STAR con tu historia real y preguntas para hacer. También puede hacer una entrevista de práctica.
 
 ## Mejorar tu perfil
+
+`job session <slug> profile --file <dump.json> [--json]` compara una captura local de SEEK o LinkedIn con el CV maestro principal. Indica secciones, cargos, estudios y habilidades que faltan, y diferencias de fechas cuando están visibles. Registra si hay titular o resumen y qué opciones de visibilidad se muestran, sin guardar datos de contacto. En Indeed puede detectar que la sesión está cerrada.
+
+La captura en Chrome viene desactivada. En **Perfil → Métodos de acceso**, las opciones de perfil y alertas de cada portal comparten la aprobación personal `riesgo-<platform>-session`. El acceso automatizado conlleva riesgo para la cuenta en SEEK, LinkedIn e Indeed. Una vez firmada la aprobación, el asistente puede capturar la página en el Chrome de la persona y guardar el JSON depurado en su carpeta privada. El comando compara el archivo sin conexión. Consulta el [procedimiento de captura](../../.claude/skills/job-improve/SKILL.md#optional-profile-and-alert-comparison-in-chrome).
 - **Qué pide el mercado.** `job gaps <slug>` revisa los avisos relevantes de los últimos 30 días (preseleccionados, en seguimiento y casi calzados) y suma qué piden que tu CV no muestra.
   - **Tipos:** licencias, certificados, chequeos y habilitaciones, membresías, herramientas y conocimientos.
   - **Have it:** lo tienes, pero el CV no lo dice. Agrégalo donde sea verdad.

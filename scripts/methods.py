@@ -31,11 +31,19 @@ PORTALS = {
     "gumtree": [method("read", "search", "Public listings (written permission required)", permitted=False)],
 }
 
+SESSION_PLATFORMS = ("seek", "linkedin", "indeed")
+SESSION_METHODS = tuple(method(cap, "session", "Your logged-in browser (read-only)",
+                               needs_account=True, permitted=False) for cap in ("profile", "alerts"))
+
 
 def catalog():
-    for platform in sources.names():
-        rows = PORTALS.get(platform) or getattr(sources.get(platform), "METHODS", None) or [
-            method("read", "api", "Public jobs API")]
+    registered = sources.names()
+    for platform in dict.fromkeys((*registered, *SESSION_PLATFORMS)):
+        rows = PORTALS.get(platform) or getattr(sources.get(platform), "METHODS", None)
+        if rows is None:
+            rows = [method("read", "api", "Public jobs API")] if platform in registered else []
+        if platform in SESSION_PLATFORMS:
+            rows = [*rows, *SESSION_METHODS]
         for row in rows:
             approval = f"riesgo-{platform}-{row['id']}" if row["needs_account"] and not row["permitted"] else None
             yield dict(row, platform=platform, approval=approval)
@@ -52,8 +60,9 @@ def settings(slug):
     if not isinstance(data, dict):
         raise SystemExit("methods.json: expected a platform object")
     known = {(r["platform"], r["capability"]): r["id"] for r in catalog()}
+    platforms = {platform for platform, _ in known}
     for platform, choices in data.items():
-        if platform not in sources.names():
+        if platform not in platforms:
             raise SystemExit(f"methods.json: unknown platform {platform}")
         if not isinstance(choices, dict):
             raise SystemExit(f"methods.json: expected capability object for {platform}")

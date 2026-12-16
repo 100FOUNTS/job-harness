@@ -2,8 +2,11 @@
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
+import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import call, patch
 
@@ -98,6 +101,29 @@ class TestMethods(Base):
         self.assertTrue(linkedin()["enabled"])
         self.configure({"linkedin": {"apply": False}})
         self.assertFalse(linkedin()["enabled"])
+
+    def test_session_defaults_and_personal_opt_in(self):
+        def sessions():
+            return [r for r in methods.effective("ana") if r["id"] == "session"]
+
+        self.assertEqual({(r["platform"], r["capability"]) for r in sessions()},
+                         {(p, c) for p in ("seek", "linkedin", "indeed") for c in ("profile", "alerts")})
+        self.configure({"indeed": {"alerts": "session"}})
+        for row in sessions():
+            self.assertEqual(row["label"], "Your logged-in browser (read-only)")
+            self.assertEqual((row["needs_account"], row["permitted"], row["implemented"], row["enabled"]),
+                             (True, False, True, False))
+            self.assertEqual((row["risk"], row["reason"], row["approval"]),
+                             ("account", "unsigned", f"riesgo-{row['platform']}-session"))
+        gid = gates.request("ana", "riesgo-indeed-session", [], "test")
+        with self.assertRaisesRegex(SystemExit, "human signature"):
+            gates.sign("ana", gid, True, "User approved in chat: yes")
+        signed = self.sign("riesgo-indeed-session")
+        self.assertEqual({r["capability"] for r in sessions() if r["enabled"]}, {"profile", "alerts"})
+        self.configure({"indeed": {"alerts": False}})
+        self.assertEqual({r["capability"] for r in sessions() if r["enabled"]}, {"profile"})
+        self.reject(signed, "withdraw")
+        self.assertFalse(any(r["enabled"] for r in sessions()))
 
     def searches(self):
         searches = [{"platform": p, "keywords": "gis"} for p in ("seek", "linkedin", "wagov")]
@@ -210,6 +236,22 @@ class TestMethods(Base):
         self.assertEqual(gates.find("ana", gid)["status"], "signed")
         self.configure({"seek": {"apply": False}})                      # her own explicit setting still wins
         self.assertEqual(self.seek()["reason"], "settings")
+
+    def test_session_signatures_preserve_laura_like_apply_states(self):
+        old = self.old_human_go_live("0.12.1 go-live")
+        self.sign("riesgo-linkedin-easy-apply")
+
+        def previous_methods():
+            return [r for r in methods.effective("ana") if r["id"] != "session"]
+
+        before = previous_methods()
+        consent = gates.find("ana", old)
+        self.assertEqual(self.seek()["reason"], "legacy")
+        self.assertIn(("easy-apply", "signed"), {(r["id"], r["reason"]) for r in before})
+        for platform in ("seek", "linkedin", "indeed"):
+            self.sign(f"riesgo-{platform}-session")
+            self.assertEqual(previous_methods(), before)
+        self.assertEqual(gates.find("ana", old), consent)
 
     def test_rejecting_a_risk_approval_is_human_only_like_granting_it(self):
         """An agent must not be able to switch a person's SEEK consent off by rejecting (or revoking) it."""
@@ -348,6 +390,27 @@ class TestMethods(Base):
         self.configure({"unknown": {}})
         self.assertIn("unknown platform", panel.approvals_data("ana", True)["methods_error"])
         html = (ROOT / "templates/panel.html").read_text()
-        for key in ("title", "warning", "request", "enabled", "disabled", "unsigned", "legacy", "settings",
+        for key in ("title", "session", "profile", "alerts", "warning", "request", "enabled", "disabled", "unsigned", "legacy", "settings",
                     "signed", "public", "permitted", "unimplemented", "ip", "account", "none"):
             self.assertRegex(html, rf'"methods\.{key}": \["[^"]+", "[^"]+"\]')
+
+    @unittest.skipUnless(shutil.which("node"), "Node is needed to render the methods table")
+    def test_panel_renders_session_risk_in_both_languages(self):
+        html = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
+        translations = html[html.index("const TR ="):html.index("const te =")]
+        render = re.search(r"^function methodTable\(A\) \{.*?^\}", html, re.M | re.S)[0]
+        rows = json.dumps(panel.approvals_data("ana", True))
+        rendered = subprocess.check_output(["node", "-"], input=translations + render + f"""
+const rows = {rows};
+LANG = 'en'; const en = methodTable(rows);
+LANG = 'es'; console.log(JSON.stringify([en, methodTable(rows)]));
+""", encoding="utf-8")
+        en, es = json.loads(rendered)
+        for markup, label, capabilities, risk in [
+            (en, "Your logged-in browser (read-only)", ("Profile", "Alerts"), "Account"),
+            (es, "Tu navegador con sesión iniciada (solo lectura)", ("Perfil", "Alertas"), "Cuenta"),
+        ]:
+            for platform in ("seek", "linkedin", "indeed"):
+                for capability in capabilities:
+                    self.assertRegex(markup, rf"{platform}\.{capability} · {re.escape(label)}</td>\s*<td>{risk}</td>")
+                self.assertEqual(markup.count(f'data-risk="riesgo-{platform}-session"'), 1)

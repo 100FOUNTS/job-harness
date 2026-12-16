@@ -7,6 +7,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 ## [Unreleased]
 
 ### Added
+- Optional read-only Chrome session methods for SEEK, LinkedIn and Indeed, off by default and gated by personal account-risk approval. `job session` compares saved SEEK and LinkedIn alert and profile captures offline, and detects logged-out Indeed pages.
 - `job doctor` warns when employer reference data is missing or when the WGEA and sponsor snapshots are out of date. It also checks locally imported sponsor lists, which take priority over the shipped lists.
 - `job sources <slug> [--days N] [--json]` reports ad coverage, exclusive and shared shortlisted groups, and application outcomes by platform.
 - `job ats-boards` lists Australian employer boards by niche with ready-to-paste searches for `targets.json` and optional JSON output.

@@ -44,6 +44,7 @@ Set `"layout": "compact"` at the top level of the candidate’s `docs/cv_<track>
 All three use one column and keep the same content, checks and three-page limit. Other values fail the build. The cover letter stays the same.
 
 ## Finding jobs
+- **Saved searches and alerts.** `job session <slug> alerts --file <dump.json>` compares a local SEEK or LinkedIn capture with `targets.json` by keyword and location. Add `--json` for the site's visible filters and a merge patch for the existing targets proposal. Review the additions before applying them. If a target search has no alert, the report suggests setting up email delivery. The person creates or changes the alert on the site.
 - **Source suggestions.** `job sources-suggest <slug>` previews searches without saving them. An employer URL such as `https://apply.workable.com/acme/` in a track’s `employers` identifies a public Workable ATS account. Only matching search configurations are skipped. Indeed, Jora and Jobs by Workable MCP are external connectors with no search entry.
 - **I WORK FOR SA**. South Australian government jobs. Search the public board locally by keywords and optional location (`{"platform": "sagov", "keywords": "engineer", "location": "Adelaide"}`).
 - **APSJobs (Australian Public Service).** Add `{"platform":"apsjobs","keywords":"data","state":["VIC"],"classification":["APS Level 6"],"max_pages":2}` to your saved searches. Each page has up to 15 vacancies and the default limit is two pages. You can also filter by `department` and order by `sortBy`. Use APSJobs option values and arrays for state, classification and department. Apply on the agency’s recruitment site. APSJobs pauses new vacancies from 17 December 2026 to 4 January 2027, so empty results are normal then.
@@ -106,6 +107,10 @@ Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will u
 - **Interview prep.** `/job-interview <slug> <key>` builds a prep pack: likely questions, STAR answers from your real history, questions to ask. It can also run a mock interview.
 
 ## Improving your profile
+
+`job session <slug> profile --file <dump.json> [--json]` compares a local SEEK or LinkedIn capture with the primary master CV. It reports missing sections, roles, education, skills and date differences when visible. The report keeps headline and summary presence and visible account flags without retaining contact details. An Indeed capture can report a logged-out session.
+
+Chrome capture is off by default. In **Profile → Access methods**, each platform's read-only profile and alerts share a personal `riesgo-<platform>-session` approval. Automated access carries an account risk on SEEK, LinkedIn and Indeed. Once the person signs, the assistant can capture the requested page in their own Chrome and save a cleaned JSON file in their private candidate folder. The CLI compares that file offline. See the [capture procedure](../.claude/skills/job-improve/SKILL.md#optional-profile-and-alert-comparison-in-chrome).
 - **What the market asks for.** `job gaps <slug>` reads the last 30 days of relevant ads (shortlisted, tracked and near misses) and adds up what they ask for that your CV lacks.
   - **Kinds:** licences, certificates, checks and clearances, memberships, tools and software, and knowledge.
   - **Have it:** you have it but the CV does not say so. Add it where true.
