@@ -72,6 +72,7 @@ Ads it dropped stay visible in the panel, with the reason. The best near misses 
 - **Panel and plan.** The panel's *Improve profile* tab shows the same data. `/job-improve <slug>` has Claude turn it into a ranked plan (`improve.md`), ask about things you have but never wrote down, and propose catalogue additions. On Mondays the daily report shows the top three of each kind.
 
 ## Employers and visits
+- **Data freshness.** `job doctor` warns separately when active or accredited sponsor lists are over 18 months old or WGEA data is over 24 months old. It checks the latest date for each list in the directory and any local import.
 - **Favourite companies.** Star an employer to keep your own list of companies to apply to or follow closely. You can star it on a board card, in the *Companies* tab or in *Visits* (in the list or the map pop-up, where its pin gets a ★). You can also type its name there, even if it has no ads yet.
   - **What each one shows:** what you have with it on the board (to apply, applied, interviews), a note, and a link to find a contact.
   - **Filter:** *Favourites* narrows the board, the companies table and the Visits map to them.
