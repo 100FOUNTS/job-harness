@@ -24,6 +24,11 @@ PORTALS = {
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
     "wagov": [method("read", "search", "WA Government search", permitted=False)],
     "adzuna": [method("read", "api", "Developer API", needs_account=True)],
+    # Public pages without an account whose robots.txt or terms do not allow automated reading: on like the other
+    # account-free reads (they only run when the person adds a search for them), but shown with their real risk.
+    "dayforce": [method("read", "api", "Job feed (robots.txt disallows)", permitted=False)],
+    "ethicaljobs": [method("read", "search", "Public listings (terms §9 restrict copying)", permitted=False)],
+    "gumtree": [method("read", "search", "Public listings (written permission required)", permitted=False)],
 }
 
 

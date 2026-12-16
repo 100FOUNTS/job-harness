@@ -47,7 +47,8 @@ class TestMethods(Base):
 
     def test_defaults_and_metadata(self):
         rows = methods.effective("ana")
-        self.assertEqual({r["platform"] for r in rows if r["risk"] == "ip"}, {"seek", "linkedin", "wagov"})
+        self.assertEqual({r["platform"] for r in rows if r["risk"] == "ip"},
+                         {"seek", "linkedin", "wagov", "dayforce", "ethicaljobs", "gumtree"})   # account-free: on, real risk shown
         for row in rows:
             self.assertEqual(row["enabled"], row["capability"] == "read")
             self.assertIn(row["capability"], methods.CAPABILITIES)
