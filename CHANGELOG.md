@@ -6,6 +6,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+### Added
+- Target proposals now offer niche sources for explicit opt-in. Suggestions check the live registry, flag access restrictions and separate alerts and agent-run connectors from searches.
+- `job sources-suggest <slug>` recommends Australian niche job sources and shows ready-to-paste searches for supported portals. It leaves targets unchanged.
+
 ## [0.12.1] - 2026-12-10
 
 Fewer good jobs thrown away by the pre-filter.

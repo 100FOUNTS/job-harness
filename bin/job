@@ -6,6 +6,7 @@
   job doctor [--json]                          what this machine can run, and how to fix what is missing
   job new <slug> --name "..."                  create a candidate
   job discover <slug>                          new jobs from the saved searches (no browser, no LLM)
+  job sources-suggest <slug>                   suggest niche sources without changing targets
   job suggest <slug> list|clear [phrase]       title words the filter could accept, learnt from your rescues
   job triage <slug>                            deterministic pre-filter → shortlist.json
   job db <slug> import|stats|show <key>|sql "<SELECT>"   every ad ever listed (jobs.db): verdicts, reposts, market
@@ -68,7 +69,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 S = ROOT / "scripts"
-DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
+DIRECT = {"sources-suggest": "source_suggest.py",
+          "launcher": "launcher.py", "backup": "backup.py", "passphrase": "passphrase.py", "status": "status.py", "setup": "setup.py", "doctor": "doctor.py", "new": "new_candidate.py", "discover": "discover.py",
           "triage": "triage.py", "db": "jobdb.py", "docs": "docs.py", "lint": "lint.py", "facts": "facts.py", "track": "tracker.py", "eval": "evaluate.py",
           "report": "report.py", "prepare": "prepare.py", "apply": "apply.py", "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py", "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py", "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py", "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py", "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py", "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py", "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py"}
 

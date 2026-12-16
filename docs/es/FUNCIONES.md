@@ -27,6 +27,7 @@ Después la corrida marca como sin respuesta las postulaciones sin noticias, esc
 Las ofertas descartadas siguen visibles en el panel, con el motivo. Las que casi calzaron en la semana aparecen en *Maybe worth a look*, y rescatar una le enseña un título nuevo al filtro.
 
 ## Encontrar ofertas
+- **Fuentes sugeridas.** `job sources-suggest <slug>` propone búsquedas sin guardarlas. Una URL como `https://apply.workable.com/acme/` en `employers` del track identifica una cuenta del ATS público de Workable. Solo se omiten búsquedas con la misma configuración. Indeed, Jora y Jobs by Workable MCP son conectores externos sin entrada de búsqueda.
 - **Más fuentes, sin scraping.** Sigue a empresas puntuales por sus feeds públicos en Greenhouse, Lever, Ashby, Workable o SmartRecruiters, con una entrada como `{"platform": "lever", "company": "acme", "location": "Perth"}` en `targets.json`. También puedes sumar Adzuna con una clave gratuita (`JOB_ADZUNA_APP_ID` / `JOB_ADZUNA_APP_KEY`). `job doctor` muestra las fuentes. Un portal o país nuevo es un módulo chico: [ADDING-A-SOURCE.md](../ADDING-A-SOURCE.md) (en inglés).
 - **Pega un link.** ¿Encontraste un aviso por tu cuenta? Pega el link en el panel, o el texto si la página no se puede leer, o ejecuta `job addlink <slug> <url>`. Lo puntúa, le prepara CV y carta y lo deja en *To apply*. Si tus reglas lo habrían descartado, te dice por qué.
 
