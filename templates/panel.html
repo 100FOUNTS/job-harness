@@ -780,8 +780,8 @@ const TR = {
   "btn.preparing": ["Preparing…", "Preparando…"], "btn.close": ["Close", "Cerrar"], "btn.retry": ["Retry", "Reintentar"],
   "board.empty.todo": ["No ads match these filters.", "No hay avisos con estos filtros."], "board.empty.sent": ["Drag applications here after you send them.", "Arrastra aquí lo que ya enviaste."],
   "alerts.read": ["Read the ad in your browser", "Lee el aviso en tu navegador"],
-  "alerts.saved": ["Description saved. Run triage.", "Descripción guardada. Ejecuta el filtro de avisos."],
-  "alerts.save": ["Save the full ad with {command}.", "Guarda el aviso completo con {command}."],
+  "alerts.saved": ["Description saved. The next daily run will judge it.", "Descripción guardada. La próxima corrida diaria la evaluará."],
+  "alerts.save": ["Open the ad and ask your AI app to save its full text for this job.", "Abre el aviso y pide a tu IA que guarde su texto completo para este aviso."],
   "board.empty.interview": ["When they call you, move the card here.", "Cuando te llamen, mueve la tarjeta aquí."], "board.empty.offer": ["When an offer arrives, move the card here.", "Cuando llegue una oferta, mueve la tarjeta aquí."],
   "board.empty.closed": ["Rejections, no responses and closed ads end up here.", "Los rechazos, las no respuestas y los avisos cerrados terminan aquí."],
   "board.showing": ["Day", "Día"], "board.top": ["Top picks (all days)", "Mejores (todos los días)"], "board.today": ["Today", "Hoy"],
@@ -1740,7 +1740,7 @@ function board() {
     ${esc([j.company, j.location, j.count > 1 ? `×${j.count}` : ""].filter(Boolean).join(" · "))}
     ${j.teaser ? `<div>${esc(j.teaser)}</div>` : ""}
     <div>${esc(j.has_description ? t("alerts.saved") :
-      t("alerts.save", {command: `job alerts ${D.slug} describe ${j.key} --file <text-file>`}))}</div></li>`).join("")}</ul></section>` : "";
+      t("alerts.save"))}</div></li>`).join("")}</ul></section>` : "";
   $("#main").innerHTML = `${alerts}<div class="board-wrap"><div class="board" id="board">${cols}</div></div>`;
   const wrap = $(".board-wrap");
   wrap.scrollLeft = left;
