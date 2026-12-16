@@ -23,6 +23,13 @@ import reachout
 import tracker
 
 
+def enter(case, manager):
+    """TestCase.enterContext for Python 3.9 (it only exists from 3.11)."""
+    value = manager.__enter__()
+    case.addCleanup(manager.__exit__, None, None, None)
+    return value
+
+
 class NetworkTests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -34,7 +41,7 @@ class NetworkTests(unittest.TestCase):
             path = self.person / name
             path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(sample / name, path)
-        self.enterContext(patch.dict(os.environ, JOB_DATA_DIR=temp.name, JOB_CANDIDATES_DIR=str(self.person.parent),
+        enter(self, patch.dict(os.environ, JOB_DATA_DIR=temp.name, JOB_CANDIDATES_DIR=str(self.person.parent),
                                      JOB_PACKAGE_DIR=str(self.root / "packages"), JOB_UPDATE_CHECK="0"))
         self.store = self.person / "network.json"
         self.ad("west", "Westco")

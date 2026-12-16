@@ -18,14 +18,21 @@ import tracker
 import triage
 
 
+def enter(case, manager):
+    """TestCase.enterContext for Python 3.9 (it only exists from 3.11)."""
+    value = manager.__enter__()
+    case.addCleanup(manager.__exit__, None, None, None)
+    return value
+
+
 class EvidenceTests(Base):
     def setUp(self):
         super().setUp()
-        self.enterContext(patch.dict(os.environ, JOB_PACKAGE_DIR=str(self.tmp / "packages")))
+        enter(self, patch.dict(os.environ, JOB_PACKAGE_DIR=str(self.tmp / "packages")))
         self.db = self.d / "jobs.db"
         self.job = dict(key="seek:1", company="Acme", title="Analyst", platform="seek", url="https://example.test")
         self.entries = {sponsors.normalize("Acme"): {"name": "ACME", "lists": ["accredited 2025-01-15"]}}
-        self.enterContext(patch("sponsors._index", return_value=(self.entries, {})))
+        enter(self, patch("sponsors._index", return_value=(self.entries, {})))
 
     def insert(self, i, text):
         date = f"2026-01-0{i}"

@@ -252,6 +252,7 @@ step('resume');
         result = self.browser.prepare_indeed("ana", KEY)
         if any(message in result.get("note", "") for message in (
             "Executable doesn't exist", "Permission denied", "Operation not permitted", "Chromium could not start",
+            "Playwright is unavailable",
         )):
             self.skipTest(result["note"])
         self.assertEqual(result["status"], "in-progress", result)

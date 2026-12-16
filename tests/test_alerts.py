@@ -38,10 +38,12 @@ def alert(body, sent="Wed, 15 May 2030 09:00:00 +0800"):
     message = EmailMessage()
     message["From"] = "SEEK Recommendations <jobmail@seek.com.au>"
     message["Subject"] = "New jobs for mapping"
+    invalid = sent == "Invalid date"          # Python 3.9 refuses to build a message with this header: swap it in the bytes
     if sent:
-        message["Date"] = sent
+        message["Date"] = "Wed, 15 May 2030 09:00:00 +0800" if invalid else sent
     message.set_content(body)
-    return message.as_bytes()
+    raw = message.as_bytes()
+    return raw.replace(b"Date: Wed, 15 May 2030 09:00:00 +0800", b"Date: Invalid date") if invalid else raw
 
 
 def card(jid, title, company="Example Atlas"):
