@@ -22,7 +22,7 @@ import osutil
 import pdftext
 import methods
 import sources
-from common import UA, apply_tools_dir, macos_ca_bundle, plugin_mode, reference_dir, setting, sponsors_file, tools_dir
+from common import apply_tools_dir, macos_ca_bundle, plugin_mode, reference_dir, setting, sponsors_file, tools_dir
 
 MIN_PY, MIN_NODE = (3, 9), 20
 SPONSOR_MAX_AGE_MONTHS = 18
