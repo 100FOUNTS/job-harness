@@ -305,7 +305,8 @@ def notes_for(job: dict[str, Any], hits: list[str], odds: dict[str, Any] | None 
     route = job.get("apply_route")                  # read where the harness reads the ad (applyroute.py); "" = not known
     how = ((L["how_li_easy"] if job.get("easy_apply") or route == "quick" else L["how_li_ext"] if route == "external" else L["how_li"])
            if job["platform"] == "linkedin"
-           else L["how_sagov"] if job["platform", "how_ntgov"] if job["platform"] == "sagov" and job.get("apply_ats") == "bigredsky"
+           else L["how_sagov"] if job["platform"] == "sagov" and job.get("apply_ats") == "bigredsky"
+           else L["how_ntgov"] if job["platform"] == "ntgov"
            else L["how_wagov"] if job["platform"] == "wagov" else L["how_link"] if job["platform"] == "link"
            else (L["how_seek_quick"] if route == "quick" else L["how_seek_ext"] if route == "external" else L["how_seek"])
            if job["platform"] == "seek" else L["how_other"])
@@ -427,6 +428,9 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     ranked = ranked[:max(0, max_n - len(out))]            # --max is per day: a second run only tops the package up
     live = []
     for sc, j in ranked:                                  # never build a package for an ad that has already closed
+        if j["platform"] == "gumtree":
+            from sources import gumtree
+            gumtree.remember(j["id"], j["url"])
         state, closes = alive(j["key"])
         time.sleep(random.uniform(1.0, 2.0))
         if state is False:

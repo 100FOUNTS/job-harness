@@ -10,6 +10,7 @@ Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs e I WORK FOR SA, las 
 Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y NT Government Jobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
 Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y APSJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
 Busca ofertas nuevas en SEEK, LinkedIn, WA Government Jobs y EthicalJobs, las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
+Busca ofertas nuevas en SEEK, LinkedIn y WA Government Jobs, Gumtree Jobs (opcional, requiere permiso escrito), las ordena según tu perfil real y prepara un CV y una carta revisados para las mejores. Tú haces clic en Aplicar.
 
 [![CI: macOS · Windows · Linux](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml/badge.svg)](https://github.com/100FOUNTS/job-harness/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/license-MIT-22c55e.svg)](../../LICENSE)
@@ -93,6 +94,7 @@ flowchart LR
         B1["SEEK, LinkedIn, WA Government Jobs, NT Government Jobs"]
         B1["SEEK, LinkedIn, WA Government Jobs, APSJobs"]
         B1["SEEK, LinkedIn, WA Government Jobs, EthicalJobs"]
+        B1["SEEK, LinkedIn, WA Government Jobs, Gumtree"]
         B2["Feeds de ATS: Greenhouse, Lever, Workable,<br/>SmartRecruiters, Ashby<br/>Adzuna (opcional, clave gratis)"]
     end
     PASTE["Pegas un link<br/>en el panel"]

@@ -15,6 +15,7 @@ scripts/sources/
   seek.py linkedin.py wagov.py ntgov.py adzuna.py            portals
   seek.py linkedin.py wagov.py apsjobs.py adzuna.py  portals
   seek.py linkedin.py wagov.py ethicaljobs.py adzuna.py            portals
+  seek.py linkedin.py wagov.py gumtree.py adzuna.py            portals
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
 ```
 

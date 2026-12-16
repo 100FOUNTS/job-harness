@@ -213,6 +213,11 @@ def keep_previous(path: Path) -> None:
         path.rename(path.with_name(f"{path.stem}.{stamp}{path.suffix}"))
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
     def __init__(self, allowed: Callable[[str], bool]):
         self.allowed = allowed
@@ -224,12 +229,15 @@ class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] | None = None,
-             opener: urllib.request.OpenerDirector | None = None) -> tuple[int, str]:
-    """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts."""
+             opener: urllib.request.OpenerDirector | None = None, follow_redirects: bool = True) -> tuple[int, str]:
+    """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts.
+    follow_redirects=False: stop at the first redirect (its status is returned)."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
     try:
         if opener is not None:
             open_url = opener.open
+        elif not follow_redirects:
+            open_url = urllib.request.build_opener(_NoRedirect()).open
         elif redirect_ok is not None:
             open_url = urllib.request.build_opener(_RestrictedRedirect(redirect_ok)).open
         else:

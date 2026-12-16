@@ -43,7 +43,7 @@ from jobdb import connect
 OPEN_ATS = {"greenhouse": r"greenhouse\.io", "lever": r"lever\.co", "ashby": r"ashbyhq\.com",
             "workable": r"workable\.com", "smartrecruiters": r"smartrecruiters\.com"}
 ACCOUNT_ATS = {"bigredsky": r"(?:^|\.)bigredsky\.com$|^(?:www\.)?iworkfor\.sa\.gov\.au$",
-               "erecruit": r"^jobs\.nt\.gov\.au$",
+               "erecruit": r"^jobs\.nt\.gov\.au$", "gumtree": r"(?:^|\.)gumtree\.com\.au$",
                "workday": r"myworkdayjobs\.com|myworkdaysite\.com|workday\.com", "pageup": r"pageuppeople\.com",
                "taleo": r"taleo\.net", "icims": r"icims\.com", "successfactors": r"successfactors\.(com|eu)|sapsf\.",
                "oracle": r"oraclecloud\.com", "neogov": r"governmentjobs\.com|neogov\.com", "jobvite": r"jobvite\.com",
