@@ -1,7 +1,7 @@
 """Discover new jobs from the candidate's saved searches, without a browser and without the LLM.
 
 Each search names its `platform`; the portal code lives in scripts/sources/ (one small module per portal, see
-docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, adzuna and the company feeds greenhouse, lever, workable,
+docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, jobtools, adzuna and the company feeds greenhouse, lever, workable,
 smartrecruiters, ashby. A handful of requests per day, spaced out, like a person opening their alerts.
 
   job discover <slug> [--max-age-days 3] [--dry]
