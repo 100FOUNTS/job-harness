@@ -59,6 +59,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Triage keeps ads that pair a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles. The shortlist, package summary and panel flag the opening, and the ranking deducts 10 points.
 - Corrected challenge detection across public job sources, PageUp availability checks, SmartJobs QLD reference links and closing dates, ACT vacancy text and IDs, pasted Careers Vic and SmartJobs links, macOS TLS trust fallback, and I WORK FOR SA closing dates and duplicate ad requests.
 - Experience ranges in ads use their lower bound, including titles ending in ranges such as `5–10+ years`.
+- Windows: a second run on the same day keeps the earlier `jobs.json` instead of failing when the backup name already exists.
+- Python 3.9: an alert email with a malformed `Date` header is read without a date instead of failing.
+- The panel asks the person to have their AI app save an alert ad's full text, instead of showing a command.
+- Documentation: one version of each sentence after the source additions, and up-to-date guides for Codex CLI, Gemini CLI, Cursor and OpenCode.
 - After SEEK answers a search with a 403 or a Cloudflare challenge, the run sends no more SEEK searches, ad reads or route checks. Triage keeps the block from discovery. Extra requests against a challenge only prolong it.
 - `job doctor` probes the SEEK search API and distinguishes a Cloudflare challenge or HTTP 403 from an unreachable endpoint.
 - Discovery includes per-search ad counts and errors in JSON, terminal output and the daily log and report.
