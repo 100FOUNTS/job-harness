@@ -4,6 +4,7 @@ const { execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const indeed = () => require("./indeed");
 
 const [, , profile, fixture] = process.argv;
 const selector = [
@@ -16,14 +17,20 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const pace = () => wait(80 + Math.random() * 150);
 
 let context, page, registry, folder, screenshotDir;
+let indeedJob, openingPopup = false, indeedUploaded = false, indeedPrevious;
 let shot = 0;
 let generation = 0;
+const indeedHost = hostname => /(^|\.)indeed\.com\.?$/i.test(hostname);
 
 function permitted(url, write = false, linkedinKey = null) {
+  if (write && indeedJob) throw new Error("Use the review-only Indeed Apply driver.");
   if (fixture && url === fixture) return;
   const parsed = new URL(url);
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
     throw new Error("Only HTTPS page URLs without credentials are allowed.");
+  }
+  if (write && indeedHost(parsed.hostname)) {
+    throw new Error("Use the review-only Indeed Apply driver.");
   }
   if (write && /(^|\.)linkedin\.com\.?$/i.test(parsed.hostname)) {
     const job = parsed.pathname.match(/^\/jobs\/view\/(?:[\w-]+-)?([0-9]+)\/?$/);
@@ -50,42 +57,54 @@ async function start() {
   });
   page = context.pages()[0] || await context.newPage();
   for (const other of context.pages()) if (other !== page) await other.close();
-  context.on("page", other => { if (other !== page) other.close().catch(() => {}); });
+  context.on("page", other => { if (other !== page && !openingPopup) other.close().catch(() => {}); });
   await page.route("**/*", route => {
     const request = route.request();
     if (request.isNavigationRequest()) {
       try { permitted(request.url()); } catch { return route.abort(); }
+      if (!indeedJob && new URL(request.url()).hostname === "smartapply.indeed.com") return route.abort();
     }
     return route.continue();
   });
   // Install before site code. Block implicit native submits and recheck click targets at dispatch.
-  await page.addInitScript(() => {
+  await context.addInitScript(indeed().installGuard);
+  await context.addInitScript(() => {
     window.addEventListener("click", event => {
+      if (window.__indeedFixture || /(^|\.)indeed\.com\.?$/i.test(location.hostname)) return;
       if (window.__jobHarnessBlocksClick?.(event)) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
     }, true);
     window.addEventListener("submit", event => {
+      if (window.__indeedFixture || /(^|\.)indeed\.com\.?$/i.test(location.hostname)) return;
       if (!window.__jobHarnessMaySubmit?.(event.submitter)) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }
     }, true);
   });
-  page.on("framenavigated", frame => {
-    if (frame !== page.mainFrame()) return;
-    const previous = registry;
-    registry = null;
-    previous?.dispose().catch(() => {});
+  context.on("page", observe);
+  observe(page);
+}
+
+function clearRegistry() {
+  const previous = registry;
+  registry = null;
+  previous?.dispose().catch(() => {});
+}
+
+function observe(tab) {
+  tab.on("framenavigated", frame => {
+    if (page === tab && frame === tab.mainFrame()) clearRegistry();
   });
-  page.setDefaultTimeout(5000);
-  page.setDefaultNavigationTimeout(12000);
+  tab.setDefaultTimeout(5000);
+  tab.setDefaultNavigationTimeout(12000);
 }
 
 async function elements() {
   if (!registry) {
-    const handle = await page.evaluateHandle(({ selector, generation }) => {
+    const handle = await page.evaluateHandle(({ selector, generation, indeedMode }) => {
       const ids = new WeakMap();
       const indexed = new Map();
       let next = 0;
@@ -139,6 +158,9 @@ async function elements() {
         const form = node.form || node.closest("form");
         const type = node.type || tag;
         const name = label(node);
+        const group = indeedMode && node.closest("fieldset,[role=radiogroup],[role=group]");
+        const question = clean(group?.querySelector?.("legend")?.innerText || group?.getAttribute?.("aria-label") ||
+          group?.getAttribute?.("aria-labelledby")?.split(/\s+/).map(ref => document.getElementById(ref)?.innerText).join(" "));
         const role = node.getAttribute("role") || ({
           textarea: "textbox", select: node.multiple ? "listbox" : "combobox", button: "button", a: "link",
           input: ({ checkbox: "checkbox", radio: "radio", number: "spinbutton",
@@ -175,7 +197,15 @@ async function elements() {
         return { id: id(node), role, label: name, type, tag, required: !!node.required ||
           node.getAttribute("aria-required") === "true", disabled: node.matches(":disabled") ||
           node.getAttribute("aria-disabled") === "true", value,
-          form: form ? id(form) : null, options, submit, clickable };
+          form: form ? id(form) : null, options, submit, clickable,
+          ...(indeedMode ? {
+            question,
+            explicit: !!(node.labels?.length || node.getAttribute("aria-label") || node.getAttribute("aria-labelledby")),
+            required: !!node.required || node.getAttribute("aria-required") === "true" ||
+              group?.getAttribute("aria-required") === "true" || /\*\s*$|\(required\)\s*$/i.test(question || name),
+            readonly: !!node.readOnly,
+            radioGroup: type === "radio" ? radios[0] && id(radios[0]) : null,
+          } : {}) };
       }
       Object.defineProperty(window, "__jobHarnessBlocksClick", {
         configurable: true, value: event => {
@@ -210,7 +240,7 @@ async function elements() {
         describe: node => node?.isConnected && node.matches(selector) && visible(node) ? describe(node) : null,
         allowSubmit: node => { submitter = node; },
       };
-    }, { selector, generation: ++generation });
+    }, { selector, generation: ++generation, indeedMode: !!indeedJob });
     registry = handle;
   }
   return registry;
@@ -411,13 +441,178 @@ async function act({ command, id, expected_url, value, option, on, path: file, l
   }
 }
 
+const indeedSelectors = {
+  entry: '[data-testid=primary-apply-action] a[target=_blank]',
+  menu: '[data-testid=ResumeOptionsMenu]',
+  uploadMenu: '[data-testid=ResumeOptionsMenu-upload]',
+  file: 'input[type=file][data-testid=resume-selection-file-resume-radio-card-file-input]',
+  radio: '[data-testid=resume-selection-file-resume-radio-card-input]',
+};
+
+async function indeedState() {
+  if (page.isClosed()) return { phase: "closed" };
+  const screen = await page.evaluate(indeed().documentState, indeedJob);
+  if (screen.phase === "review" && !indeedUploaded) return { phase: "unrecognised" };
+  if (screen.phase !== "questions") return screen;
+  const info = await (await elements()).evaluate(api => api.snapshot());
+  return { ...screen, ...info };
+}
+
+async function waitForIndeed() {
+  for (let i = 0; i < 12; i++) {
+    const screen = await indeedState();
+    if (screen.phase !== "unrecognised") return screen;
+    await wait(250);
+  }
+  return indeedState();
+}
+
+function indeedSignature(screen) {
+  return JSON.stringify([page.url(), screen.phase, screen.headings, screen.elements?.map(field => field.label)]);
+}
+
+async function indeedAction(operation, node, act) {
+  await page.evaluate(indeed().documentState, { ...indeedJob, operation, element: node });
+  try {
+    await act(node);
+  } finally {
+    await page.evaluate(indeed().documentState, { ...indeedJob, operation: "clearGuard" }).catch(() => {});
+  }
+}
+
+async function indeedControl(operation, act, locator = page.locator(indeedSelectors[operation])) {
+  const node = await locator.elementHandle();
+  try {
+    return await indeedAction(operation, node, act);
+  } finally {
+    await node.dispose();
+  }
+}
+
+async function indeedStep(request) {
+  const { command, job, title, url, expected_url, path: cv } = request;
+  if (command === "indeed_open") {
+    const search = new URL(url);
+    if (!(fixture && url === fixture) && (search.origin !== "https://au.indeed.com" || search.username ||
+        search.password || search.pathname !== "/jobs" || search.searchParams.getAll("vjk").join() !== job)) {
+      throw new Error("Open Indeed from the selected result on the search page.");
+    }
+    if (indeedJob) throw new Error("Finish the current Indeed application in Chrome first.");
+    if (!context) await start();
+    indeedJob = { job, title, fixture: Boolean(fixture && url === fixture) };
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    return waitForIndeed();
+  }
+  if (!indeedJob) throw new Error("Open the tracked Indeed search first.");
+  const screen = await indeedState();
+  if (command === "indeed_state") {
+    if (indeedPrevious && indeedSignature(screen) === indeedPrevious) return { phase: "stalled" };
+    return screen;
+  }
+  if (!["entry", "resume", "questions"].includes(screen.phase)) return screen;
+  const current = page.url();
+  if (expected_url && current !== expected_url) throw new Error("The Indeed step changed. Read it again.");
+  if (command === "indeed_entry" && screen.phase === "entry") {
+    const old = page;
+    openingPopup = true;
+    try {
+      const [popup] = await Promise.all([
+        old.waitForEvent("popup", { timeout: 8000 }),
+        indeedControl("entry", node => node.click(), old.locator(indeedSelectors.entry).filter({ hasText: /^\s*Apply with Indeed\s*$/i })),
+      ]);
+      page = popup;
+      clearRegistry();
+      await old.close();
+      await page.waitForLoadState("domcontentloaded");
+      await page.bringToFront();
+    } finally {
+      openingPopup = false;
+      for (const other of context.pages()) if (other !== page) await other.close();
+    }
+    return waitForIndeed();
+  }
+  if (command === "indeed_resume" && screen.phase === "resume") {
+    if (!/\.pdf$/i.test(cv)) throw new Error("The tracked CV must be a PDF.");
+    const pickFile = () => {};  // Keep Chrome's native file picker from opening during the menu click.
+    page.on("filechooser", pickFile);
+    try {
+      await indeedControl("menu", node => node.click());
+      await indeedControl("uploadMenu", node => node.click());
+      await indeedControl("file", node => node.setInputFiles(cv));
+      const selected = { ...indeedJob, operation: "resumeSelected", element: path.basename(cv) };
+      const radio = page.locator(indeedSelectors.radio);
+      if (!await radio.isChecked()) await indeedControl("radio", node => node.check(), radio);
+      await page.waitForFunction(indeed().documentState, selected, { timeout: 5000 });
+      indeedUploaded = true;
+    } finally {
+      page.off("filechooser", pickFile);
+    }
+  } else if (command !== "indeed_continue" || screen.phase !== "questions") {
+    throw new Error("The Indeed step is unavailable. Review in Chrome.");
+  }
+  if (command === "indeed_continue") {
+    for (const change of request.changes) {
+      if (page.url() !== current) throw new Error("The Indeed step changed. Read it again.");
+      const { state, node } = await target(change.id);
+      try {
+        const field = await state.evaluate((api, item) => api.describe(item), node);
+        if (!field || field.disabled || field.readonly || field.label !== change.label ||
+            field.question !== change.question) throw new Error("An Indeed field changed. Read it again.");
+        await indeedAction("field", node, async item => {
+          if (change.kind === "select" && field.tag === "select") {
+            const option = field.options.find(choice => choice.label === change.value && !choice.disabled);
+            if (!option) throw new Error("The approved Indeed option changed.");
+            await item.selectOption({ index: option.index });
+          } else if (change.kind === "radio" && field.type === "radio") await item.check();
+          else if (change.kind === "checkbox" && field.type === "checkbox") await item.setChecked(change.value);
+          else if (change.kind === "text" && textTypes.has(field.type)) await item.fill(change.value);
+          else throw new Error("Unsupported Indeed field.");
+        });
+      } finally {
+        await node.dispose();
+      }
+    }
+    const updated = await indeedState();
+    if (updated.phase !== "questions" || indeedSignature(updated) !== indeedSignature(screen)) return updated;
+    for (const change of request.changes) {
+      const field = updated.elements.find(item => item.id === change.id);
+      const expected = change.kind === "select"
+        ? field?.options.find(option => option.label === change.value && !option.disabled)?.value : change.value;
+      if (!field || expected === undefined || field.value !== expected) {
+        throw new Error("Indeed did not retain an approved answer. Review in Chrome.");
+      }
+    }
+  }
+  const names = /^(?:continue|next|review(?: your application)?)$/i;
+  const button = page.getByRole("button", { name: names });
+  if (await button.count() !== 1) throw new Error("Indeed has no single Continue control. Review in Chrome.");
+  if (await page.locator("input:invalid:visible,textarea:invalid:visible,select:invalid:visible").count()) {
+    throw new Error("Indeed shows invalid or incomplete fields.");
+  }
+  indeedPrevious = indeedSignature(screen);
+  await indeedControl("continue", node => node.click(), button);
+  for (let i = 0; i < 10; i++) {
+    await wait(250);
+    const updated = await indeedState().catch(() => screen); // The page may be navigating.
+    if (indeedSignature(updated) !== indeedPrevious) break;
+  }
+  return { phase: "advanced" };
+}
+
 async function dispatch(request) {
   const { command, url } = request;
   if (command === "close") {
     await context?.close();
     return { closed: true };
   }
+  if (command.startsWith("indeed_")) return indeedStep(request);
   if (command === "open") {
+    if (indeedJob) throw new Error("Finish the current Indeed application in Chrome first.");
+    const target = new URL(url);
+    if (target.hostname === "smartapply.indeed.com") throw new Error("Use the review-only Indeed Apply driver.");
+    if (/^\/viewjob\/?$/.test(target.pathname) && indeedHost(target.hostname)) {
+      throw new Error("Open the Indeed job from a search result.");
+    }
     permitted(url);
     if (!context) await start();
     folder = request.folder;
@@ -432,6 +627,9 @@ async function dispatch(request) {
   if (command === "location") return { url: page.url() };
   if (command === "snapshot") {
     permitted(page.url());
+    if (indeedJob && !["review", "resume", "questions"].includes((await indeedState()).phase)) {
+      throw new Error("Indeed needs your attention in Chrome.");
+    }
     return (await elements()).evaluate(api => api.snapshot());
   }
   try {
@@ -441,7 +639,7 @@ async function dispatch(request) {
   }
 }
 
-(async () => {
+async function serve() {
   try {
     for await (const line of readline.createInterface({ input: process.stdin, crlfDelay: Infinity })) {
       let request;
@@ -461,4 +659,8 @@ async function dispatch(request) {
   } finally {
     await context?.close();
   }
-})().catch(error => { console.error(error.message); process.exitCode = 1; });
+}
+
+if (typeof module !== "undefined" && require.main === module) {
+  serve().catch(error => { console.error(error.message); process.exitCode = 1; });
+}

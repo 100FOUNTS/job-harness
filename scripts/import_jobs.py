@@ -6,7 +6,7 @@ import re
 import sys
 
 from addlink import AdError, normalise_url
-from applyroute import detect
+from applyroute import detect, indeed_route
 from blocklist import with_blocklist
 from common import cand_dir, list_candidates, read_json, run_dir, save_json
 from jobdb import CONNECTOR_METHOD as METHOD, CONNECTOR_SOURCES as PLATFORMS, EMAIL_FIELDS, pending_alerts, record_seen, settled
@@ -58,21 +58,25 @@ def normalise(platform, row, *, email=False):
         ats = ats_of(url) or {"successfactors": "successfactors", "workday": "workday",
                               "pageup": "pageup"}.get(row["email_board"], "")
         listed = iso(field("listed"))[:10] or iso(field("posted"))
+        route = indeed_route(row) if platform == "indeed" else {}
         return feed_item(
             platform, "", jid, key=f"{platform}:{jid}", source=field("source"), source_method=EMAIL_METHOD,
             search=EMAIL_METHOD, tracks=[], title=title, url=url, company=plain(field("company")),
             location=plain(field("location")), salary=plain(field("salary")), listed=listed,
             teaser=guarded(field("snippet"))[:1200],
-            **({"apply_route": "external", "apply_ats": ats} if ats else {}),
+            **(route or ({"apply_route": "external", "apply_ats": ats} if ats else {})),
             **{name: plain(field(name)) for name in EMAIL_FIELDS if name != "unresolved_url"},
             unresolved_url=url if row.get("unresolved_url") else "")
 
     # Workable's public company feed uses account/shortcode IDs and has its own detail reader.
     source = "workable-connector" if platform == "workable" else platform
     route, ats = detect(source, jid)
+    route_fields = {"apply_route": route, "apply_ats": ats}
+    if platform == "indeed":
+        route_fields = indeed_route(row) or (route_fields | {"apply_route_default": True})
     return feed_item(
         source, "", jid, key=f"{platform}:{jid}", source=PLATFORMS[platform], source_method=METHOD,
-        search=METHOD, tracks=[], title=title, url=url, apply_route=route, apply_ats=ats,
+        search=METHOD, tracks=[], title=title, url=url, **route_fields,
         company=plain(field("company", "companyName", "employer")),
         location=plain(field("formattedLocation", "location")), salary=plain(field("salary", "salaryText")),
         listed=iso(plain(field("posted", "date", "datePosted", "published_on"))),
@@ -86,6 +90,8 @@ def merge(old, new):
     out = dict(old)
     for name, value in new.items():
         have = out.get(name)
+        if new.get("apply_route_default") and name in ("apply_route", "apply_ats", "apply_route_default") and old.get("apply_route"):
+            continue
         if value in EMPTY:
             continue
         if have in EMPTY or (isinstance(value, str) and isinstance(have, str) and len(value) > len(have)):
@@ -102,6 +108,9 @@ def merge(old, new):
         # Keep a publication date from discovery when available, otherwise use the latest alert date.
         out["listed"] = (next((j["listed"] for j in (old, new) if j.get("listed") and not j.get("email_board")), "")
                          or max(old.get("listed") or "", new.get("listed") or ""))
+    if new["platform"] == "indeed" and new.get("apply_route") and not new.get("apply_route_default"):
+        out.update(indeed_route(new))
+        out.pop("apply_route_default", None)
     return out
 
 

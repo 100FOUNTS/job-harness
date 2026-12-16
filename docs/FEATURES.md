@@ -78,6 +78,14 @@ The triage note flags the usual six-month limit per employer and possible except
 
 Coming later are Gumtree, Indeed, Jora and Backpacker Job Board. The last will use email alerts only because it shows an anti-bot check. We won't bypass it.
 
+## Indeed Apply
+
+Indeed ads marked **Apply with Indeed** or **Easily apply** use the portal application route. Employer-site buttons keep the external route. In **Profile → Access methods**, the person can enable Indeed Apply by signing `riesgo-indeed-indeed-apply`. The method starts disabled because Indeed restricts automated use and the account may be restricted.
+
+In a local job MCP session with Chrome signed in, `browser_prepare_indeed` opens the selected result from the Indeed search page and switches to its Smart Apply tab. It uses the tracked tailored CV PDF and approved answers. If Indeed requires sign-in, an email code or a bot check, the person takes over. Missing required answers appear in the panel. At review, the panel shows **Ready to submit in Indeed**. Review and send in Chrome while the local MCP session remains open.
+
+The browser capture covered the resume screen. Contact, employer questions and review use generic labels and standard HTML controls and have been tested offline with synthetic forms. Their live layouts, native form navigation and draft persistence after Chrome closes are unverified. An unrecognised step is left for the person.
+
 ## Ranking and filters
 - **Fixed-term eligibility.** If an ad pairs a citizenship or permanent residency requirement with an explicit opening for temporary visa holders in fixed-term roles, it can pass triage. The shortlist, package summary and panel show a private note, and the ad loses 10 ranking points. The note is for your review only.
 - **Experience above your maximum.** If the title matches a track, a minimum above your configured maximum costs 3 points per extra year (up to 15) and appears in the score breakdown. Triage still drops a role asking for at least twice your maximum.

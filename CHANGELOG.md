@@ -7,6 +7,7 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 ## [Unreleased]
 
 ### Added
+- Prepare tracked Indeed Apply jobs in the person's signed-in Chrome after personal account-risk approval. The MCP driver uploads the tailored CV, uses approved answers and stops at review for the person to send.
 - Optional read-only Chrome session methods for SEEK, LinkedIn and Indeed, off by default and gated by personal account-risk approval. `job session` compares saved SEEK and LinkedIn alert and profile captures offline, and detects logged-out Indeed pages.
 - Import job-alert emails through `job alerts ingest` or `import_alert_email`. The report counts ads by board and the panel shows alerts awaiting a full description. `job alerts suggest` lists subscriptions for the candidate’s targets.
 - Review Jobs by Workable profile and application JSON via `job workable` or the corresponding read-only MCP tools. Compare profiles with master CVs and propose tracker changes with Workable connector evidence for approval.

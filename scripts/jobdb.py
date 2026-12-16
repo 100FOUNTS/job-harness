@@ -128,6 +128,11 @@ def record_seen(slug: str, jobs: Iterable[dict[str, Any]], day: str) -> None:
             vals |= {"tracks": json.dumps(j.get("tracks", [])), "bullets": json.dumps(j.get("bullets", []))}
             cols = ", ".join(vals)
             updates = dict(KEEP_TRUE)
+            if j.get("apply_route_default"):
+                updates.update({f: f"{f}=CASE WHEN jobs.apply_route IN ('quick', 'external') THEN jobs.{f} ELSE excluded.{f} END"
+                                for f in ("apply_route", "apply_ats")})
+            elif j["key"].startswith("indeed:") and j.get("apply_route") == "external":
+                updates["easy_apply"] = "easy_apply='False'"
             if j.get("email_board"):
                 # A short alert may complement a listing without erasing useful fields already seen.
                 updates.update({c: f"{c}=COALESCE(NULLIF(excluded.{c}, ''), jobs.{c})" for c in FIELDS if c not in KEEP_TRUE})

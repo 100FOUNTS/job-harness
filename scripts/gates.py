@@ -31,6 +31,7 @@ from common import ROOT, HARNESS_VERSION, cand_dir, load_intake, now_iso, read_j
 OLD_FILES = ("scripts/gates.py", "scripts/apply.py", "apply/apply_seek.js", "scripts/browser.py", "apply/harness_browser.js")
 
 CODE_FILES = OLD_FILES + ("scripts/methods.py", "scripts/run_daily.py", "scripts/schedule.py", "scripts/tracker.py", "hooks/gate.py")
+CODE_FILES += ("apply/indeed.js", "scripts/indeed_apply.py")
 RISK_TYPES = tuple(r["approval"] for r in methods.catalog() if r["approval"])
 TYPES = RISK_TYPES + ("master-docs", "profile-changes", "go-live", "targets", "report")
 AGENT_OK = {"master-docs", "profile-changes", "go-live", "targets", "report"}  # agent signs ONLY after an explicit OK in

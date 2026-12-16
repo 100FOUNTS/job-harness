@@ -31,8 +31,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import nullcontext
+from html.parser import HTMLParser
 from typing import Any
 
+from applyroute import indeed_host, indeed_id, indeed_route, indeed_search
 from common import UA, cand_dir, read_json, save_json, today
 from guard import clean, suspicious
 from sources import jobtools
@@ -93,6 +95,8 @@ def recognise(url: str) -> tuple[str, str] | None:
     """(platform, id) for the ad pages discover knows, else None."""
     u = urllib.parse.urlsplit(url)
     host, path = (u.hostname or "").lower(), urllib.parse.unquote(u.path)
+    if indeed_host(host) and (jid := indeed_id(url)):
+        return "indeed", jid
     if jid := jobtools.link_id(url):
         return "jobtools", jid
     if re.fullmatch(r"(?:[\w-]+\.)*seek\.com(?:\.au)?", host):
@@ -123,6 +127,8 @@ def canonical(platform: str, jid: str) -> str:
     if platform == "jobtools":
         board, reference = jid.split("/", 1)
         return jobtools.detail_url(board, reference)
+    if platform == "indeed":
+        return indeed_search(jid)
     return {"seek": f"https://www.seek.com.au/job/{jid}", "linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
             "sagov": f"https://www.iworkfor.sa.gov.au/page.php?pageID=160&AdvertID={jid}",
             "ntgov": f"https://jobs.nt.gov.au/Home/JobDetails?rtfId={jid}",
@@ -398,14 +404,56 @@ def from_wagov(jid: str) -> dict[str, Any]:
             "salary": _salary(ld), "description": desc}
 
 
+class IndeedBadge(HTMLParser):
+    """Collect badge and CTA text from the selected result, ignoring badges on other jobs."""
+
+    def __init__(self, jid, raw):
+        super().__init__()
+        self.jid = jid
+        self.stack = []
+        self.labels = []
+        self.feed(raw)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+                   "source", "track", "wbr"}:
+            return
+        attrs = dict(attrs)
+        hidden = ((self.stack and self.stack[-1][2]) or tag in {"script", "style", "template", "noscript"}
+                  or "hidden" in attrs or attrs.get("aria-hidden") == "true"
+                  or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", attrs.get("style") or "", re.I))
+        active = (attrs.get("data-jk") == self.jid or attrs.get("data-testid") == "primary-apply-action"
+                  or bool(self.stack and self.stack[-1][1]))
+        self.stack.append((tag, active and not hidden, hidden))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                break
+
+    def handle_data(self, data):
+        if self.stack and self.stack[-1][1]:
+            self.labels.append(data.strip())
+
+
 def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> dict[str, Any]:
     """The ad as a job dict (key, platform, id, title, company, url, description, ...). Raises AdError."""
     url = normalise_url(url)
     if not url and not (text or "").strip():
         raise AdError("Paste a job link, or the text of the ad.")
     rec = recognise(url) if url else None
+    route = {}
     if (text or "").strip():                                  # the person gave the text: no network at all
         job = from_text(text, title, company)
+        if rec and rec[0] == "indeed":
+            route = indeed_route({"badges": text.splitlines()})
+    elif rec and rec[0] == "indeed":
+        search = indeed_search(rec[1], title, url)
+        raw = fetch_html(search)
+        job = from_page(search, raw)
+        route = indeed_route({"badges": IndeedBadge(rec[1], raw).labels})
     elif rec and rec[0] == "gumtree":
         from sources import gumtree
         path = urllib.parse.urlsplit(url).path
@@ -441,11 +489,13 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
         from sources import gumtree
         gumtree.remember(rec[1], url)
         out_url = gumtree.HOST + urllib.parse.urlsplit(url).path
+    elif platform == "indeed":
+        out_url = indeed_search(rec[1], job["title"], url)
     else:
         out_url = canonical(*rec) if rec else url
     return job | {"key": key_for(url, text), "platform": platform, "id": (rec[1] if rec else link_key(url, text)[5:]),
                   "url": out_url, "teaser": "", "bullets": [], "easy_apply": False,
-                  **({"source": host} if platform == "link" and host else {})}
+                  **route, **({"source": host} if platform == "link" and host else {})}
 
 
 # ---------- scoring, jobs.db, tracker, package ----------

@@ -33,7 +33,7 @@ import random
 import re
 import time
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import sources
 from common import cand_dir
@@ -58,6 +58,50 @@ GATE_LABELS = {"open": "Form ready", "login": "Needs your login", "captcha": "Ca
 BASE_HOSTS = ("www.linkedin.com", "www.seek.com.au", "au.seek.com", "jobs.wa.gov.au", "www.iworkfor.sa.gov.au")
 LABELS = {"quick": "Apply on the portal", "open-ats": "Public form (no account usually)",
           "account-ats": "Account per employer", "company-site": "Employer's site (system unknown)", "unknown": "Not known yet"}
+
+INDEED_LABEL = re.compile(r"^(?:apply with indeed|easily apply|indeed apply)$", re.I)
+INDEED_EXTERNAL = re.compile(r"^apply on (?:the )?(?:company|employer)(?:'s)? (?:site|website)$", re.I)
+
+
+def indeed_host(host: str) -> bool:
+    return host.rstrip(".").lower() == "indeed.com" or host.rstrip(".").lower().endswith(".indeed.com")
+
+
+def indeed_id(url: str) -> str:
+    parts = urlparse(url)
+    if not indeed_host(parts.hostname or ""):
+        return ""
+    param = {"/jobs": "vjk", "/viewjob": "jk", "/rc/clk": "jk", "/pagead/clk": "jk"}.get(parts.path.rstrip("/"))
+    ids = parse_qs(parts.query).get(param, [])
+    return ids[0] if len(ids) == 1 and re.fullmatch(r"[a-zA-Z0-9_-]+", ids[0]) else ""
+
+
+def indeed_search(jid: str, title: str = "", url: str = "") -> str:
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", jid):
+        raise ValueError("Invalid Indeed job ID.")
+    parts = urlparse(url)
+    query = parse_qs(parts.query) if indeed_host(parts.hostname or "") and parts.path.rstrip("/") == "/jobs" else {}
+    fields = {"q": query.get("q", [title])[0], "l": query.get("l", [""])[0], "vjk": jid}
+    return "https://au.indeed.com/jobs?" + urlencode({k: v for k, v in fields.items() if v})
+
+
+def indeed_route(row: dict) -> dict:
+    """Route evidence from a badge, an application link, or explicit connector metadata."""
+    dest = next((row.get(k) for k in ("apply_url", "applyUrl", "applicationUrl") if isinstance(row.get(k), str)), "")
+    host = urlparse(dest).hostname or ""
+    label = next((row.get(k).strip() for k in ("apply_label", "applyLabel", "applyType", "applicationType")
+                  if isinstance(row.get(k), str) and row[k].strip()), "")
+    labels = row.get("badges") or row.get("badge", [])
+    labels = labels if isinstance(labels, list) else [labels]
+    labels = [v.strip() for v in [label, *labels] if isinstance(v, str)]
+    if ((host and not indeed_host(host)) or row.get("apply_route") == "external" or label.lower() == "external" or
+            any(INDEED_EXTERNAL.fullmatch(v) for v in labels)):
+        return {"apply_route": "external", "apply_ats": ats_of(dest) or row.get("apply_ats", ""), "easy_apply": False}
+    marked = any(str(row.get(k, "")).lower() in ("true", "1") for k in ("easy_apply", "easyApply", "indeedApply"))
+    if (host == "smartapply.indeed.com" or row.get("apply_route") == "quick" or marked or
+            any(INDEED_LABEL.fullmatch(v) for v in labels)):
+        return {"apply_route": "quick", "apply_ats": "", "easy_apply": True}
+    return {}
 
 
 def ats_of(url: str) -> str:
@@ -100,7 +144,9 @@ def detect(platform: str, job_id: str) -> tuple[str, str]:
 
 def record(slug: str, key: str, route: str, ats: str = "") -> None:
     with connect(slug) as con:
-        con.execute("UPDATE jobs SET apply_route=?, apply_ats=?, easy_apply=CASE WHEN ?='quick' THEN 'True' ELSE easy_apply END WHERE key=?", (route, ats, route, key))
+        flag = "True" if route == "quick" else "False" if route == "external" and key.startswith("indeed:") else None
+        con.execute("UPDATE jobs SET apply_route=?, apply_ats=?, easy_apply=COALESCE(?, easy_apply) WHERE key=?",
+                    (route, ats, flag, key))
 
 
 def record_many(slug: str, jobs: list[dict[str, Any]]) -> None:
@@ -109,6 +155,10 @@ def record_many(slug: str, jobs: list[dict[str, Any]]) -> None:
         known = {r["key"]: (r["apply_route"] or "") for r in con.execute("SELECT key, apply_route FROM jobs")}
     for j in jobs:
         route, ats = (j.get("apply_route") or "", j.get("apply_ats") or "")
+        if j.get("apply_route_default") and known.get(j["key"]) in ("quick", "external"):
+            continue
+        if j["platform"] == "indeed" and not route:
+            route = indeed_route(j).get("apply_route", "")
         if not route:
             if known.get(j["key"]) in ("quick", "external"):
                 continue
