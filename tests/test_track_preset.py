@@ -27,7 +27,7 @@ class WorkingHoliday(unittest.TestCase):
     def cli(self, mode):
         return subprocess.check_output(
             [sys.executable, str(ROOT / "bin/job"), "track-preset", "ana", "working-holiday", mode],
-            stderr=subprocess.STDOUT, env={**os.environ, "JOB_CANDIDATES_DIR": str(self.path.parents[1])}, text=True)
+            stderr=subprocess.STDOUT, env={**os.environ, "JOB_CANDIDATES_DIR": str(self.path.parents[1])}, encoding="utf-8")
 
     def test_titles_and_hints(self):
         self.assertEqual(check_targets({**self.targets, "tracks": [self.track]}), [])
@@ -64,6 +64,7 @@ class WorkingHoliday(unittest.TestCase):
         self.cli("--apply")
         self.assertEqual(self.path.read_bytes(), applied)
 
+    @unittest.skipIf(os.name == "nt", "the example targets name a <Name>_Resume.pdf placeholder, which Windows cannot create as a file")
     def test_missing_inherited_documents_warn_before_diff(self):
         primary = self.targets["tracks"][0]
         pdf = self.path.parent / primary["cv_pdf"]

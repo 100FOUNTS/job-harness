@@ -58,7 +58,7 @@ class NetworkTests(unittest.TestCase):
 
     def cli(self, command, *args, check=True):
         return subprocess.run([sys.executable, ROOT / "bin" / "job", command, "example", *args],
-                              text=True, capture_output=True, check=check)
+                              encoding="utf-8", capture_output=True, check=check)
 
     def test_import_with_bom_notes_and_empty_email_then_replace(self):
         self.assertTrue(CSV.read_bytes().startswith(b"\xef\xbb\xbfNotes:"))

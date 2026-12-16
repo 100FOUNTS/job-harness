@@ -54,12 +54,12 @@ class AtsBoardsTest(unittest.TestCase):
 
     def test_estimate_label(self):
         output = subprocess.check_output([sys.executable, str(ROOT / "bin/job"), "ats-boards",
-                                          "--niche", "gis"], text=True)
+                                          "--niche", "gis"], encoding="utf-8")
         self.assertIn("Propeller Aero (gis) — 11 estimated AU postings", output)
         self.assertIn("Nearmap (gis) — 4 confirmed AU postings", output)
 
     def test_json_cli(self):
         output = subprocess.check_output([sys.executable, str(ROOT / "bin/job"), "ats-boards",
-                                          "--niche", "gis", "--json"], text=True)
+                                          "--niche", "gis", "--json"], encoding="utf-8")
         self.assertEqual(json.loads(output), [b | {"search": ats_boards.search_entry(b)}
                                               for b in ats_boards.load_boards("gis")])

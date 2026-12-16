@@ -214,7 +214,7 @@ def keep_previous(path: Path) -> None:
     path = Path(path)
     if path.exists():
         stamp = datetime.fromtimestamp(path.stat().st_mtime).strftime("%H%M%S")
-        path.rename(path.with_name(f"{path.stem}.{stamp}{path.suffix}"))
+        path.replace(path.with_name(f"{path.stem}.{stamp}{path.suffix}"))        # replace: Windows refuses rename onto an existing file
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
