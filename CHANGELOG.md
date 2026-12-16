@@ -68,6 +68,10 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - Windows Task Scheduler reports installation failures. Preview a task with `job schedule install ana --dry-run` (also available as `--print`).
 - Cover letters name the board where the ad was published and fall back to the employer's careers page, never to LinkedIn.
 - The scripted application runner now passes its Python interpreter to Node. Existing go-live approvals covering the changed code need a new human signature before submission.
+## [0.12.2] - 2026-12-11
+
+### Fixed
+- The shortlist cap no longer fills first come, first served by date: tracks take turns (highest `rank_adjust` first), so no track is starved, and within a track the listing's keyword overlap decides, off-field titles go last and newer ads win ties. Bare LinkedIn listings (title only) get their track's median listing score instead of losing every tie. On one real day, 161 valid ads (GIS among them) had been capped out while unrelated titles took the slots.
 
 ## [0.12.1] - 2026-12-10
 
