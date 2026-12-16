@@ -223,12 +223,17 @@ class _RestrictedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def http_get(url: str, timeout: int = 25, *,
-             redirect_ok: Callable[[str], bool] | None = None) -> tuple[int, str]:
+def http_get(url: str, timeout: int = 25, *, redirect_ok: Callable[[str], bool] | None = None,
+             opener: urllib.request.OpenerDirector | None = None) -> tuple[int, str]:
+    """GET a page. opener: a source's own opener (pacing, cookies). redirect_ok: follow only redirects it accepts."""
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "en-AU,en;q=0.9"})
     try:
-        open_url = (urllib.request.build_opener(_RestrictedRedirect(redirect_ok)).open
-                    if redirect_ok is not None else urllib.request.urlopen)
+        if opener is not None:
+            open_url = opener.open
+        elif redirect_ok is not None:
+            open_url = urllib.request.build_opener(_RestrictedRedirect(redirect_ok)).open
+        else:
+            open_url = urllib.request.urlopen
         with open_url(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", errors="ignore")
     except urllib.error.HTTPError as e:  # type: ignore[attr-defined]

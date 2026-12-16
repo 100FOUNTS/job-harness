@@ -9,6 +9,8 @@ scripts/sources/
   seek.py linkedin.py wagov.py adzuna.py            portals
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py pageup.py   one company's own job board
   greenhouse.py lever.py ashby.py workable.py smartrecruiters.py dayforce.py   one company's own job board
+  seek.py linkedin.py wagov.py actgov.py adzuna.py            portals
+  greenhouse.py lever.py ashby.py workable.py smartrecruiters.py   one company's own job board
 ```
 
 `job doctor` lists every registered source, and what is missing for those that need a key.
