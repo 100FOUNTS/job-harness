@@ -1030,28 +1030,44 @@ const TR = {
   "phase.questions.title": ["Pending questions", "Preguntas pendientes"],
   "prof.approvals": ["Approvals", "Aprobaciones"], "prof.th.what": ["What", "Qué"], "prof.th.state": ["State", "Estado"], "prof.th.ref": ["Reference", "Referencia"],
   "appr.requirements": ["Approval requirements", "Requisitos de aprobación"],
-  "methods.title": ["Access methods", "Métodos de acceso"],
-  "methods.method": ["Platform and method", "Plataforma y método"],
-  "methods.session": ["Your logged-in browser (read-only)", "Tu navegador con sesión iniciada (solo lectura)"],
-  "methods.indeed-apply": ["Indeed Apply (your logged-in browser)", "Indeed Apply (tu navegador con sesión iniciada)"],
+  "methods.title": ["Sites and permissions", "Sitios y permisos"],
+  "methods.intro": ["Each row is one way the harness uses a site. Rows that could restrict your account stay off until you approve them.", "Cada fila es una forma en que el harness usa un sitio. Las que podrían restringir tu cuenta quedan apagadas hasta que tú las apruebes."],
+  "methods.method": ["Site and use", "Sitio y uso"],
+  "methods.read": ["Find jobs", "Buscar avisos"],
+  "methods.profile": ["Check your profile", "Revisar tu perfil"],
+  "methods.alerts": ["Read your saved alerts", "Leer tus alertas guardadas"],
   "methods.apply": ["Apply", "Postular"],
-  "methods.profile": ["Profile", "Perfil"],
-  "methods.alerts": ["Alerts", "Alertas"],
+  "methods.applications": ["Check your applications", "Revisar tus postulaciones"],
+  "methods.session": ["Your logged-in browser, read only", "Tu navegador con tu sesión, solo lectura"],
+  "methods.indeed-apply": ["Indeed Apply in your logged-in browser", "Indeed Apply en tu navegador con tu sesión"],
   "methods.risk": ["Risk", "Riesgo"],
-  "methods.none": ["None", "Ninguno"],
-  "methods.account": ["Account", "Cuenta"],
+  "methods.none": ["None: the site allows it", "Ninguno: el sitio lo permite"],
+  "methods.account": ["The site may restrict your account", "El sitio puede restringir tu cuenta"],
+  "methods.ip": ["The site may block your connection for a while", "El sitio puede bloquear tu conexión por un tiempo"],
+  "methods.enabled": ["On", "Activo"],
+  "methods.disabled": ["Off", "Apagado"],
+  "methods.permitted": ["the site allows it", "el sitio lo permite"],
+  "methods.public": ["no account; it only runs for the searches you have", "sin cuenta; solo corre con las búsquedas que tengas"],
+  "methods.settings": ["turned off in the settings", "apagado en la configuración"],
+  "methods.unimplemented": ["not available yet", "aún no disponible"],
+  "methods.signed": ["you accepted the risk", "aceptaste el riesgo"],
+  "methods.legacy": ["on through your earlier approval to send applications", "activo por tu aprobación de envíos anterior"],
+  "methods.unsigned": ["needs your approval", "necesita tu aprobación"],
+  "methods.request": ["Turn on (needs your signature)", "Activar (requiere tu firma)"],
+  "mlabel.Scripted Quick Apply": ["Quick Apply, sent automatically", "Quick Apply, enviado automáticamente"],
+  "mlabel.Easy Apply": ["Easy Apply, sent automatically", "Easy Apply, enviado automáticamente"],
+  "mlabel.Developer API": ["Free developer key", "Clave gratuita de desarrollador"],
+  "mlabel.Email alerts": ["Job alert emails", "Correos de alertas de empleo"],
+  "mlabel.Guest search": ["Search without logging in", "Búsqueda sin iniciar sesión"],
+  "mlabel.Internal search API": ["Site search without logging in", "Búsqueda del sitio sin iniciar sesión"],
+  "mlabel.WA Government search": ["Site search", "Búsqueda del sitio"],
+  "mlabel.Public jobs API": ["Public job list", "Lista pública de avisos"],
+  "mlabel.Job feed (robots.txt disallows)": ["Job list (the site asks robots not to read it)", "Lista de avisos (el sitio pide a los robots no leerla)"],
+  "mlabel.Public listings (terms §9 restrict copying)": ["Public listings (the site's terms limit copying)", "Avisos públicos (los términos del sitio limitan copiarlos)"],
+  "mlabel.Public listings (written permission required)": ["Public listings (the site asks for written permission)", "Avisos públicos (el sitio pide permiso por escrito)"],
+  "mlabel.Jobs by Workable connector (your account)": ["Workable connector with your account", "Conector de Workable con tu cuenta"],
+  "plat.adzuna": ["Adzuna", "Adzuna"], "plat.greenhouse": ["Greenhouse", "Greenhouse"], "plat.lever": ["Lever", "Lever"], "plat.workable": ["Workable", "Workable"], "plat.smartrecruiters": ["SmartRecruiters", "SmartRecruiters"], "plat.ashby": ["Ashby", "Ashby"], "plat.workday": ["Workday", "Workday"], "plat.successfactors": ["SuccessFactors", "SuccessFactors"], "plat.backpacker": ["Backpacker Job Board", "Backpacker Job Board"], "plat.eightfold": ["Eightfold", "Eightfold"], "plat.nsw": ["I Work for NSW", "I Work for NSW"], "plat.tas": ["Tasmanian Government Jobs", "Empleos del Gobierno de Tasmania"],
   "tag.indeed-ready": ["Ready to submit in Indeed", "Lista para enviar en Indeed"],
-  "methods.ip": ["IP", "IP"],
-  "methods.enabled": ["Enabled", "Activo"],
-  "methods.disabled": ["Disabled", "Inactivo"],
-  "methods.public": ["No account, access not permitted", "Sin cuenta, acceso no permitido"],
-  "methods.permitted": ["Permitted", "Permitido"],
-  "methods.settings": ["Disabled in methods.json", "Desactivado en methods.json"],
-  "methods.unimplemented": ["Unavailable", "No disponible"],
-  "methods.signed": ["Risk accepted", "Riesgo aceptado"],
-  "methods.legacy": ["Existing go-live", "Go-live anterior"],
-  "methods.unsigned": ["Personal signature required", "Requiere firma personal"],
-  "methods.request": ["Request approval", "Solicitar aprobación"],
   "methods.warning": ["Automated use is not permitted and may restrict your account.", "El uso automatizado no está permitido y puede provocar restricciones en tu cuenta."],
   "appr.waiting": ["{n} approvals waiting", "{n} aprobaciones pendientes"],
   "appr.intact": ["Seal intact", "Sello intacto"],
@@ -2306,20 +2322,18 @@ function methodTable(A) {
   if (A?.methods_error) return `<p role="alert">${esc(A.methods_error)}</p>`;
   if (!A?.methods) return "";
   const pending = new Set(A.approvals.filter(a => a.status === "pending").map(a => a.type));
+  const known = (key, fallback) => { const s = t(key); return s === key ? fallback : s; };
   const rows = A.methods.map(m => {
     const request = A.can_decide && m.reason === "unsigned" && !pending.has(m.approval);
     if (request) pending.add(m.approval);
-    const session = m.id === "session";
-    const translated = session || m.id === "indeed-apply";
-    const capability = translated ? t("methods." + m.capability) : m.capability;
-    const label = translated ? t("methods." + m.id) : m.label;
-    return `<tr><td>${esc(m.platform)}.${esc(capability)} · ${esc(label)}</td>
+    const label = m.id === "session" || m.id === "indeed-apply" ? t("methods." + m.id) : known("mlabel." + m.label, m.label);
+    return `<tr><td><strong>${esc(known("plat." + m.platform, m.platform))}</strong> · ${esc(known("methods." + m.capability, m.capability))}
+      <br><span style="color:var(--muted);font-size:13px">${esc(label)}</span></td>
       <td>${esc(t("methods." + m.risk))}</td>
       <td>${esc(t(m.enabled ? "methods.enabled" : "methods.disabled"))} · ${esc(t("methods." + m.reason))}
-      ${m.approval ? `<br><code>${esc(m.approval)}</code>` : ""}
-      ${request ? `<button class="btn" type="button" data-risk="${esc(m.approval)}">${esc(t("methods.request"))}</button>` : ""}</td></tr>`;
+      ${request ? `<br><button class="btn" type="button" data-risk="${esc(m.approval)}">${esc(t("methods.request"))}</button>` : ""}</td></tr>`;
   }).join("");
-  return `<h3>${esc(t("methods.title"))}</h3><div style="overflow:auto"><table>
+  return `<h3>${esc(t("methods.title"))}</h3><p style="color:var(--muted)">${esc(t("methods.intro"))}</p><div style="overflow:auto"><table>
     <thead><tr><th>${esc(t("methods.method"))}</th><th>${esc(t("methods.risk"))}</th>
     <th>${esc(t("prof.th.state"))}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -2342,12 +2356,14 @@ function approvalSection(A) {
     const signer = a.signed_by;
     const who = signer.by ? [t("appr." + signer.by), signer.method ? t("appr.passphrase") : signer.by === "human" ? t("appr.legacy") : "",
       signer.via ? t("appr." + signer.via) : "", signer.date].filter(Boolean).join(" · ") : "";
+    // A risk approval (riesgo-*) needs the passphrase to reject it too, even when its seal is broken.
+    const risk = a.type.startsWith("riesgo-"), canSign = A.passphrase_set && a.seal_ok;
     const actions = a.status === "pending" && A.can_decide ? `<form data-approval="${esc(a.id)}">
-      ${A.passphrase_set && a.seal_ok ? `<label class="field">${esc(t("appr.passphrase"))}
-        <input type="password" autocomplete="current-password"></label>
-        <button type="submit" class="btn" value="sign">${esc(t("appr.sign"))}</button>` : ""}
-      <label class="field">${esc(t("appr.note"))} <input type="text"></label>
-      <button type="submit" class="btn" value="reject">${esc(t("appr.reject"))}</button>
+      ${canSign || (risk && A.passphrase_set) ? `<label class="field">${esc(t("appr.passphrase"))}
+        <input type="password" autocomplete="current-password"></label>` : ""}
+      ${canSign ? `<button type="submit" class="btn" value="sign">${esc(t("appr.sign"))}</button>` : ""}
+      ${risk && !A.passphrase_set ? "" : `<label class="field">${esc(t("appr.note"))} <input type="text"></label>
+      <button type="submit" class="btn" value="reject">${esc(t("appr.reject"))}</button>`}
       <p role="status" class="note"></p></form>` : "";
     return `<article><h3>${esc(a.id)} <span class="tag">${esc(t("appr." + a.status))}</span></h3>
       <p>${esc(a.description)}</p>
@@ -2371,7 +2387,7 @@ document.addEventListener("submit", async e => {
   const form = e.target;
   if (!form.matches("[data-approval]")) return;
   e.preventDefault();
-  const slug = D.slug, sign = e.submitter?.value !== "reject";
+  const slug = D.slug, sign = e.submitter ? e.submitter.value === "sign" : !!form.querySelector('button[value="sign"]');
   const password = form.querySelector('input[type="password"]');
   if (sign && !password) return;
   const body = sign ? {passphrase: password.value} : {note: form.querySelector('input[type="text"]').value,

@@ -413,6 +413,31 @@ class TestMethods(Base):
                     "signed", "public", "permitted", "unimplemented", "ip", "account", "none"):
             self.assertRegex(html, rf'"methods\.{key}": \["[^"]+", "[^"]+"\]')
 
+    @unittest.skipUnless(shutil.which("node"), "Node is needed to render the approvals")
+    def test_panel_offers_the_passphrase_to_reject_a_risk_request_with_a_broken_seal(self):
+        html = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
+        translations = html[html.index("const TR ="):html.index("const te =")]
+        code = "".join(re.search(rf"^function {name}\(A\) \{{.*?^\}}", html, re.M | re.S)[0]
+                       for name in ("methodTable", "approvalSection"))
+        risk = {"id": "riesgo-seek-session-1", "type": "riesgo-seek-session", "status": "pending", "seal_ok": False,
+                "description": "", "checklist": [], "signed_by": {}}
+        other = dict(risk, id="targets-2", type="targets")
+        cases = json.dumps([{"approvals": [risk, other], "can_decide": True, "passphrase_set": True, "pending": 2},
+                            {"approvals": [risk], "can_decide": True, "passphrase_set": False, "pending": 1}])
+        out = json.loads(subprocess.check_output(["node", "-"], input=translations + code + f"""
+LANG = 'en'; console.log(JSON.stringify({cases}.map(approvalSection)));
+""", encoding="utf-8"))
+        forms = [re.findall(r'<form data-approval="([^"]+)">(.*?)</form>', markup, re.S) for markup in out]
+        (risk_id, risk_form), (other_id, other_form) = forms[0]
+        self.assertEqual((risk_id, other_id), ("riesgo-seek-session-1", "targets-2"))
+        self.assertIn('type="password"', risk_form)
+        self.assertIn('value="reject"', risk_form)
+        self.assertNotIn('value="sign"', risk_form)
+        self.assertNotIn('type="password"', other_form)
+        self.assertIn('value="reject"', other_form)
+        # Without a passphrase the person cannot reject a risk request here: no button that is bound to fail.
+        self.assertNotIn('value="reject"', forms[1][0][1])
+
     @unittest.skipUnless(shutil.which("node"), "Node is needed to render the methods table")
     def test_panel_renders_session_risk_in_both_languages(self):
         html = (ROOT / "templates/panel.html").read_text(encoding="utf-8")
@@ -426,10 +451,17 @@ LANG = 'es'; console.log(JSON.stringify([en, methodTable(rows)]));
 """, encoding="utf-8")
         en, es = json.loads(rendered)
         for markup, label, capabilities, risk in [
-            (en, "Your logged-in browser (read-only)", ("Profile", "Alerts"), "Account"),
-            (es, "Tu navegador con sesión iniciada (solo lectura)", ("Perfil", "Alertas"), "Cuenta"),
+            (en, "Your logged-in browser, read only", ("Check your profile", "Read your saved alerts"),
+             "The site may restrict your account"),
+            (es, "Tu navegador con tu sesión, solo lectura", ("Revisar tu perfil", "Leer tus alertas guardadas"),
+             "El sitio puede restringir tu cuenta"),
         ]:
-            for platform in ("seek", "linkedin", "indeed"):
+            for platform, name in (("seek", "SEEK"), ("linkedin", "LinkedIn"), ("indeed", "Indeed")):
                 for capability in capabilities:
-                    self.assertRegex(markup, rf"{platform}\.{capability} · {re.escape(label)}</td>\s*<td>{risk}</td>")
+                    self.assertRegex(markup, rf"<strong>{name}</strong> · {capability}\s*<br><span[^>]*>{re.escape(label)}"
+                                             rf"</span></td>\s*<td>{risk}</td>")
                 self.assertEqual(markup.count(f'data-risk="riesgo-{platform}-session"'), 1)
+        # Plain words only: no internal file names, approval ids or network jargon in the table.
+        for markup in (en, es):
+            for jargon in ("methods.json", "<code>", ">IP<", "robots.txt", "§9", "API"):
+                self.assertNotIn(jargon, markup)
