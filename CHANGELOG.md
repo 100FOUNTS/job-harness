@@ -6,6 +6,16 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-17
+
+### Changed
+- The panel's table of sites and permissions now uses plain words in English and Spanish: site names, what each use does, what could happen to the account or connection, and a button to turn a use on with the person's signature. It no longer shows internal file names, approval ids or network jargon.
+- `CLAUDE.md` and `AGENTS.md` now describe when to use the Jobs by Workable review tools, and list them with the other MCP tools.
+
+### Fixed
+- The panel asks for the passphrase to reject a pending account-risk request even when its seal is broken, and hides the reject button that cannot work before a passphrase exists.
+- The `discover.py` help text listed some sources twice.
+
 ## [0.13.0] - 2026-12-17
 
 ### Added
