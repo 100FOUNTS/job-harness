@@ -287,8 +287,12 @@ td.r, th.r { text-align: right; }
 .coffee small { display: block; font-size: 11px; font-weight: 600; opacity: .9; letter-spacing: 0; }
 @keyframes coffee-steam { 0% { opacity: 0; transform: translateY(2px) scaleY(.6); } 40% { opacity: .9; } 100% { opacity: 0; transform: translateY(-8px) scaleY(1.2); } }
 @keyframes coffee-bob { 0%, 88%, 100% { transform: none; } 91% { transform: translateY(-6px) rotate(-3deg); } 94% { transform: translateY(0) rotate(2deg); } 97% { transform: translateY(-3px); } }
-#coffee-root { display: flex; justify-content: flex-end; padding: 0 28px; }
-@media (width < 700px) { #coffee-root { display: none; } }
+#coffee-root { position: fixed; right: 20px; bottom: 20px; z-index: 25; }
+@media (width < 700px) {
+  #coffee-root { right: 14px; bottom: 14px; }
+  .coffee { padding: 7px; gap: 0; }
+  .coffee > span:not(.mug) { display: none; }
+}
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--ground); padding: 10px 16px; border-radius: 8px; z-index: 50; box-shadow: var(--shadow-lift); display: flex; align-items: center; gap: 14px; max-width: min(560px, 92vw); }
 #toast button { border: 1px solid currentColor; background: transparent; color: inherit; border-radius: 6px; padding: 4px 12px; font-weight: 700; cursor: pointer; }
 #toast button:focus-visible { outline: 2px solid var(--ground); outline-offset: 2px; }
