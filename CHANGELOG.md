@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-17
+
+### Changed
+- The panel's coffee button floats in the bottom-right corner instead of sitting at the end of the page. On phones it shows only the mug instead of being hidden.
+
 ## [0.13.1] - 2026-12-17
 
 ### Changed
