@@ -427,8 +427,10 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
 
 
 def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool = False) -> list[dict[str, Any]]:
-    from sources import ntgov
+    import methods
+    from sources import ntgov, seek
     ntgov.start_run()
+    seek.set_backend(methods.seek_backend(slug), slug, "prepare")              # the SEEK read method the person selected (default: API)
     base = cand_dir(slug)
     targets = read_json(base / "targets.json")
     tracked = {a["key"]: a for a in load(slug)}

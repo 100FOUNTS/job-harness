@@ -26,6 +26,22 @@ The optional file `candidates/<slug>/methods.json` sits beside `targets.json`. K
 job gate request <slug> --type riesgo-seek-quick-apply --description "Review SEEK account risk"
 ```
 
+### SEEK in a signed-out browser (`"seek": {"read": "browser"}`)
+
+Since 2026-12-16 SEEK answers 403 (Cloudflare) to the plain requests behind the default SEEK search. This opt-in method reads the same public pages the way a person would, in the Google Chrome you already have, and it is **off unless you choose it**:
+
+```json
+{"seek": {"read": "browser"}}
+```
+
+- **robots.txt.** SEEK's `robots.txt` disallows ad pages. This method is therefore shown with the same "may block your connection" risk as the other reads that sites restrict, and nothing turns it on except this line in your own `methods.json`. Choosing it turns the default SEEK search (`"search"`) off. SEEK email alerts stay on beside it as the backup: choosing any read method leaves email alerts enabled (`"read": false` turns everything off, `"read": "email-alerts"` selects only email).
+- **What it does.** One fresh, temporary Chrome profile that is deleted afterwards. Never signed in, never your own browser profile, cookies or accounts. It only opens SEEK results pages and ad pages, reads what the page shows, and never clicks, types or submits anything. It does not call SEEK's API or GraphQL.
+- **Undisguised.** It is a plain Playwright run of Chrome: no changed user agent, no stealth plugin, no hidden automation flags, no proxy.
+- **Stops at the first "no".** On HTTP 403 or 429, a Cloudflare page, a CAPTCHA or a sign-in wall it stops reading SEEK, with the same messages as the default method, and does not retry. The block is remembered until the next local date for the whole computer (same connection): later steps and other people's runs do not open SEEK again that day. Hand any CAPTCHA or sign-in prompt to yourself in your own browser.
+- **Small and slow.** At most 12 search pages and 40 ad pages per person per day in total, however many times the harness runs, 6 to 12 seconds apart, first page of results only. The count is kept in `.cache/seek-browser.json` in the data folder (a file that cannot be read counts as spent for that day, never as unlimited). Ad pages are split so no step starves the others: reading descriptions (triage) up to 25, preparing packages up to 10, and the closed-ad sweep and add-link share the remaining 15; the sweep checks the ads it looked at least recently first. If you have more than 12 SEEK searches, a different set of 12 runs each day so all of them are covered over the following days; the report says "seek: N searches left for the next days (daily budget)" and does not count them as errors.
+- **Needs** Node.js, the browser tools (`job setup --apply-tools`) and Google Chrome. `job doctor` checks them, shows today's use and any block with its reason and time (without any request to SEEK) when you have chosen this method; if something is missing, the SEEK searches report one clear error and the rest of the run goes on.
+- **Release note.** `scripts/methods.py` is part of the go-live seal, so after updating you sign `go-live` again.
+
 ### LinkedIn Easy Apply
 
 Off by default. Only you can sign `riesgo-linkedin-easy-apply` for your account. Sign in yourself with `job apply <slug> login linkedin` and close Chrome. Register local MCP again and reinstall `job schedule install <slug> --runner agent` after upgrading. Guest search stays independent.
@@ -49,6 +65,22 @@ El archivo opcional `candidates/<slug>/methods.json` se guarda junto a `targets.
 - **Tras esta versión se espera una reaprobación del go-live.** El sello ahora cubre más código (abajo), así que un go-live firmado con 0.12.1 aparece como "seal broken" y el envío queda en pausa hasta que apruebes un go-live nuevo en **Perfil → Aprobaciones** o en tu propia terminal. Es intencional: cambiaron los archivos que deciden si algo se envía y tu firma anterior no puede responder por ellos. Tu consentimiento de SEEK (`legacy`) no necesita renovarse, y una tarea instalada con 0.12.1 con el runner de scripts (`run_prepare.sh`, el predeterminado) sigue funcionando sin reinstalarla: solo la ruta de LinkedIn usa el token del programador.
 - **Código sellado en esta versión.** El sello incluye `scripts/gates.py`, `scripts/apply.py`, `apply/apply_seek.js`, `scripts/browser.py` y `apply/harness_browser.js` (como antes) más `scripts/methods.py`, `scripts/run_daily.py`, `scripts/schedule.py`, `scripts/tracker.py` y `hooks/gate.py`. Esta versión cambia `gates.py`, `apply.py`, `browser.py`, `harness_browser.js`, `run_daily.py`, `schedule.py`, `tracker.py` y `hooks/gate.py`, y añade `methods.py`. `apply_seek.js` no cambia aquí.
 - **Cupo.** Todo envío despachado cuenta para el día y la semana, sea cual sea su estado después: pasar un trabajo de `submitted` a otro estado, o un envío incierto que termina en `manual-review`, no devuelve cupo. El despacho se anota cuando se gasta el permiso de envío, antes del clic.
+
+### SEEK en un navegador sin sesión (`"seek": {"read": "browser"}`)
+
+Desde el 2026-12-16 SEEK responde 403 (Cloudflare) a las solicitudes simples de la búsqueda predeterminada de SEEK. Este método opcional lee las mismas páginas públicas como lo haría una persona, en el Google Chrome que ya tienes, y **está apagado salvo que lo elijas**:
+
+```json
+{"seek": {"read": "browser"}}
+```
+
+- **robots.txt.** El `robots.txt` de SEEK no permite las páginas de avisos. Por eso este método se muestra con el mismo riesgo de bloqueo de conexión que otras lecturas que los sitios restringen, y solo se activa con esta línea en tu propio `methods.json`. Al elegirlo se apaga la búsqueda predeterminada de SEEK (`"search"`). Las alertas por correo de SEEK siguen activas como respaldo: elegir cualquier método de lectura deja activas las alertas por correo (`"read": false` lo apaga todo, `"read": "email-alerts"` elige solo el correo).
+- **Qué hace.** Un perfil de Chrome nuevo y temporal que se borra al terminar. Nunca con sesión iniciada, nunca tu propio perfil, cookies o cuentas. Solo abre páginas de resultados y de avisos de SEEK, lee lo que muestran, y nunca hace clic, escribe ni envía nada. No llama a la API ni al GraphQL de SEEK.
+- **Sin disfraz.** Es una ejecución normal de Chrome con Playwright: sin cambiar el user agent, sin plugin de sigilo, sin banderas para ocultar la automatización, sin proxy.
+- **Se detiene ante el primer "no".** Ante HTTP 403 o 429, una página de Cloudflare, un CAPTCHA o una pantalla de inicio de sesión deja de leer SEEK, con los mismos mensajes que el método predeterminado, y no reintenta. El bloqueo se recuerda hasta la siguiente fecha local para todo el computador (misma conexión): los pasos siguientes y las ejecuciones de otras personas no vuelven a abrir SEEK ese día. Resuelve tú mismo cualquier CAPTCHA o inicio de sesión en tu propio navegador.
+- **Pocas páginas y despacio.** Como máximo 12 páginas de búsqueda y 40 de avisos por persona y por día en total, sin importar cuántas veces corra el harness, con 6 a 12 segundos entre una y otra, solo la primera página de resultados. La cuenta se guarda en `.cache/seek-browser.json` de la carpeta de datos (un archivo ilegible cuenta como agotado ese día, nunca como ilimitado). Las páginas de avisos se reparten para que ningún paso deje sin cupo a los demás: lectura de descripciones (triage) hasta 25, preparación de paquetes hasta 10, y la revisión de avisos cerrados y add-link comparten los 15 restantes; la revisión mira primero los avisos que revisó hace más tiempo. Si tienes más de 12 búsquedas de SEEK, cada día corre un grupo distinto de 12 para cubrirlas todas en los días siguientes; el informe dice "seek: N searches left for the next days (daily budget)" y no las cuenta como errores.
+- **Necesita** Node.js, las herramientas del navegador (`job setup --apply-tools`) y Google Chrome. `job doctor` las revisa, muestra el uso de hoy y cualquier bloqueo con su motivo y hora (sin ninguna solicitud a SEEK) cuando eliges este método; si falta algo, las búsquedas de SEEK dan un error claro y el resto de la ejecución sigue.
+- **Nota de versión.** `scripts/methods.py` forma parte del sello del go-live, así que tras actualizar debes firmar `go-live` de nuevo.
 
 ### Easy Apply de LinkedIn
 

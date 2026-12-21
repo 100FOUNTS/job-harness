@@ -262,16 +262,31 @@ def calibrate(slug: str) -> dict[str, Any]:
 
 
 def sweep(slug: str, dry: bool = False) -> list[dict[str, Any]]:
-    """Ads nobody has applied to yet that have since closed → status closed. Unknown answers leave the ad alone."""
+    """Ads nobody has applied to yet that have since closed → status closed. Unknown answers leave the ad alone.
+    With SEEK's browser read method the daily page allowance is small (and shared with the other stages), so SEEK ads
+    are checked in the order least recently checked first, then highest fit; once the allowance is spent the rest are
+    left unknown, which changes nothing."""
     import random, time
+    import methods
+    import seek_budget
     from discover import alive
+    from sources import seek
+    seek.set_backend(methods.seek_backend(slug), slug, "sweep")   # the SEEK read method the person selected (default: API)
+    browser = seek.backend() == "browser"
     since = (date.today() - timedelta(days=30)).isoformat()
+    ads = [a for a in load(slug) if a["status"] in PENDING and a["date"] >= since]    # older pending ads are left as they are
+    if browser:
+        seen = seek_budget.last_checked(slug)
+        ads.sort(key=lambda a: (seen.get(a["key"], ""), -(a.get("fit") or 0)))
     out = []
-    for a in load(slug):
-        if a["status"] not in PENDING or a["date"] < since:      # older pending ads are left as they are
+    for a in ads:
+        is_seek = a["key"].startswith("seek:")
+        if browser and is_seek and not seek.ads_left():
             continue
         time.sleep(random.uniform(1.0, 2.5))
         state, _ = alive(a["key"])
+        if browser and is_seek and state is not None:
+            seek_budget.mark_checked(slug, a["key"])
         if state is False:
             out.append({"key": a["key"], "title": a["title"], "company": a.get("company"), "was": a["status"]})
             if not dry:

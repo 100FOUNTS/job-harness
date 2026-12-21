@@ -321,8 +321,25 @@ def _seek_meta(jid: str) -> dict[str, Any]:
         return {}
 
 
-def from_seek(jid: str) -> dict[str, Any]:
+def _seek_from_browser(jid: str) -> dict[str, Any]:
+    """The ad read from its public page in the signed-out browser (the method the person selected for SEEK)."""
+    from sources import seek
+    page = seek.read_page(jid)
+    if not page or not page["title"] or not page["description"]:
+        raise AdError("SEEK did not show me that ad in the browser (it may have closed, or the browser method is "
+                      "unavailable). Paste the text of the ad instead.", need_text=True)
+    return {"title": page["title"], "company": page["company"], "location": page["location"], "salary": page["salary"],
+            "listed": "", "closes": "", "description": page["description"]}
+
+
+def from_seek(jid: str, slug: str | None = None) -> dict[str, Any]:
     import discover
+    import methods
+    from sources import seek
+    if slug:                                                  # a long-lived process (the panel) may serve several people
+        seek.set_backend(methods.seek_backend(slug), slug, "addlink")
+        if seek.backend() == "browser":
+            return _seek_from_browser(jid)
     m = _seek_meta(jid)
     desc = discover.seek_detail(jid) or guard_text(m.get("content") or "")[0]
     if not m.get("title") or not desc:
@@ -438,7 +455,7 @@ class IndeedBadge(HTMLParser):
             self.labels.append(data.strip())
 
 
-def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> dict[str, Any]:
+def fetch_job(url: str, text: str = "", title: str = "", company: str = "", slug: str | None = None) -> dict[str, Any]:
     """The ad as a job dict (key, platform, id, title, company, url, description, ...). Raises AdError."""
     url = normalise_url(url)
     if not url and not (text or "").strip():
@@ -471,8 +488,8 @@ def fetch_job(url: str, text: str = "", title: str = "", company: str = "") -> d
         else:
             job = from_page(url, raw)
     elif rec:
-        job = {"seek": from_seek, "linkedin": from_linkedin, "wagov": from_wagov, "sagov": from_sagov,
-               "ntgov": from_ntgov, "jobtools": from_jobtools}[rec[0]](rec[1])
+        job = ({"seek": lambda jid: from_seek(jid, slug)} | {"linkedin": from_linkedin, "wagov": from_wagov, "sagov": from_sagov,
+               "ntgov": from_ntgov, "jobtools": from_jobtools})[rec[0]](rec[1])
         from prepare import GUARD_MARK
         job["warn"] = GUARD_MARK in job["description"]
     else:
@@ -537,7 +554,7 @@ def add_link(slug: str, url: str = "", text: str = "", title: str = "", company:
         existing = next((a for a in load(slug) if a["key"] == key_for(clean_url, text)), None)
         if existing:
             return {"ok": False, "key": existing["key"], "error": f"Already on your board: {existing['title']} ({existing['status']})."}
-        job = fetch_job(url, text, title, company)
+        job = fetch_job(url, text, title, company, slug)
         targets = read_json(cand_dir(slug) / "targets.json")
         track, fit, hits, odds, dropped_by = rank(slug, job, targets)
     except AdError as e:

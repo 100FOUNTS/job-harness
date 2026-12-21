@@ -148,6 +148,27 @@ def seek_search_status() -> str:
     return "ok" if code == 200 and seek.search_data(body) is not None else "unreachable"
 
 
+def seek_browser_rows(found: dict | None) -> list[tuple[bool, str, str]]:
+    """Report rows for the SEEK browser read method (only when a candidate selected it). Local checks and the local
+    budget file: no request to SEEK."""
+    if not found:
+        return []
+    rows = [(found["node"] and found["playwright"] and found["chrome"],
+             "SEEK browser read method: Node.js, Playwright and Google Chrome" +
+             "".join(f" ({name} missing)" for name in ("node", "playwright", "chrome") if not found[name]),
+             "job setup --apply-tools, and install Google Chrome")]
+    budget = found.get("budget") or {}
+    if block := budget.get("block"):
+        rows.append((False, f"SEEK said no today ({block.get('reason')}, {str(block.get('at') or '')[:16].replace('T', ' ')}"
+                            f"{', met by ' + block['by'] if block.get('by') else ''}): the browser method is off for the whole "
+                            "machine until tomorrow", "use SEEK email alerts; nothing to fix"))
+    if budget.get("unreadable"):
+        rows.append((False, f"SEEK browser budget file: {budget['unreadable']}", "wait for tomorrow, or delete .cache/seek-browser.json.bad-* after checking it"))
+    for slug, use in sorted((budget.get("people") or {}).items()):
+        rows.append((True, f"SEEK browser pages today, {slug}: {use['searches']}/{use['searches_max']} searches, {use['ads']}/{use['ads_max']} ads", ""))
+    return rows
+
+
 def macos_tls_hint() -> str | None:
     if sys.platform == "darwin" and (bundle := macos_ca_bundle()).is_file():
         return (f"A TLS certificate check needed the macOS keychain fallback ({bundle}). "
@@ -184,10 +205,12 @@ def long_paths_enabled() -> bool | None:
         return None
 
 
-def gather() -> dict:
+def gather(seek_probe: bool = True) -> dict:
+    """`seek_probe=False` skips the one request to SEEK's search API (a candidate reads SEEK through the browser method,
+    for which that API check says nothing)."""
     nv, mods = node_version(), {m: (tools_dir() / "node_modules" / m).exists() for m in ("docx", "pdfkit", "pdfjs-dist")}
     pkg = package_dir()
-    seek_status = seek_search_status()
+    seek_status = seek_search_status() if seek_probe else "not checked"
     windows = os_name() == "windows"
     plists = [] if windows else sorted(p.name for p in (Path.home() / "Library/LaunchAgents").glob("com.jobharness.daily.*.plist"))
     extra = {}
@@ -240,7 +263,8 @@ def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, 
         (r["claude --chrome flag"], "Claude in Chrome (profile/alerts stages, LinkedIn extraction; connect with /chrome in Claude Code)",
          "install Claude Code, then run /chrome in it"),
         (r["playwright (apply/)"], "Playwright module (only for SEEK Quick Apply)", "job setup --apply-tools"),
-        (r["network: seek search"], f"Network to SEEK search ({seek_status})", seek_hint),
+        *([] if seek_status == "not checked" else [(r["network: seek search"], f"Network to SEEK search ({seek_status})", seek_hint)]),
+        *seek_browser_rows(r.get("seek browser")),
         (r.get("cloudflared", False), "cloudflared (only for the panel away from home: job panel --remote)",
          "brew install cloudflared (macOS) or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"),
     ]
@@ -295,8 +319,13 @@ def main() -> None:
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     a = ap.parse_args()
     from common import list_candidates
-    r = gather()
     slugs = [a.slug] if a.slug else list_candidates()
+    browser = any(methods.seek_backend(s) == "browser" for s in slugs)
+    r = gather(seek_probe=not browser)
+    if browser:
+        import seek_browser
+        import seek_budget
+        r["seek browser"] = seek_browser.available() | {"budget": seek_budget.status()}
     r["methods"] = {s: methods.effective(s) for s in slugs} or {"defaults": methods.effective()}
     if a.json:
         print(json.dumps(r, indent=2))

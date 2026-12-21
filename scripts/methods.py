@@ -14,15 +14,18 @@ EMAIL_PLATFORMS = ("seek", "linkedin", "indeed", "jora", "wagov", "nsw", "tas", 
 WORKABLE_CONNECTOR = "Jobs by Workable connector (your account)"
 
 
-def method(capability, key, label, *, needs_account=False, permitted=True, implemented=True):
+def method(capability, key, label, *, needs_account=False, permitted=True, implemented=True, opt_in=False):
+    """`opt_in`: off unless methods.json selects this method for its platform and capability."""
     risk = "none" if permitted else "account" if needs_account else "ip"
     return dict(capability=capability, id=key, label=label, needs_account=needs_account,
-                permitted=permitted, risk=risk, implemented=implemented)
+                permitted=permitted, risk=risk, implemented=implemented, opt_in=opt_in)
 
 
 # Central declarations keep the submission policy inside the go-live code seal.
 PORTALS = {
     "seek": [method("read", "search", "Internal search API", permitted=False),
+             method("read", "browser", "Public pages in a signed-out browser (robots.txt disallows ad pages)",
+                    permitted=False, opt_in=True),
              method("apply", "quick-apply", "Scripted Quick Apply", needs_account=True, permitted=False)],
     "linkedin": [method("read", "guest", "Guest search", permitted=False),
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
@@ -103,8 +106,10 @@ def effective(slug=None, capability=None):
             reason = "unimplemented"
         elif choice is False:
             reason = "settings"
-        elif choice and choice != row["id"]:
-            reason = "settings"
+        elif choice and choice != row["id"] and not (cap == "read" and row["id"] == EMAIL_METHOD):
+            reason = "settings"                     # email alerts are the backup of any chosen read method: they stay on
+        elif row["opt_in"] and choice != row["id"]:
+            reason = "settings"                     # opt-in methods stay off until methods.json names them
         elif not approval:
             reason = "permitted" if row["permitted"] else "public"
         elif slug and gates.valid_approval(slug, approval, readonly=True)[0]:
@@ -116,6 +121,29 @@ def effective(slug=None, capability=None):
             reason = "unsigned"
         rows.append(dict(row, enabled=reason in ("signed", "legacy", "permitted", "public"), reason=reason))
     return rows
+
+
+def read_state(slug):
+    """Per platform, the non-email read methods: {platform: [rows]} (email alerts are a separate switch)."""
+    rows = {}
+    for row in effective(slug, "read"):
+        if row["id"] != EMAIL_METHOD:
+            rows.setdefault(row["platform"], []).append(row)
+    return rows
+
+
+def read_disabled(slug):
+    """{platform: row} for platforms where no non-email read method is on. A platform with two read methods is not
+    disabled just because the one the person did not choose is off."""
+    return {platform: rows[0] for platform, rows in read_state(slug).items() if not any(r["enabled"] for r in rows)}
+
+
+def seek_backend(slug):
+    """"browser" when the person selected SEEK's browser read method, otherwise "search" (today's behaviour)."""
+    if not slug:
+        return "search"
+    rows = read_state(slug).get("seek", [])
+    return "browser" if any(r["id"] == "browser" and r["enabled"] for r in rows) else "search"
 
 
 def seek_refusal(slug):

@@ -53,7 +53,7 @@ class TestMethods(Base):
         self.assertEqual({r["platform"] for r in rows if r["risk"] == "ip"},
                          {"seek", "linkedin", "wagov", "dayforce", "ethicaljobs", "gumtree"})   # account-free: on, real risk shown
         for row in rows:
-            self.assertEqual(row["enabled"], row["capability"] == "read" or row["id"] == "connector")
+            self.assertEqual(row["enabled"], (row["capability"] == "read" and not row["opt_in"]) or row["id"] == "connector")
             self.assertIn(row["capability"], methods.CAPABILITIES)
             if row["risk"] == "none":
                 self.assertTrue(row["permitted"])
