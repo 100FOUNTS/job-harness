@@ -729,6 +729,7 @@ def set_password() -> int:
 SESSIONS: dict[str, float] = {}           # sha256(session id) -> expiry; in memory only, gone when the panel stops
 SESSION_CRED: dict[str, str] = {}         # sha256(session id) -> fingerprint of the password record it was created with
 SESSIONS_LOCK = threading.Lock()
+ADD_LINK_ONE = threading.Lock()                         # /add-link requests run one at a time
 _AUTH_CACHE: dict[str, Any] = {"key": None, "rec": None}
 
 
@@ -1714,8 +1715,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/add-link":
                 import addlink
                 try:       # the page is downloaded outside the lock; only the writes inside it
-                    return self.json(addlink.add_link(slug, str(body.get("url") or ""), str(body.get("text") or ""),
-                                                      str(body.get("title") or ""), str(body.get("company") or ""), lock=WRITE))
+                    with ADD_LINK_ONE:      # one ad at a time: the SEEK browser reader and its page cache are shared state
+                        return self.json(addlink.add_link(slug, str(body.get("url") or ""), str(body.get("text") or ""),
+                                                          str(body.get("title") or ""), str(body.get("company") or ""), lock=WRITE))
                 except Exception as e:                    # never a stack trace to the page
                     return self.json({"ok": False, "error": f"Could not add it ({e.__class__.__name__}). Try pasting the text of the ad."})
             if self.path in ("/visit", "/visit-details", "/visit-address"):

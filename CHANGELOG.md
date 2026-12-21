@@ -6,6 +6,13 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-21
+
+### Added
+- Opt-in SEEK read method `{"seek": {"read": "browser"}}` in `methods.json`. SEEK now answers 403 to the plain requests of the default search, so this method reads the public results and ad pages in the installed Chrome with a throwaway, signed-out profile. SEEK's robots.txt disallows ad pages: it is off unless chosen, never signed in, undisguised (no changed user agent, stealth plugin, flags or proxy), never clicks or calls SEEK's API, and stops at the first 403, 429, Cloudflare page, CAPTCHA or sign-in wall. At most 12 search pages and 40 ad pages per person per day in total (counted in `.cache/seek-browser.json`, shared by every step and re-run; unreadable counts as spent), 6 to 12 seconds apart; ad pages are reserved by step (triage 25, prepare 10, sweep and add-link the other 15) and the sweep checks the least recently checked ads first. With more than 12 SEEK searches a different 12 run each day and the report says how many were left for the next days, without counting them as errors. A block is remembered until the next local date for the whole computer. Choosing it turns the default SEEK search off; with no `methods.json` nothing changes. Discover, triage, the tracker sweep, prepare, add-link and `job doctor` follow the choice (doctor checks the tools without any SEEK request).
+- Email alerts stay enabled whenever any other read method is chosen for a platform (`"read": false` still turns everything off and `"read": "email-alerts"` still selects only email), so they are the backup of the browser method.
+- `scripts/methods.py` is sealed code: sign `go-live` again after updating.
+
 ## [0.13.2] - 2026-12-17
 
 ### Changed

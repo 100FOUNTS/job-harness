@@ -125,7 +125,8 @@ def build(slug: str, day: str) -> str:
     lines += [f"**Remaining today:** {q['day_left']} · **this week:** {q['week_left']}", ""]
     if jobs.get("searches"):
         lines += ["## Discovery searches", ""]
-        lines += [f"- {search_line(row)}" for row in jobs["searches"]] + [""]
+        lines += [f"- {search_line(row)}" for row in jobs["searches"]]
+        lines += [f"- {note}" for note in jobs.get("notes", [])] + [""]
     elif jobs.get("errors"):
         lines += ["**Discovery errors:** " + "; ".join(jobs["errors"]), ""]
     for platform in jobs.get("blocked_platforms", []):

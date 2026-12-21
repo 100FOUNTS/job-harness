@@ -74,6 +74,9 @@ def alive(key: str) -> tuple[bool | None, str | None]:
 # LinkedIn answered 429 to 4 of one candidate's searches and the run finished without them.
 RETRY_WAITS = [float(x) for x in os.environ.get("JOB_DISCOVER_RETRY_WAITS", "90,300").split(",") if x]
 TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
+# SEEK browser method: searches the daily page allowance had no room for. Planned rotation, not a failure.
+DEFERRED = re.compile(r"browser search budget reached$")
+DEFERRED_TEXT = "left for the next days (daily budget)"
 BLOCKED_ERROR = re.compile(r"(?:HTTP 403|blocked \(Cloudflare/403\)|blocked or challenged(?:: stopped without calling the API)?"
                            r"|suspended after challenge|HTTP \d+ challenge \(stopped\))$", re.I)
 
@@ -85,6 +88,8 @@ def search_line(row: dict[str, Any]) -> str:
         location = ", ".join(map(str, location))
     name = " / ".join(str(v) for v in (row["platform"], row["keywords"], row["board"], location) if v)
     line = f"{name} · {row['returned']} ads, {row['new']} new, {row['already_known']} already seen"
+    if row.get("deferred"):
+        line += f" · {DEFERRED_TEXT}"
     if row["error"]:
         line += f" · {row['error']}"
     return " ".join(line.split())
@@ -94,10 +99,12 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
     for name in sources.names():                       # per-run state: cached listings, a source stopped by a challenge
         if sources.has(name, "start_run"):
             sources.REGISTRY[name].start_run()
+    backend = methods.seek_backend(slug)               # "browser" only when methods.json selects it
+    if backend != "search":
+        sources.seek.start_run(backend=backend, slug=slug, stage="discover")
     targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
-    disabled = {r["platform"]: r for r in methods.effective(slug, "read")
-                if r["id"] != methods.EMAIL_METHOD and not r["enabled"]}
+    disabled = methods.read_disabled(slug)
     searches = []
     for track in targets["tracks"]:
         for search in track["searches"]:
@@ -112,6 +119,9 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
                           "board": next((search[k] for k in ("board", "company", "account", "client", "feed") if search.get(k)), None),
                           "location": location, "error": None}
                 searches.append((search, record, set()))
+    if backend == "browser":                           # more searches than the page budget: a different slice each day
+        from seek_browser import rotate
+        searches = rotate(searches, lambda item: item[1]["platform"] == "seek")
     pending = searches
     errors, retried = [], []
     for rnd in range(len(RETRY_WAITS) + 1):
@@ -121,10 +131,13 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
         failed = []
         for s, row, keys in pending:
             track_id = row["track"]
-            retry = False
+            retry = deferred = False
             for j in fetch(s, max_age_days):
                 if "_error" in j:
                     error = j["_error"]
+                    if DEFERRED.search(error):
+                        row["deferred"] = deferred = True
+                        continue
                     if not TRANSIENT.search(error):
                         errors.append(error)
                     elif rnd < len(RETRY_WAITS):
@@ -144,7 +157,8 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
                 jobs[key] = j | {"key": key, "tracks": [track_id], "search": label(s)}
             if retry and not row["error"]:
                 failed.append((s, row, keys))
-            time.sleep(random.uniform(2.0, 4.5))          # human-like spacing between requests
+            if not deferred:                                  # nothing was requested for a deferred search
+                time.sleep(random.uniform(2.0, 4.5))          # human-like spacing between requests
         pending = failed
         if not pending:
             break
@@ -158,7 +172,12 @@ def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
         fully_blocked = not keys and bool(BLOCKED_ERROR.search(row["error"] or ""))
         platform = row["platform"]
         platform_blocked[platform] = platform_blocked.get(platform, True) and fully_blocked
-    result = {"date": run_dir(slug).name, "new_jobs": [j for k, j in jobs.items() if k not in skip],
+    left = {}
+    for _, row, _ in searches:
+        if row.get("deferred"):
+            left[row["platform"]] = left.get(row["platform"], 0) + 1
+    notes = [f"{platform}: {n} search{'es' if n != 1 else ''} {DEFERRED_TEXT}" for platform, n in left.items()]
+    result = {"date": run_dir(slug).name, "notes": notes, "new_jobs": [j for k, j in jobs.items() if k not in skip],
               "already_known": len([k for k in jobs if k in skip]), "errors": errors, "retried": retried,
               "searches": search_results, "blocked_platforms": [p for p, blocked in platform_blocked.items() if blocked]}
     if not dry:
@@ -194,6 +213,8 @@ def main() -> None:
                       "blocked_platforms": r["blocked_platforms"]}, indent=2))
     for row in r["searches"]:
         print(search_line(row), file=sys.stderr)
+    for note in r.get("notes", []):
+        print(note, file=sys.stderr)
 
 
 if __name__ == "__main__":

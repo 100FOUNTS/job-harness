@@ -352,7 +352,8 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     discovery = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})
     # Discovery and triage can run in separate processes. An earlier successful search can leave ads in the queue.
     sources.seek.start_run(blocked=any(row.get("platform") == "seek" and BLOCKED_ERROR.search(row.get("error") or "")
-                                      for row in discovery.get("searches", [])))
+                                      for row in discovery.get("searches", [])),
+                           backend=methods.seek_backend(slug), slug=slug, stage="triage")
     jobs = discovery["new_jobs"]
     if rejudge_days:                                            # old rules or repeat email sightings after the shortlist cap
         have = {j["key"] for j in jobs}
@@ -369,8 +370,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     short, rejected, pending = [], [], []
     disabled = set()
     if any(j.get("email_board") for j in jobs):
-        disabled = {r["platform"] for r in methods.effective(slug, "read")
-                    if r["id"] != methods.EMAIL_METHOD and not r["enabled"]}
+        disabled = set(methods.read_disabled(slug))
 
     def can_read(j):
         return (j["platform"] in readers and not j.get("unresolved_url")
