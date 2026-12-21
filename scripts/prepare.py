@@ -22,6 +22,7 @@ import json
 import re
 import shutil
 import sys
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -37,8 +38,8 @@ from jobdb import REPOST_SIMILARITY, descriptions, record_outcome, similarity
 from sponsor_evidence import HEADINGS, evidence, lines
 from sponsorship import FIXED_TERM_NOTES
 from tracker import add, load, set_flags, set_status
-from triage import (OFF_FIELD_PENALTY, ad_text, dedupe_key, fixed_term_eligibility, min_years_required,
-                    off_field_title_rx, words_rx)
+from triage import (DEFERRED_TRACK_CAP, OFF_FIELD_PENALTY, ad_text, dedupe_key, fixed_term_eligibility,
+                    min_years_required, off_field_title_rx, track_daily_limits, words_rx)
 
 FIXED_TERM_PENALTY = 10
 
@@ -426,13 +427,37 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
             "dir": d.name, "ok": r["ok"], "easy_apply": j.get("easy_apply")}
 
 
+def select_ranked(short, targets, slug, max_n, out, done, texts, limits):
+    """Rank unique ads for the space left in today's package, keeping over-limit ads eligible for later runs."""
+    ranked, outcome = [], {}
+    remaining = max(0, max_n - len(out))
+    counts = Counter(item.get("track") for item in out)
+    done = dict(done)
+    for sc, j in sorted(((score(j, targets, slug), j) for j in short), key=lambda x: x[0][2]["rank"], reverse=True):
+        key, track = j["key"], j["track"]
+        dk = dedupe_key(j.get("title", ""), j.get("company") or "")
+        twin = done.get(dk) or repost_of(key, dk, done, texts)
+        if twin:
+            outcome[key] = (sc[0], f"twin of {twin}")
+        elif track in limits and counts[track] >= limits[track]:
+            outcome[key] = (sc[0], DEFERRED_TRACK_CAP)
+        elif len(ranked) < remaining:
+            done[dk] = key
+            counts[track] += 1
+            ranked.append((sc, j))
+        else:
+            outcome[key] = (sc[0], DEFERRED_TRACK_CAP if j.get("deferred_track_cap") else "below the daily cap")
+    return ranked, outcome
+
+
 def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool = False) -> list[dict[str, Any]]:
     import methods
     from sources import ntgov, seek
-    ntgov.start_run()
-    seek.set_backend(methods.seek_backend(slug), slug, "prepare")              # the SEEK read method the person selected (default: API)
     base = cand_dir(slug)
     targets = read_json(base / "targets.json")
+    limits = track_daily_limits(targets)
+    ntgov.start_run()
+    seek.set_backend(methods.seek_backend(slug), slug, "prepare")              # the SEEK read method the person selected (default: API)
     tracked = {a["key"]: a for a in load(slug)}
     seen = set(tracked) - set(requeue or [])
     short = [] if only else [j for j in read_json(run_dir(slug) / "shortlist.json")["shortlist"] if j["key"] not in seen]
@@ -446,25 +471,13 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     texts = descriptions(slug, [*done.values(), *(j["key"] for j in short)])
     for j in short:
         j["description"] = j.get("description") or texts.get(j["key"], "")
-    ranked, outcome = [], {}
-    for sc, j in sorted(((score(j, targets, slug), j) for j in short), key=lambda x: x[0][2]["rank"], reverse=True):
-        dk = dedupe_key(j.get("title", ""), j.get("company") or "")
-        twin = done.get(dk) or repost_of(j["key"], dk, done, texts)
-        if twin:
-            outcome[j["key"]] = (sc[0], f"twin of {twin}")
-        elif len(ranked) < max_n:
-            done[dk] = j["key"]; ranked.append((sc, j))
-        else:
-            outcome[j["key"]] = (sc[0], "below the daily cap")
     pkg = package_dir(slug)
     intake = read_json(base / "intake.json")
     first_last = intake["name"].replace(" ", "_")
     manifest = pkg / "items.json"
     out = read_json(manifest, {"items": []})["items"]
     start = max([x["n"] for x in out], default=0)
-    for sc, j in ranked[max(0, max_n - len(out)):]:
-        outcome[j["key"]] = (sc[0], "below the daily cap")
-    ranked = ranked[:max(0, max_n - len(out))]            # --max is per day: a second run only tops the package up
+    ranked, outcome = select_ranked(short, targets, slug, max_n, out, done, texts, limits)
     live = []
     for sc, j in ranked:                                  # never build a package for an ad that has already closed
         if j["platform"] == "gumtree":
@@ -479,11 +492,12 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     ranked = live
     for i, ((fit, hits, odds), j) in enumerate(ranked, start + 1):
         out.append(build_one(slug, targets, pkg, i, fit, hits, odds, j, first_last, tracked))
+        save_json(manifest, {"items": out})  # A retry counts items built before a later job failed.
+        record_outcome(slug, j["key"], fit, "prepared")
     for k, (fit, why) in outcome.items():
         record_outcome(slug, k, fit, why)
-    for (fit, _, _), j in ranked:
-        record_outcome(slug, j["key"], fit, "prepared")
-    save_json(manifest, {"items": out})
+    if not ranked:
+        save_json(manifest, {"items": out})
     write_index(pkg, out, slug)
     return [x for x in out if x["n"] > start]
 

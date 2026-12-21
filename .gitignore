@@ -12,6 +12,9 @@ candidates/example/barred.json
 candidates/example/jobs.db
 candidates/*/network.json
 candidates/*/network.json.*.tmp
+candidates/*/ikigai.json
+candidates/*/ikigai.html
+candidates/example/proposals/
 Connections.csv
 
 # Browser profile for scripted applying (holds session cookies)

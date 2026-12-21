@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -34,6 +35,32 @@ class TestPhrases(unittest.TestCase):
 
     def test_clean_targets_have_no_findings(self):
         self.assertEqual(check_targets(T(("a", ["gis analyst"], {}), ("b", ["water engineer"], {}))), [])
+
+    def test_max_per_day_accepts_positive_integers_and_can_be_omitted(self):
+        self.assertEqual(check_targets(T(("a", [], {}), ("b", [], {"max_per_day": 1}),
+                                         ("c", [], {"max_per_day": 3}))), [])
+
+    def test_max_per_day_rejects_invalid_values(self):
+        for value in (0, -1, "2", 2.0, 1.5, True, False, None, [], {}):
+            with self.subTest(value=value):
+                error, = found(T(("hse", [], {"max_per_day": value})), "error")
+                self.assertEqual(error["track"], "hse")
+                self.assertIn("max_per_day must be an integer >= 1", error["msg"])
+
+    def test_panel_refuses_invalid_max_per_day_before_applying_targets(self):
+        import panel_review
+        changes = {"tracks": [{"id": "hse", "max_per_day": 0}]}
+        with patch.object(panel_review, "load_proposal", return_value=(None, {"changes": changes}, "targets")), \
+             patch.object(panel_review, "cand_dir", return_value=ROOT), patch.object(panel_review, "read_json", return_value={}), \
+             patch.object(panel_review, "write_json") as write:
+            with self.assertRaisesRegex(panel_review.BadInput, "max_per_day must be an integer >= 1"):
+                panel_review.approve("ana", "targets.json")
+        write.assert_not_called()
+
+    def test_conditional_track_does_not_always_shadow_later_title(self):
+        t = T(("coordination", ["project officer"], {"description_include": {"required": True, "words": ["water"]}}),
+              ("environmental", ["project officer"], {}))
+        self.assertEqual(found(t, "warn"), [])
 
     def test_penalised_phrase_says_the_penalty(self):
         t = T(("env", ["botanist", "hygiene", "chartered engineer", "ecologist", "scientist"], {}),

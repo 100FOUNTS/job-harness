@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "language": "en",
+  "status": "provisional",
+  "updated": "2026-12-20",
+  "circles": {
+    "love": ["Make instructions clearer", "Draw useful diagrams"],
+    "good_at": ["Break down procedures"],
+    "world_needs": ["Accessible learning material"],
+    "paid_for": ["Guides for unfamiliar tools"]
+  },
+  "intersections": {
+    "passion": "Turn a tangled process into clear steps",
+    "mission": "Help new learners work independently",
+    "profession": "Write and maintain practical guides",
+    "vocation": "Make onboarding material easier to use"
+  },
+  "center": "Help new learners use unfamiliar tools with clear guides",
+  "anti": {
+    "pairs": [
+      {"seek": "Time for hands-on testing", "holds_back": "Drafts pile up when there is no review date"},
+      {"seek": "Early feedback from learners", "holds_back": "I wait to share until every screenshot looks right"}
+    ],
+    "cycle": "Polish the draft, postpone feedback, then polish again.",
+    "next_test": "Ask one learner to try a rough two-step guide before editing it."
+  },
+  "roles": [
+    {
+      "title": "Technical writer",
+      "why": "Build guides for people who are using a tool for the first time.",
+      "wear": "Release deadlines may be short and overlap.",
+      "search_terms": ["technical writer", "documentation writer"],
+      "avoid_terms": ["medical writer"]
+    },
+    {
+      "title": "Learning designer",
+      "why": "Turn unfamiliar procedures into short learning activities.",
+      "wear": "Some roles involve more coordination than writing.",
+      "search_terms": ["learning designer", "instructional designer"],
+      "avoid_terms": []
+    },
+    {
+      "title": "Knowledge base specialist",
+      "why": "Keep answers easy to find when users get stuck.",
+      "wear": "Some teams prioritise ticket volume over documentation.",
+      "search_terms": ["knowledge base specialist", "knowledge coordinator"],
+      "avoid_terms": []
+    }
+  ],
+  "business": {
+    "type": "Documentation studio",
+    "first_idea": "Write a quick-start guide for a small team rolling out a new tool.",
+    "first_test": "Ask two volunteers to try the first task with the guide and observe where they stop."
+  },
+  "provisional": ["Check whether teams would pay for a short stand-alone guide."]
+}

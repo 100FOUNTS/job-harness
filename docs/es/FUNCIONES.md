@@ -90,6 +90,7 @@ La captura del navegador cubrió la pantalla del CV. Los pasos de contacto, preg
 
   `job nearmiss <slug>` lista los avisos que casi pasaron el filtro y las exclusiones que más descartan. Lo principal sale en el reporte de los lunes.
 - **Prioridad como lista.** En `targets.json`, `"priority": ["ai", "data", "software"]` (de mayor a menor) da el peso de cada línea en el ranking, en vez de un `rank_adjust` por línea. Cada puesto vale +5 por defecto (`priority_step`). El orden de `tracks` sigue decidiendo qué línea se queda con un aviso. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) cambia los puntos por nivel para una persona; 0 lo apaga.
+- **Límite diario por línea.** En una línea de `targets.json`, `"max_per_day": 2` permite incluir hasta dos avisos en el paquete diario de `job prepare`, contando los que ya entraron ese día. Usa un entero mayor o igual que 1. Los avisos aplazados siguen en la shortlist y pueden volver a entrar mientras su última detección esté dentro de `max_age_days`. Otras líneas pueden ocupar los cupos libres.
 - **Alertas rojas.** Cada aviso preparado se revisa (`job flags`) en busca de:
   - sueldo bajo tu mínimo o bajo el mínimo legal;
   - pruebas sin pago y trabajo solo a comisión;
@@ -124,6 +125,13 @@ La captura en Chrome viene desactivada. En **Perfil → Métodos de acceso**, la
   - **Frases desconocidas:** las que parecen una credencial pero no están en el catálogo aparecen al final.
   - **No es para rellenar palabras clave:** nada entra al CV hasta que sea verdad.
 - **Panel y plan.** La pestaña *Improve profile* del panel muestra lo mismo. `/job-improve <slug>` hace que Claude lo convierta en un plan ordenado (`improve.md`), te pregunte por lo que tienes y nunca anotaste y proponga agregar cosas al catálogo. Los lunes el reporte diario muestra las tres principales de cada tipo.
+
+## Rumbo profesional (ikigai)
+
+`job ikigai <slug>` ofrece una entrevista local opcional, una lámina imprimible de
+ikigai y antidiagrama, y un informe que compara los roles sugeridos con los veredictos
+del filtro. Puedes llevar al panel una propuesta de frases para revisar.
+[Guía de rumbo profesional](IKIGAI.md)
 
 ## Empresas y visitas
 - **Vigencia de los datos.** `job doctor` avisa por separado si las listas de patrocinadores activos o acreditados superan los 18 meses o si los datos de WGEA superan los 24 meses. Comprueba la fecha más reciente de cada lista en el directorio y en las importaciones locales.

@@ -2,7 +2,8 @@
 
   job targets check <slug> [--days 30] [--json]
 
-errors   a title_include phrase no ad can pass; duplicate track ids; missing cv/letter files; unknown ids in priority or seek_cvs.json
+errors   a title_include phrase no ad can pass; duplicate track ids; invalid max_per_day; missing cv/letter files;
+         unknown ids in priority or seek_cvs.json
 warnings accepted-but-penalised phrases (ranking.off_field / missing_credentials / deprioritize), phrases shadowed by an
          earlier track, duplicate phrases, tracks missing from priority or seek_cvs.json, rank_adjust overridden by priority
 info     phrases that matched no ad title in jobs.db in the last --days days
@@ -20,7 +21,7 @@ from typing import Any
 
 from common import cand_dir, read_json
 from prepare import words_rx
-from triage import prx, rx
+from triage import prx, rx, track_daily_limit
 
 
 def plain(phrase: str) -> str:
@@ -52,6 +53,10 @@ def check_targets(targets: dict[str, Any], base: Any = None, seek: dict[str, Any
 
     for n, t in enumerate(tracks):
         tid, own_ex = t.get("id", f"#{n}"), rx(t.get("exclude_title", []))
+        try:
+            track_daily_limit(t)
+        except ValueError as exc:
+            add("error", tid, "", str(exc), "set max_per_day to an integer >= 1 or remove it")
         phrases = [p for p in t.get("title_include", []) if isinstance(p, str) and p.strip()]
         low = [p.strip().lower() for p in phrases]
         dups = {}
@@ -74,6 +79,8 @@ def check_targets(targets: dict[str, Any], base: Any = None, seek: dict[str, Any
                     add("warn", tid, p, f"matches {name}: accepted but always {pts} points",
                         f"drop the phrase or the {name} term, or accept the penalty")
             for e in tracks[:n]:                                # triage gives an ad to the FIRST track that matches
+                if (e.get("description_include") or {}).get("required"):
+                    continue                                   # the earlier title match still depends on the ad text
                 er = prx([q for q in e.get("title_include", []) if isinstance(q, str)])
                 if not er or not er.search(txt):
                     continue
