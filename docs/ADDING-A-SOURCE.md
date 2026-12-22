@@ -34,7 +34,11 @@ A source module defines:
 | `APPLY` | no | the same as a fixed `("external", "greenhouse")` for a feed whose posting is the application page; then `route()` is not needed |
 | `DETAIL_DELAY` | no | `(lo, hi)` seconds triage waits after each `detail()` call (default 0.8 to 1.8) |
 
-`search` receives the search entry exactly as written in `targets.json` (so a source defines its own keys; discover only needs `platform`) and the `max_age_days` of the targets.
+`search` receives a saved or expanded search dict and the effective date window as its second argument. For expanded searches, `search_plan.window_days` overrides the usual `max_age_days` argument when set. Discovery adds a 1-based `search["page"]`.
+
+Set `PAGE_SIZE` to the minimum number of distinct ads on a full page to opt in to adaptive pagination. When called for discovery, fetch just the requested page. For new adapters, use page 1 when the caller omits `page`. Discovery tries all first pages before requesting second pages, then continues in page order. A full page must have at least five ads outside the known-ad filter and the earlier pages of that search. `MIN_NEW_PER_PAGE` can override this threshold for sources like WA Government Jobs. Discovery uses `max_pages` as the cap. A legacy adapter can declare `PAGES_KEY` and `DEFAULT_PAGES` to preserve its own cap and default. Legacy adapters that still fetch multiple pages in one call are counted as one batch in the report. SEEK signals budget deferral with `{"_error": "seek <search label>: browser search budget reached"}`.
+
+The plan supplies `keywords` and sets the source's `PLAN_LOCATION_KEY` (default `location`, `None` for a source with no location input). The plan skips a location when it has no value for that source. Use manually configured searches for feeds that require a board, account identifier or other source-specific fields.
 
 ### The item
 

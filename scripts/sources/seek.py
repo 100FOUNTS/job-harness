@@ -19,6 +19,8 @@ from sources import base
 NAME, COUNTRY, NEEDS_LOGIN = "seek", "AU", False
 DESCRIPTION = "SEEK Australia (public search JSON, GraphQL for the full ad)"
 KEYS = "keywords, where, page_size"
+PLAN_LOCATION_KEY = "where"
+PAGE_SIZE = 20                   # a browser results page can contain more cards
 DETAIL_DELAY = (0.8, 1.8)
 
 API = "https://www.seek.com.au/api/jobsearch/v5/search"
@@ -164,9 +166,10 @@ def read_page(job_id: str) -> dict[str, Any] | None:
 
 
 def search_url(search: dict[str, Any], max_age_days: int) -> str:
+    age = seek_browser.daterange(max_age_days) if "window_days" in search else max_age_days
     q = {"siteKey": "AU-Main", "sourcesystem": "houston", "where": search.get("where", DEFAULT_LOCATION),
-         "keywords": search["keywords"], "page": 1, "pageSize": search.get("page_size", 30),
-         "sortmode": "ListedDate", "daterange": max_age_days}
+         "keywords": search["keywords"], "page": search.get("page", 1), "pageSize": search.get("page_size", 30),
+         "sortmode": "ListedDate", "daterange": age}
     return f"{API}?{urllib.parse.urlencode(q)}"
 
 

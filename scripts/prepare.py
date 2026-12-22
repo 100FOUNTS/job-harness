@@ -580,7 +580,9 @@ def main() -> None:
     ap.add_argument("--requeue", nargs="*", default=[], help="tracker keys previously skipped to prepare anyway")
     ap.add_argument("--only", action="store_true", help="build only the --requeue jobs (the panel's rescue button)")
     a = ap.parse_args()
-    items = prepare(a.slug, a.max, a.requeue, a.only)
+    import board_browser                                        # Indeed/Jora ad pages: only when methods.json selects the browser read
+    with board_browser.run(a.slug):
+        items = prepare(a.slug, a.max, a.requeue, a.only)
     print(json.dumps({"prepared": len(items), "package": str(package_dir(a.slug)),
                       "jobs": [f"{x['n']}. {x['title']} — {x['company']} (fit {x['fit']})" for x in items]},
                      ensure_ascii=False, indent=2))

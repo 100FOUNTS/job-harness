@@ -120,6 +120,58 @@ class TestFiles(unittest.TestCase):
         self.assertEqual(found(t, "info", seen_titles=None), [])
 
 
+class TestSearchPlan(unittest.TestCase):
+    def plan(self):
+        return {"platforms": ["seek", "linkedin", "wagov"], "locations": [{"id": "wa", "seek": "Western Australia WA"}],
+                "terms": [{"keywords": "gis", "track": "mapping"}]}
+
+    def errors(self, plan):
+        return [f["msg"] for f in found(T(("mapping", [], {}), search_plan=plan), "error")]
+
+    def test_valid_plan_can_omit_searches_and_optional_limits(self):
+        self.assertEqual(self.errors(self.plan()), [])
+        plan = self.plan() | {"window_days": 14}
+        plan["terms"][0]["max_pages"] = 5
+        self.assertEqual(self.errors(plan), [])
+
+    def test_wrong_types_empty_lists_and_unknown_platforms(self):
+        self.assertEqual(self.errors(None), ["search_plan must be an object"])
+        for patch_data, expected in (
+            ({"terms": []}, "search_plan.terms must be a non-empty list"),
+            ({"terms": ["gis"]}, "search_plan.terms[0] must be an object"),
+            ({"terms": [{"keywords": "", "track": "missing"}]}, "search_plan.terms[0].track must name an existing track id"),
+            ({"terms": [{"keywords": [], "track": "mapping"}]}, "search_plan.terms[0].keywords must be a non-empty string"),
+            ({"platforms": "seek"}, "search_plan.platforms must be a non-empty list"),
+            ({"platforms": [[]]}, "search_plan.platforms[0] must be a non-empty string"),
+            ({"platforms": ["unregistered"]}, "search_plan.platforms[0] names an unknown platform"),
+            ({"locations": []}, "search_plan.locations must be a non-empty list"),
+            ({"locations": ["wa"]}, "search_plan.locations[0] must be a non-empty object"),
+            ({"locations": [{"seek": 1}]}, "search_plan.locations[0].seek must be a non-empty string"),
+            ({"locations": [{"unregistered": "Perth"}]}, "search_plan.locations[0] names an unknown platform"),
+        ):
+            with self.subTest(patch_data=patch_data):
+                self.assertIn(expected, "\n".join(self.errors(self.plan() | patch_data)))
+
+    def test_limits_reject_invalid_values(self):
+        for field, maximum in (("window_days", 14), ("max_pages", 5)):
+            for value in (True, 0, -1, "2", 2.0, maximum + 1, None):
+                with self.subTest(field=field, value=value):
+                    plan = self.plan()
+                    target = plan if field == "window_days" else plan["terms"][0]
+                    target[field] = value
+                    self.assertIn(f"{field} must be an integer from 1 to {maximum}", "\n".join(self.errors(plan)))
+
+    def test_panel_refuses_an_invalid_plan_before_applying_targets(self):
+        import panel_review
+        changes = T(("mapping", [], {}), search_plan=self.plan() | {"platforms": ["unregistered"]})
+        with patch.object(panel_review, "load_proposal", return_value=(None, {"changes": changes}, "targets")), \
+             patch.object(panel_review, "cand_dir", return_value=ROOT), patch.object(panel_review, "read_json", return_value={}), \
+             patch.object(panel_review, "write_json") as write:
+            with self.assertRaisesRegex(panel_review.BadInput, "unknown platform"):
+                panel_review.approve("fictional", "targets.json")
+        write.assert_not_called()
+
+
 class TestCli(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

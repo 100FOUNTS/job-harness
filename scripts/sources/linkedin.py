@@ -11,6 +11,7 @@ from sources import base
 NAME, COUNTRY, NEEDS_LOGIN = "linkedin", "*", False
 DESCRIPTION = "LinkedIn public guest search (no login; any country)"
 KEYS = "keywords, location"
+PAGE_SIZE = 10
 DETAIL_DELAY = (1.5, 3.5)
 DEFAULT_LOCATION = "Western Australia, Australia"
 
@@ -21,7 +22,7 @@ _APPLY: dict[str, str] = {}                      # job id → "quick" | "externa
 
 def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
     q = {"keywords": search["keywords"], "location": search.get("location", DEFAULT_LOCATION),
-         "f_TPR": f"r{max_age_days * 86400}", "start": 0}
+         "f_TPR": f"r{max_age_days * 86400}", "start": (search.get("page", 1) - 1) * PAGE_SIZE}
     code, body = base.http_get(f"{SEARCH}?{urllib.parse.urlencode(q)}")
     if code != 200:
         return [{"_error": f"linkedin {search['keywords']}: HTTP {code}"}]

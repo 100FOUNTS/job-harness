@@ -55,7 +55,7 @@ class Blocked(BrowserError):
 
 
 class OverBudget(BrowserError):
-    """The per-run limit of pages was reached."""
+    """The current limit of pages was reached."""
 
 
 # ---------- pure helpers ----------
@@ -76,7 +76,7 @@ def _slug(text: str) -> str:
 
 
 def results_url(search: dict[str, Any], max_age_days: int) -> str:
-    """https://au.seek.com/<keywords>-jobs/in-<Where>?daterange=N&sortmode=ListedDate (first page only)."""
+    """Build a public results URL, keeping the existing first-page URL."""
     keywords = _slug(search.get("keywords", ""))
     if not keywords:
         raise BrowserError("the search has no keywords")
@@ -84,7 +84,9 @@ def results_url(search: dict[str, Any], max_age_days: int) -> str:
     # "Adelaide SA" and "Perth WA" are cities: SEEK writes them in-All-Adelaide-SA. A whole state has no "All-".
     plain = where.lower() in STATE_PHRASES or where.lower().startswith("all ")
     place = _slug(where) if plain else "All-" + _slug(where)
-    return f"{HOST}/{keywords}-jobs/in-{place}?daterange={daterange(max_age_days)}&sortmode=ListedDate"
+    page = search.get("page", 1)
+    suffix = f"&page={page}" if page > 1 else ""
+    return f"{HOST}/{keywords}-jobs/in-{place}?daterange={daterange(max_age_days)}&sortmode=ListedDate{suffix}"
 
 
 STATES = (("Western Australia", "WA"), ("New South Wales", "NSW"), ("Victoria", "VIC"), ("Queensland", "QLD"),

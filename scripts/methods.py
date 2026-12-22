@@ -12,6 +12,7 @@ EMAIL_METHOD = "email-alerts"
 EMAIL_PLATFORMS = ("seek", "linkedin", "indeed", "jora", "wagov", "nsw", "tas", "apsjobs", "ethicaljobs",
                    "gumtree", "workday", "successfactors", "backpacker", "pageup", "eightfold")
 WORKABLE_CONNECTOR = "Jobs by Workable connector (your account)"
+BROWSER_READ = "Public pages in a signed-out browser (site rules may restrict automated reading)"
 
 
 def method(capability, key, label, *, needs_account=False, permitted=True, implemented=True, opt_in=False):
@@ -29,8 +30,10 @@ PORTALS = {
              method("apply", "quick-apply", "Scripted Quick Apply", needs_account=True, permitted=False)],
     "linkedin": [method("read", "guest", "Guest search", permitted=False),
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
-    "indeed": [method("apply", "indeed-apply", "Indeed Apply (your logged-in browser)",
+    "indeed": [method("read", "browser", BROWSER_READ, opt_in=True),
+               method("apply", "indeed-apply", "Indeed Apply (your logged-in browser)",
                       needs_account=True, permitted=False)],
+    "jora": [method("read", "browser", BROWSER_READ, opt_in=True)],
     "wagov": [method("read", "search", "WA Government search", permitted=False)],
     "adzuna": [method("read", "api", "Developer API", needs_account=True)],
     "workable": [method("read", "api", "Public jobs API"),
@@ -144,6 +147,12 @@ def seek_backend(slug):
         return "search"
     rows = read_state(slug).get("seek", [])
     return "browser" if any(r["id"] == "browser" and r["enabled"] for r in rows) else "search"
+
+
+def board_backend(slug, board):
+    """Indeed and Jora read email alerts by default. Browser reads require an explicit choice."""
+    config = settings(slug) if slug else None
+    return (config or {}).get(board, {}).get("read", EMAIL_METHOD)
 
 
 def seek_refusal(slug):

@@ -38,6 +38,38 @@ Añade `"layout": "compact"` en el nivel superior de `docs/cv_<track>.json` del 
 Los tres usan una columna y mantienen el contenido, las verificaciones y el máximo de tres páginas. Cualquier otro valor impide generar el CV. La carta queda igual.
 
 ## Encontrar ofertas
+
+### Plan de búsqueda compartido
+
+Añade el objeto opcional `search_plan` al nivel superior de `targets.json` para usar los mismos términos y zonas en varias plataformas.
+
+```json
+{
+  "search_plan": {
+    "window_days": 3,
+    "locations": [
+      {"id": "wa", "seek": "Western Australia WA", "linkedin": "Western Australia, Australia"},
+      {"id": "sa", "seek": "Adelaide SA", "linkedin": "Adelaide, South Australia, Australia"}
+    ],
+    "terms": [
+      {"keywords": "environmental", "track": "environmental", "max_pages": 3},
+      {"keywords": "gis", "track": "gis"}
+    ],
+    "platforms": ["seek", "linkedin", "wagov"]
+  }
+}
+```
+
+Los identificadores de `track` deben existir en `tracks`. Cada zona puede tener una etiqueta `id` y un nombre de ubicación para cada plataforma que deba buscar allí. Un término puede añadir `"locations": ["wa"]` (ids de zona) para buscar solo allí y no gastar una página de resultados en cada ciudad. WA Government Jobs busca una vez por término porque su buscador abarca todo el estado. El plan agrupa las búsquedas con la misma plataforma, término y ubicación y usa el mayor límite de páginas. Las búsquedas de cada línea, configuradas con `searches`, pueden convivir con el plan o quedar sin configurar.
+
+Primero se intenta leer la primera página de cada búsqueda. SEEK y LinkedIn pasan a la siguiente cuando la anterior trajo al menos 20 o 10 avisos distintos, respectivamente, y al menos cinco pasan el filtro de avisos conocidos y no aparecieron en una página anterior de la misma búsqueda. `max_pages` acepta de 1 a 5 y su valor predeterminado es 2. WA Government Jobs usa ese límite y se detiene al encontrar una página incompleta. El método de SEEK con navegador permite 15 páginas de resultados y 40 fichas de avisos por persona y por día. Si el cupo no alcanza para todas las primeras páginas, las búsquedas rotan entre días. Las páginas adicionales que no caben en el cupo quedan aplazadas. El informe diario indica cuántas páginas se leyeron por búsqueda.
+
+`window_days` acepta de 1 a 14 y define el periodo que cubren las búsquedas del plan. SEEK redondea hacia arriba al siguiente periodo admitido y LinkedIn usa el periodo exacto. Si se omite, se usa el valor habitual de `max_age_days`. La vigencia de las ofertas preseleccionadas sigue dependiendo de `max_age_days`.
+
+### Otras formas de encontrar ofertas
+
+- **Lectura de Indeed y Jora Australia en Chrome (opcional).** En `candidates/<slug>/methods.json`, usa `{"indeed":{"read":"browser"},"jora":{"read":"browser"}}` para activar ambos portales, o incluye solo el que elijas. Añade búsquedas con `platform`, `keywords` y `location` en `targets.json`. Las alertas por correo son el método predeterminado y siguen disponibles al activar la lectura en Chrome. Indeed solo sirve para descubrir (título, empresa, lugar y fecha): su texto aparece solo tras un clic, que el ayudante nunca hace, así que abre el aviso de Indeed desde el reporte para leerlo; un aviso que Indeed repite en la misma página se lee una vez. Los avisos de Jora se leen dentro del cupo diario. Revisa las condiciones y el `robots.txt` de cada portal antes de activarlo, porque pueden restringir la lectura automatizada.
+- Cada portal usa un perfil temporal de Chrome sin sesión y permite **8 páginas de resultados y 15 de avisos por persona y por día local**, con pausas de 6 a 10 segundos entre lecturas de una misma ejecución. La primera respuesta HTTP 403 o 429, verificación antibots, CAPTCHA o pantalla de inicio de sesión detiene ese portal hasta el siguiente día local para todas las personas que usan la misma carpeta de datos. `job doctor <slug>` comprueba las herramientas locales y muestra los cupos y bloqueos de los portales activados.
 - **Búsquedas guardadas y alertas.** `job session <slug> alerts --file <dump.json>` compara una captura local de SEEK o LinkedIn con `targets.json` por palabras clave y ubicación. Con `--json` devuelve los filtros visibles y los cambios listos para la propuesta de objetivos. Revisa las búsquedas propuestas antes de incorporarlas. Si falta una alerta para una búsqueda, el informe sugiere activarla por correo. La persona crea o modifica la alerta en el portal.
 - **Fuentes sugeridas.** `job sources-suggest <slug>` propone búsquedas sin guardarlas. Una URL como `https://apply.workable.com/acme/` en `employers` del track identifica una cuenta del ATS público de Workable. Solo se omiten búsquedas con la misma configuración. Indeed, Jora y Jobs by Workable MCP son conectores externos sin entrada de búsqueda.
 - **I WORK FOR SA**. Empleo público de Australia Meridional. Filtra las ofertas del portal por palabras clave y, si quieres, por ubicación (`{"platform": "sagov", "keywords": "engineer", "location": "Adelaide"}`).

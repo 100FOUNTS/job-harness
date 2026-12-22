@@ -13,6 +13,14 @@ Goal: `targets.json` — the role families the candidate will apply to, each wit
 6. Dry-test (no `job mcp` tool for this yet: developer mode / Claude Code; otherwise ask the person to run it): `job discover <slug> --dry` then `job triage <slug>` and show the user the shortlist and the rejection reasons. Adjust keywords until the shortlist looks right.
 7. Gate `targets` (`request_approval`; Claude Code / developer mode may sign after the user's explicit OK in chat; with only the tools the person signs in the panel).
 
+### Optional shared search plan
+
+Use the top-level `search_plan` for terms and areas the candidate wants to search across platforms. Set `platforms` to registered source names. Set `locations` to an array of objects with platform-specific place names, for example `{"id":"wa","seek":"Western Australia WA","linkedin":"Western Australia, Australia"}`. A platform skips locations without its key. WA Government Jobs runs once per term.
+
+Each of the `terms` entries needs `keywords` and a `track` that names an existing track ID. For example, `{"keywords":"gis","track":"gis","max_pages":3}`. `max_pages` is optional and accepts 1–5, with a default of 2. Each track can still have its own `searches` or omit them. Run `job targets check <slug>` to validate the plan.
+
+Discovery attempts the first page of every search before fetching later pages. SEEK and LinkedIn look for a full previous page and at least five new ads before continuing, within the page cap and available budget. WA Government Jobs uses the page cap and stops on a short page. Set the optional `window_days` to 1–14 to use a different date window for the plan. SEEK rounds up and LinkedIn uses the exact number of days. When omitted, the plan uses the usual `max_age_days` value, which still governs shortlist expiry.
+
 Lessons
 - A seniority range ("Scientist to Associate Director") is judged by its entry point; `exclude_title` only looks before " to ".
 - Practice exercises are not evidence for a CV; an adjacent track is supported by real skills, courses and transferable experience.
