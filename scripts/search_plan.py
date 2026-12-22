@@ -74,6 +74,17 @@ def search_plan_errors(targets: dict[str, Any], platforms: Collection[str]) -> l
     return errors
 
 
+def plan_searches(targets: dict[str, Any]) -> list[dict[str, Any]]:
+    """The plan's searches for read-only views (profile, alerts, links); [] when there is no valid plan."""
+    plan = targets.get("search_plan")
+    if not isinstance(plan, dict):
+        return []
+    import sources
+    if search_plan_errors(targets, sources.REGISTRY):
+        return []
+    return expand_search_plan(plan, sources.REGISTRY)
+
+
 def expand_search_plan(plan: dict[str, Any], registry: Mapping[str, ModuleType]) -> list[dict[str, Any]]:
     """Expand a validated plan in plan order, retaining all tracks of a duplicate query."""
     searches = {}

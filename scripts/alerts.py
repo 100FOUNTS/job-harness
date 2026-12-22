@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from addlink import AdError, canonical, key_for, link_key, normalise_url, recognise
 from applyroute import INDEED_EXTERNAL, INDEED_LABEL, indeed_id, indeed_route
+from search_plan import plan_searches
 from sources.base import plain
 
 MAX_EMAIL_BYTES = 512_000
@@ -545,6 +546,7 @@ def suggest(slug, recommendations=None):
     if recommendations is None:
         recommendations = sources_suggest(targets, read_json(base / "intake.json", {}))
     selected = {s["platform"] for track in [targets, *targets.get("tracks", [])] for s in track.get("searches", [])}
+    selected.update(s["platform"] for s in plan_searches(targets))
     selected.update(row["source"] for row in recommendations)
     # General boards can be used for any of the candidate's existing tracks.
     if targets.get("tracks"):

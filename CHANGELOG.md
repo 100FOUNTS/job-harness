@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-22
+
+### Fixed
+- Profile, alert suggestions and link matching now see the searches a `search_plan` expands to. Before, the panel's profile check reported "no searches" for tracks whose searches come from the plan, and alert suggestions ignored the plan's platforms.
+
 ## [0.16.0] - 2026-12-22
 
 ### Added
