@@ -48,9 +48,12 @@ def approvals(slug: str) -> list[dict[str, Any]]:
 
 def searches(targets: dict[str, Any]) -> dict[str, Any]:
     tracks, used = [], set()
+    from search_plan import plan_searches
+    plan = plan_searches(targets)
     for t in targets.get("tracks", []):
         ss = [{"platform": s.get("platform", ""), "what": next((str(s[k]) for k in ("keywords", "board", "company", "account", "what") if s.get(k)), ""),
-               "where": s.get("location") or s.get("where") or ""} for s in t.get("searches", [])]
+               "where": s.get("location") or s.get("where") or ""}
+              for s in [*t.get("searches", []), *[p for p in plan if t.get("id") in p.get("tracks", [])]]]
         used |= {s["platform"] for s in ss}
         di = t.get("description_include") or {}
         tracks.append({"id": t.get("id", ""), "title_phrases": len(t.get("title_include", [])), "excluded_titles": t.get("exclude_title") or [],

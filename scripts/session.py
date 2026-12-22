@@ -8,6 +8,7 @@ from pathlib import Path
 
 from common import cand_dir, read_json
 from panel_review import master_cv
+from search_plan import plan_searches
 from session_pages import clean, key, parse_page
 from sources import linkedin, seek
 from triage import prx
@@ -48,6 +49,9 @@ def compare_alerts(parsed, targets):
         for search in track.get("searches", []):
             if search.get("platform") == platform:
                 searches.setdefault(search_key(search, platform, target=True), (track["id"], search))
+    for search in plan_searches(targets):
+        if search.get("platform") == platform:
+            searches.setdefault(search_key(search, platform, target=True), (search["tracks"][0], search))
 
     seen, review = {}, {}
     for alert in parsed["alerts"]:
