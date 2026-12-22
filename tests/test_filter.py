@@ -66,6 +66,73 @@ class TestPhrases(unittest.TestCase):
         self.assertEqual(judge({"title": "Web & Mobile Developer", "location": "Perth WA"}, t)[0], "sw")
 
 
+    def test_required_description_must_support_a_direct_title_before_a_catch_all(self):
+        from triage import by_description_possible, judge
+        targets = {"tracks": [
+            {"id": "coordination", "title_include": ["project officer"], "exclude_title": ["logistics"],
+             "description_include": {"words": ["water", "infrastructure"], "min": 2, "required": True}},
+            {"id": "environmental", "title_include": ["project officer"]},
+        ]}
+        ad = {"title": "Project Officer", "teaser": "water infrastructure"}
+        self.assertTrue(by_description_possible(ad["title"], targets))
+        self.assertEqual(judge(ad, targets)[0], "environmental")
+        self.assertEqual(judge(ad | {"description": "Water. Water."}, targets)[0], "environmental")
+        evidence = {"description": "Water infrastructure projects"}
+        self.assertEqual(judge(ad | evidence, targets)[0], "coordination")
+        self.assertEqual(judge(ad | evidence | {"title": "Logistics Project Officer"}, targets)[0], "environmental")
+        self.assertIsNone(judge(ad | evidence | {"title": "Accountant"}, targets)[0])
+
+    def test_description_only_fallback_uses_the_full_ad(self):
+        from triage import judge
+        targets = {"tracks": [{"id": "process", "description_include": {"titles": ["process engineer"],
+                    "words": ["water"], "min": 1, "description_only": True}}]}
+        ad = {"title": "Water Process Engineer", "teaser": "Water projects"}
+        self.assertIsNone(judge(ad, targets)[0])
+        self.assertEqual(judge(ad | {"description": "Design and commission water plants."}, targets)[0], "process")
+
+
+class TestDailyTrackCap(unittest.TestCase):
+    def setUp(self):
+        self.targets = {"tracks": [
+            {"id": "hse", "max_per_day": 2, "keywords": {"core": ["audit", "inspection"]}},
+            {"id": "water", "keywords": {"core": ["sampling"]}},
+        ]}
+        self.jobs = [self.job("1", "Safety Advisor", "hse", "audit inspection"),
+                     self.job("2", "Site Safety Advisor", "hse", "audit"),
+                     self.job("3", "Compliance Advisor", "hse", "audit"),
+                     self.job("4", "Water Analyst", "water", "sampling")]
+
+    def job(self, key, title, track, description):
+        return {"key": f"seek:{key}", "track": track, "title": title, "company": "ACME",
+                "description": description}
+
+    def select(self, existing=(), limits=None, max_n=3):
+        from prepare import select_ranked
+        limits = {"hse": 2} if limits is None else limits
+        ranked, outcome = select_ranked(self.jobs, self.targets, "", max_n, existing, {}, {}, limits)
+        return [j["key"] for _, j in ranked], {key: why for key, (_, why) in outcome.items()}
+
+    def test_overflow_is_deferred_and_other_track_fills_the_slot(self):
+        from triage import DEFERRED_TRACK_CAP
+        self.assertEqual(self.select(), (["seek:1", "seek:2", "seek:4"], {"seek:3": DEFERRED_TRACK_CAP}))
+        self.assertEqual(self.select(limits={})[0], ["seek:1", "seek:2", "seek:3"])
+
+    def test_already_packaged_jobs_count_in_same_day_top_up(self):
+        from triage import DEFERRED_TRACK_CAP
+        keys, outcome = self.select(existing=[{"track": "hse"}])
+        self.assertEqual(keys, ["seek:1", "seek:4"])
+        self.assertEqual(outcome, {"seek:2": DEFERRED_TRACK_CAP, "seek:3": DEFERRED_TRACK_CAP})
+
+    def test_duplicate_does_not_take_a_track_slot(self):
+        self.jobs[1]["title"] = self.jobs[0]["title"]
+        self.assertEqual(self.select(), (["seek:1", "seek:3", "seek:4"], {"seek:2": "twin of seek:1"}))
+
+    def test_still_shortlisted_after_missing_the_package_on_a_later_day(self):
+        from triage import DEFERRED_TRACK_CAP
+        self.jobs[3]["deferred_track_cap"] = True
+        self.assertEqual(self.select(max_n=1)[1]["seek:4"], DEFERRED_TRACK_CAP)
+
+
 class TestBudget(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -76,20 +143,22 @@ class TestBudget(unittest.TestCase):
         shutil.rmtree(self.tmp)
         os.environ.pop("JOB_CANDIDATES_DIR", None)
 
-    def run_triage(self, jobs, max_n=40, **extra):
+    def run_triage(self, jobs, max_n=40, day="2026-01-01", **extra):
         import sources
         from triage import triage
         t = json.loads(json.dumps(T)) | extra
         t["tracks"][0]["description_include"] = {"words": ["python"], "min": 2, "titles": ["developer"]}
         (self.tmp / "ana" / "targets.json").write_text(json.dumps(t), encoding="utf-8")
-        (self.tmp / "ana" / "data" / "2026-01-01" / "jobs.json").write_text(json.dumps({"new_jobs": jobs}), encoding="utf-8")
+        daily = self.tmp / "ana" / "data" / day
+        daily.mkdir(exist_ok=True)
+        (daily / "jobs.json").write_text(json.dumps({"new_jobs": jobs}), encoding="utf-8")
         calls = []
         def fake(job_id):
             calls.append(job_id)
             return "We use python and python daily."
         with unittest.mock.patch.object(sources.seek, "detail", fake), unittest.mock.patch.object(
                 sources.seek, "route", lambda i: ("quick", "")), unittest.mock.patch("time.sleep"):
-            return triage("ana", "2026-01-01", max_n), calls
+            return triage("ana", day, max_n), calls
 
     def assert_cap_winner(self, jobs, **targets):
         out, calls = self.run_triage(jobs, max_n=1, **targets)
@@ -117,6 +186,23 @@ class TestBudget(unittest.TestCase):
         out, _ = self.run_triage(jobs, max_n=3, tracks=[dict(T["tracks"][0], rank_adjust=10), T["tracks"][1]])
         self.assertEqual([j["key"] for j in out["shortlist"]], ["seek:3", "seek:1", "seek:2"])
         self.assertEqual([(r["key"], r["reason"]) for r in out["rejected"]], [("seek:4", "over shortlist cap")])
+
+    def test_track_cap_deferral_is_carried_without_a_new_sighting_or_detail_fetch(self):
+        from jobdb import connect, record_outcome, record_seen
+        from triage import DEFERRED_TRACK_CAP
+        old = self.job(1, "Web Developer")
+        record_seen("ana", [old], "2025-12-31")
+        tracks = [dict(T["tracks"][0], max_per_day=1), T["tracks"][1]]
+        self.run_triage([old], tracks=tracks)
+        record_outcome("ana", old["key"], 80, DEFERRED_TRACK_CAP)
+        other = self.job(2, "Data Engineer")
+        out, calls = self.run_triage([other], max_n=1, day="2026-01-02", tracks=tracks)
+        self.assertEqual(calls, ["2"])
+        self.assertEqual([j["key"] for j in out["shortlist"]], [other["key"], old["key"]])
+        self.assertEqual(out["rejected"], [])
+        with connect("ana", readonly=True) as con:
+            row = con.execute("SELECT verdict, outcome FROM jobs WHERE key=?", (old["key"],)).fetchone()
+        self.assertEqual(tuple(row), ("shortlisted", DEFERRED_TRACK_CAP))
 
     def test_cap_scores_a_title_only_listing_at_its_track_median(self):
         from triage import cap_order

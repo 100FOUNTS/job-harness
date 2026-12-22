@@ -6,6 +6,12 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+### Added
+- `job ikigai <slug>`: an optional, local and advisory career direction helper. `prompt` prints an interview prompt (English and Spanish) for your AI assistant, `save` and `check` validate the result in `candidates/<slug>/ikigai.json`, `sheet` renders a printable one-page sheet (ikigai, anti-diagram, roles, business idea), `fit` shows, read-only, how the job filter treated the ads that match the sheet's roles (shortlisted, rejected and why), and `tracks` creates a targets proposal for the person to approve in the panel. It never changes `targets.json`, is not sealed, and no other script reads it, so it never reaches employer documents. See [docs/IKIGAI.md](docs/IKIGAI.md).
+- Optional `max_per_day` on a track in `targets.json`: at most that many jobs of the track enter each day's prepared set. Ads over the cap stay shortlisted for later days and the free slots go to other tracks. `job targets check` and the panel reject values that are not positive whole numbers.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

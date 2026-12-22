@@ -61,6 +61,7 @@
   job ats-boards [--niche gis|water-eng|tech] [--json]   Australian employer boards and searches for targets.json
   job track-preset <slug> working-holiday --dry-run|--apply   preview or append a track
   job targets check <slug> [--days 30] [--json]   targets.json linter: dead or shadowed phrases, penalised titles, missing files
+  job ikigai <slug> prompt|save|check|sheet|fit|tracks   local, advisory career direction
   job nearmiss <slug> [--days 14] [--json]     ads the pre-filter rejected by a little: phrases to add, exclusions doing the most work
   job gaps <slug> [--days 30] [--track <id>] [--category <cat>] [--json]   what the ads ask for that your CV lacks, by kind (licence, certificate, check, membership, tool, knowledge): have it / gap, required first
   job guard <file>                             hidden or AI-aimed text in a saved ad
@@ -100,6 +101,7 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py",
           "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py",
           "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py",
+          "ikigai": "ikigai.py",
           "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py",
           "track-preset": "track_preset.py", "sources-suggest": "source_suggest.py",
           "sponsor-history": "sponsor_history.py", "import": "import_jobs.py", "alerts": "alerts.py", "methods": "methods.py",

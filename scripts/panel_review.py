@@ -307,8 +307,14 @@ def approve(slug: str, name: str, confirm_seal: bool = False) -> dict[str, Any]:
     new = merge(old, rec["changes"])
     if kind == "intake" and old.get("name") and not new.get("name"):
         raise BadInput("The change would remove the candidate's name.")
-    if kind == "targets" and not isinstance(new.get("tracks"), list):
-        raise BadInput("The change would leave targets.json without its list of tracks.")
+    if kind == "targets":
+        if not isinstance(new.get("tracks"), list):
+            raise BadInput("The change would leave targets.json without its list of tracks.")
+        from triage import track_daily_limits
+        try:
+            track_daily_limits(new)
+        except ValueError as exc:
+            raise BadInput(str(exc)) from exc
     seal = breaks_go_live(slug, kind) and new != old
     if seal and not confirm_seal:
         return {"ok": False, "reason": "seal", "error": "Applying this change pauses sending until go-live is signed again."}

@@ -125,6 +125,12 @@ Chrome capture is off by default. In **Profile → Access methods**, each platfo
   - **Not keyword stuffing:** nothing goes into the CV until it is true.
 - **Panel and plan.** The panel's *Improve profile* tab shows the same data. `/job-improve <slug>` has Claude turn it into a ranked plan (`improve.md`), ask about things you have but never wrote down, and propose catalogue additions. On Mondays the daily report shows the top three of each kind.
 
+## Career direction (ikigai)
+
+`job ikigai <slug>` offers an optional local interview prompt, a printable ikigai
+and anti-diagram, and a report comparing suggested roles with stored filter verdicts.
+You can bring proposed title phrases to the panel for review. [Career direction guide](IKIGAI.md)
+
 ## Employers and visits
 - **Data freshness.** `job doctor` warns separately when active or accredited sponsor lists are over 18 months old or WGEA data is over 24 months old. It checks the latest date for each list in the directory and any local import.
 - **Sponsorship in ads.** `job sponsor-history <slug>` summarises ads with descriptions by employer. Questions do not count as offers. A tie between positive and negative ads gives `mixed`. Values of `--min-ads` below 3 are raised to 3 with a notice.

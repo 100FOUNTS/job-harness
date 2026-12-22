@@ -14,6 +14,8 @@ After a change to targets.json or the filter rules, ads seen in the last 14 days
 rejected under the older rules are judged again with today's new ads.
 Before the shortlist cap, direct matches take turns by track (highest rank_adjust first), so no track is starved;
 within a track, keyword overlap in the listing first, off-field titles last, newer ads on ties.
+A track's optional `max_per_day` (integer >= 1) limits how many of its shortlisted jobs `job prepare` can add to
+the daily package. Ads deferred by that limit stay shortlisted and return while within `max_age_days` of their last sighting.
 Shortlisted jobs get their full description (the source's detail(): LinkedIn guest page, SEEK GraphQL...; one request
 each, spaced) and are re-judged. Company feeds (greenhouse, lever, ashby) already carry it: no request.
 Generic titles that a track's `description_include` could still claim are read too, best keyword overlap first, at most
@@ -28,11 +30,12 @@ import json
 import random
 import re
 import time
+from datetime import date, timedelta
 from typing import Any
 
 from blocklist import normalise as normalise_company
-from common import cand_dir, keep_previous, read_json, run_dir, save_json
-from jobdb import descriptions, pending_alerts, record_triage, rejudge_candidates, requirement_rejects
+from common import cand_dir, keep_previous, read_json, run_dir, save_json, today
+from jobdb import connect, descriptions, job_from_row, pending_alerts, record_triage, rejudge_candidates, requirement_rejects
 from sponsorship import (FIXED_TERM_NOTES, has_fixed_term_eligibility, is_citizenship_requirement,
                          requirement_hit, requirement_pattern, sentence_at)
 
@@ -103,6 +106,21 @@ def words_rx(words: list[str]) -> str | None:
 
 
 OFF_FIELD_PENALTY = 18
+DEFERRED_TRACK_CAP = "below the daily track cap"
+
+
+def track_daily_limit(track: dict[str, Any]) -> int | None:
+    if "max_per_day" not in track:
+        return None
+    limit = track["max_per_day"]
+    if type(limit) is not int or limit < 1:
+        raise ValueError(f"track '{track.get('id', '?')}': max_per_day must be an integer >= 1 (got {limit!r})")
+    return limit
+
+
+def track_daily_limits(targets: dict[str, Any]) -> dict[str, int]:
+    return {t.get("id", ""): limit for t in targets["tracks"]
+            if isinstance(t, dict) and (limit := track_daily_limit(t)) is not None}
 
 
 def off_field_title_rx(targets: dict[str, Any]) -> re.Pattern[str] | None:
@@ -158,17 +176,25 @@ def cap_order(direct: list[tuple[Any, ...]],
     return ordered + [row for row in direct if not row[1]]
 
 
-def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "") -> str | None:
+def assign_track(title: str, tracks: list[dict[str, Any]], text: str = "", *, description: str = "") -> str | None:
     """First track (priority order) whose title_include matches and whose own exclude_title does not.
     Then `description_include` {words, min, titles}: a generic title (e.g. "Fire Planning Officer") whose ad
-    mentions the track's words at least `min` times."""
-    if track := title_track(title, tracks):
-        return track
+    mentions the track's words at least `min` times (`description_only` limits fallback evidence to the full ad).
+    With `required: true`, the direct title match instead
+    needs at least `min` distinct configured terms in the description, and there is no fallback for that track."""
+    for t in tracks:
+        if not title_track(title, [t]):
+            continue
+        di = t.get("description_include") or {}
+        if not di.get("required"):
+            return t["id"]
+        if (pattern := rx(di["words"])) and len({m[0].casefold() for m in pattern.finditer(description)}) >= di.get("min", 3):
+            return t["id"]
     for t in tracks:
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
-        if not di or title_excluded(ex, title) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
+        if not di or di.get("required") or title_excluded(ex, title) or not (prx(di.get("titles", [])) or re.compile("")).search(title):
             continue
-        if len(rx(di["words"]).findall(text)) >= di.get("min", 3):
+        if len(rx(di["words"]).findall(description if di.get("description_only") else text)) >= di.get("min", 3):
             return t["id"]
     return None
 
@@ -249,7 +275,7 @@ def judge(job: dict[str, Any], targets: dict[str, Any]) -> tuple[str | None, str
         return None, f"requires {req}+ years (max {my})"
     if loc and job.get("location") and not loc.search(job["location"]):
         return None, f"location '{job['location']}'"
-    track = assign_track(title, targets["tracks"], text)
+    track = assign_track(title, targets["tracks"], text, description=job.get("description", ""))
     if not track:
         return None, "title does not match any target track"
     return track, "ok"
@@ -303,7 +329,9 @@ def by_description_possible(title: str, targets: dict[str, Any], *, email: bool 
         di, ex = t.get("description_include"), xrx(t.get("exclude_title", []))
         if not di or not di.get("words") or title_excluded(ex, title):
             continue
-        title_gate = prx(di.get("titles", []))
+        if di.get("required") and not title_track(title, [t]):
+            continue
+        title_gate = prx(di.get("titles", [])) if not di.get("required") else None
         if title_gate and not title_gate.search(title):
             continue
         if not email:
@@ -342,6 +370,20 @@ def record_routes(slug: str, short: list[dict[str, Any]]) -> None:
     restore_routes(slug, short)
 
 
+def deferred_track_jobs(slug: str, day: str | None, max_age_days: int) -> list[dict[str, Any]]:
+    if not (cand_dir(slug) / "jobs.db").is_file():
+        return []
+    from tracker import seen_keys
+
+    day = day or today()
+    since = (date.fromisoformat(day) - timedelta(days=max_age_days)).isoformat()
+    tracked = seen_keys(slug)
+    with connect(slug, readonly=True) as con:
+        rows = con.execute("SELECT * FROM jobs WHERE verdict='shortlisted' AND outcome=? AND last_seen BETWEEN ? AND ? "
+                           "ORDER BY listed DESC, key", (DEFERRED_TRACK_CAP, since, day))
+        return [job_from_row(row) for row in rows if row["key"] not in tracked]
+
+
 def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> dict[str, Any]:
     import methods
     import sources
@@ -349,6 +391,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     readers = {n: (m.detail, getattr(m, "DETAIL_DELAY", (0.8, 1.8))) for n, m in sources.REGISTRY.items() if sources.has(n, "detail")}
     from blocklist import with_blocklist
     targets = with_blocklist(slug, read_json(cand_dir(slug) / "targets.json"))
+    track_daily_limits(targets)
     discovery = read_json(run_dir(slug, day) / "jobs.json", {"new_jobs": []})
     # Discovery and triage can run in separate processes. An earlier successful search can leave ads in the queue.
     sources.seek.start_run(blocked=any(row.get("platform") == "seek" and BLOCKED_ERROR.search(row.get("error") or "")
@@ -364,6 +407,9 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
         if prior := pending_by_key.get(j["key"]):
             j.update({k: v for k, v in prior.items() if v and not j.get(k)})
     jobs += [j for k, j in pending_by_key.items() if k not in queued and j["description"]]
+    deferred = {j["key"]: j for j in deferred_track_jobs(slug, day, targets.get("max_age_days", 3))}
+    queued = {j["key"] for j in jobs}
+    jobs += [j for k, j in deferred.items() if k not in queued]
     known = descriptions(slug, [j["key"] for j in jobs])        # fetched on an earlier day: no second request
     for j in jobs:
         j["description"] = j.get("description") or known.get(j["key"], "")
@@ -395,7 +441,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
             track, why = None, "description unavailable (LinkedIn rate limit): retry tomorrow"
         return track, why
 
-    direct, maybes = [], []
+    direct, maybes, carry = [], [], []
     for j in sorted(jobs, key=lambda x: x.get("listed") or "", reverse=True):
         track, why = judge(j, targets)
         if (j.get("email_board") and (j.get("unresolved_url") or j["platform"] in disabled)
@@ -403,7 +449,9 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
             j["apply_route"] = "unknown"
         readable = not j["description"] and can_read(j)
         citizenship_preview = readable and why.startswith("requirement excluded") and is_citizenship_requirement(why)
-        if citizenship_preview and title_track(j.get("title", ""), targets["tracks"]):
+        if track and j["key"] in deferred:
+            carry.append(j | {"track": track, "deferred_track_cap": True})
+        elif citizenship_preview and title_track(j.get("title", ""), targets["tracks"]):
             direct.append((j, track, why, True))
         elif ((citizenship_preview or (not track and why.startswith("title does not match") and not j["description"]))
               and (readable or j.get("email_board"))
@@ -451,6 +499,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
                 pending.append(j)
             else:
                 reject(j, why)
+    short.extend(carry)  # Already shortlisted on an earlier run, outside the cap for new ads.
     # The same ad on the other platform can be shorter (SEEK often drops the eligibility paragraph LinkedIn keeps):
     # a twin excluded for a requirement takes its shortlisted copy with it.
     # Remembered across days: the readable twin may not be readable tomorrow (LinkedIn 429).
