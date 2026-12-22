@@ -1,4 +1,4 @@
-"""Discover new jobs from the candidate's saved searches, without a browser and without the LLM.
+"""Discover new jobs from the candidate's saved searches and optional shared search plan, without the LLM.
 
 Each search names its `platform`; the portal code lives in scripts/sources/ (one small module per portal, see
 docs/ADDING-A-SOURCE.md): seek, linkedin, wagov, actgov, jobtools, sagov, ntgov, apsjobs, ethicaljobs, gumtree, adzuna
@@ -25,6 +25,7 @@ from typing import Any
 import sources
 from common import cand_dir, keep_previous, read_json, run_dir, save_json
 from jobdb import record_seen, settled
+from search_plan import expand_search_plan, search_plan_errors
 from sources.base import GUARD_MARK, guarded, label  # noqa: F401  (prepare imports GUARD_MARK from here)
 from tracker import seen_keys
 
@@ -92,78 +93,104 @@ def search_line(row: dict[str, Any]) -> str:
         line += f" · {DEFERRED_TEXT}"
     if row["error"]:
         line += f" · {row['error']}"
+    if "pages_read" in row:
+        count = row["pages_read"]
+        line += f" · {count} page{'s' if count != 1 else ''} read"
     return " ".join(line.split())
 
 
 def discover(slug: str, max_age_days: int, dry: bool = False) -> dict[str, Any]:
+    import board_browser
+
+    with board_browser.run(slug):
+        return _discover(slug, max_age_days, dry)
+
+
+def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
+    targets = read_json(cand_dir(slug) / "targets.json")
+    plan_errors = search_plan_errors(targets, sources.REGISTRY)
+    if plan_errors:
+        raise SystemExit("\n".join(plan_errors))
     for name in sources.names():                       # per-run state: cached listings, a source stopped by a challenge
-        if sources.has(name, "start_run"):
+        if name not in ("indeed", "jora") and sources.has(name, "start_run"):
             sources.REGISTRY[name].start_run()
     backend = methods.seek_backend(slug)               # "browser" only when methods.json selects it
     if backend != "search":
         sources.seek.start_run(backend=backend, slug=slug, stage="discover")
-    targets = read_json(cand_dir(slug) / "targets.json")
     jobs: dict[str, dict[str, Any]] = {}
     disabled = methods.read_disabled(slug)
+    saved = [(search, [track["id"]]) for track in targets["tracks"] for search in track.get("searches", [])]
+    if "search_plan" in targets:
+        saved.extend((search, search["tracks"]) for search in expand_search_plan(targets["search_plan"], sources.REGISTRY))
     searches = []
-    for track in targets["tracks"]:
-        for search in track["searches"]:
-            platform = search.get("platform", "?")
-            row = disabled.get(platform)
-            if row:
-                print(f"Skipping {row['platform']}.read {row['id']}: disabled ({row['reason']})", file=sys.stderr)
-            else:
-                default_location = getattr(sources.get(platform), "DEFAULT_LOCATION", "")
-                location = next((search[k] for k in ("where", "location", "locations", "state") if k in search), default_location)
-                record = {"platform": platform, "track": track["id"], "keywords": search.get("keywords") or search.get("what"),
-                          "board": next((search[k] for k in ("board", "company", "account", "client", "feed") if search.get(k)), None),
-                          "location": location, "error": None}
-                searches.append((search, record, set()))
+    for search, tracks in saved:
+        platform = search.get("platform", "?")
+        row = disabled.get(platform)
+        if row:
+            print(f"Skipping {row['platform']}.read {row['id']}: disabled ({row['reason']})", file=sys.stderr)
+            continue
+        default_location = getattr(sources.get(platform), "DEFAULT_LOCATION", "")
+        location = next((search[k] for k in ("where", "location", "locations", "state") if k in search), default_location)
+        record = {"platform": platform, "track": tracks[0], "keywords": search.get("keywords") or search.get("what"),
+                  "board": next((search[k] for k in ("board", "company", "account", "client", "feed") if search.get(k)), None),
+                  "location": location, "error": None, "pages_read": 0}
+        if len(tracks) > 1:
+            record["tracks"] = tracks
+        searches.append((search, record, set()))
     if backend == "browser":                           # more searches than the page budget: a different slice each day
         from seek_browser import rotate
         searches = rotate(searches, lambda item: item[1]["platform"] == "seek")
-    pending = searches
-    errors, retried = [], []
-    for rnd in range(len(RETRY_WAITS) + 1):
-        if rnd:
-            time.sleep(RETRY_WAITS[rnd - 1] * random.uniform(1.0, 1.3))
-            retried += [label(s) for s, _, _ in pending]
-        failed = []
-        for s, row, keys in pending:
-            track_id = row["track"]
-            retry = deferred = False
-            for j in fetch(s, max_age_days):
-                if "_error" in j:
-                    error = j["_error"]
-                    if DEFERRED.search(error):
-                        row["deferred"] = deferred = True
-                        continue
-                    if not TRANSIENT.search(error):
-                        errors.append(error)
-                    elif rnd < len(RETRY_WAITS):
-                        retry = True
-                        continue
-                    else:
-                        error = f"{error} (after {rnd} retries)"
-                        errors.append(error)
-                    row["error"] = f"{row['error']}; {error}" if row["error"] else error
-                    continue
-                key = f"{j['platform']}:{j['id']}"
-                keys.add(key)
-                if key in jobs:
-                    if track_id not in jobs[key]["tracks"]:
-                        jobs[key]["tracks"].append(track_id)
-                    continue
-                jobs[key] = j | {"key": key, "tracks": [track_id], "search": label(s)}
-            if retry and not row["error"]:
-                failed.append((s, row, keys))
-            if not deferred:                                  # nothing was requested for a deferred search
-                time.sleep(random.uniform(2.0, 4.5))          # human-like spacing between requests
-        pending = failed
-        if not pending:
-            break
     from blocklist import with_blocklist
     skip = seen_keys(slug) | settled(slug, with_blocklist(slug, targets))      # same hash triage records under
+    errors, retried = [], []
+    pending, page = searches, 1
+    while pending:
+        next_page = []
+        for rnd in range(len(RETRY_WAITS) + 1):
+            if rnd:
+                time.sleep(RETRY_WAITS[rnd - 1] * random.uniform(1.0, 1.3))
+                retried.extend(label(s) for s, _, _ in pending)
+            failed = []
+            for s, row, keys in pending:
+                page_keys = set()
+                retry = deferred = False
+                search_label = label(s)
+                tracks = row.get("tracks", [row["track"]])
+                for j in fetch(s | {"page": page}, s.get("window_days", max_age_days)):
+                    if "_error" in j:
+                        error = j["_error"]
+                        if DEFERRED.search(error):
+                            row["deferred"] = deferred = True
+                            continue
+                        if TRANSIENT.search(error):
+                            if rnd < len(RETRY_WAITS):
+                                retry = True
+                                continue
+                            error = f"{error} (after {rnd} retries)"
+                        errors.append(error)
+                        row["error"] = f"{row['error']}; {error}" if row["error"] else error
+                        continue
+                    key = f"{j['platform']}:{j['id']}"
+                    page_keys.add(key)
+                    job = jobs.setdefault(key, j | {"key": key, "tracks": [], "search": search_label})
+                    job["tracks"].extend(track for track in tracks if track not in job["tracks"])
+                if retry and not (row["error"] or deferred):
+                    failed.append((s, row, keys))
+                elif not (row["error"] or deferred):
+                    row["pages_read"] = page
+                    source = sources.get(row["platform"])
+                    full_page = getattr(source, "PAGE_SIZE", None)
+                    cap = s.get(getattr(source, "PAGES_KEY", "max_pages"), getattr(source, "DEFAULT_PAGES", 1))
+                    if (full_page and page < cap and len(page_keys) >= full_page
+                            and len(page_keys - skip - keys) >= getattr(source, "MIN_NEW_PER_PAGE", 5)):
+                        next_page.append((s, row, keys))
+                keys.update(page_keys)
+                if not deferred:                              # nothing was requested for a deferred page
+                    time.sleep(random.uniform(2.0, 4.5))        # human-like spacing between requests
+            pending = failed
+            if not pending:
+                break
+        pending, page = next_page, page + 1
     search_results, platform_blocked = [], {}
     for _, row, keys in searches:
         known = len(keys & skip)

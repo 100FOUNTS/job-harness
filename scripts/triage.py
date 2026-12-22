@@ -553,7 +553,9 @@ def main() -> None:
     ap.add_argument("--rejudge", type=int, default=14, metavar="DAYS",
                     help="also judge ads seen in the last DAYS days that were rejected under older targets (0: off)")
     a = ap.parse_args()
-    r = triage(a.slug, a.date, a.max, a.rejudge)
+    import board_browser                                        # Indeed/Jora descriptions: only when methods.json selects the browser read
+    with board_browser.run(a.slug):
+        r = triage(a.slug, a.date, a.max, a.rejudge)
     reasons: dict[str, int] = {}
     for x in r["rejected"]:
         k = x["reason"].split(" (")[0].split(" '")[0]

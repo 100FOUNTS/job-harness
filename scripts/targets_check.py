@@ -19,8 +19,10 @@ import sys
 from datetime import date, timedelta
 from typing import Any
 
+import sources
 from common import cand_dir, read_json
 from prepare import words_rx
+from search_plan import search_plan_errors
 from triage import prx, rx, track_daily_limit
 
 
@@ -37,6 +39,9 @@ def check_targets(targets: dict[str, Any], base: Any = None, seek: dict[str, Any
 
     def add(level: str, track: str, phrase: str, msg: str, fix: str) -> None:
         out.append({"level": level, "track": track, "phrase": phrase, "msg": msg, "fix": fix})
+
+    for error in search_plan_errors(targets, sources.REGISTRY):
+        add("error", "", "", error, "correct the field in search_plan or remove the optional plan")
 
     tracks = [t for t in targets.get("tracks", []) if isinstance(t, dict)]
     rk = targets.get("ranking") or {}

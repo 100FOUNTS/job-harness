@@ -38,6 +38,38 @@ Set `"layout": "compact"` at the top level of the candidate’s `docs/cv_<track>
 All three use one column and keep the same content, checks and three-page limit. Other values fail the build. The cover letter stays the same.
 
 ## Finding jobs
+
+### Shared search plan
+
+Add an optional `search_plan` at the top level of `targets.json` to reuse the same terms and areas across platforms.
+
+```json
+{
+  "search_plan": {
+    "window_days": 3,
+    "locations": [
+      {"id": "wa", "seek": "Western Australia WA", "linkedin": "Western Australia, Australia"},
+      {"id": "sa", "seek": "Adelaide SA", "linkedin": "Adelaide, South Australia, Australia"}
+    ],
+    "terms": [
+      {"keywords": "environmental", "track": "environmental", "max_pages": 3},
+      {"keywords": "gis", "track": "gis"}
+    ],
+    "platforms": ["seek", "linkedin", "wagov"]
+  }
+}
+```
+
+Keep the named track IDs in `tracks`. A location can have an optional `id` label and a string for each platform that should search there. A term can add `"locations": ["wa"]` (location ids) to run only there, which keeps small areas from using a results page in every city. WA Government Jobs searches once per term because it has no location input. The plan combines identical platform, keyword and location queries and uses the largest page cap. Existing track-level `searches` run alongside the plan and can be omitted on any track.
+
+Discovery tries all first pages before reading later pages. SEEK and LinkedIn continue when the previous page had at least 20 or 10 distinct ads respectively, including at least five that the existing known-ad filter would keep and that did not appear on an earlier page of that search. `max_pages` defaults to 2 and accepts 1–5. WA Government Jobs uses the cap and stops at a short page. The SEEK browser method allows 15 results pages and 40 ad pages per person per day. Searches beyond the first-page budget rotate across days, and extra pages that exceed the budget appear as deferred. The daily report gives the page count for each search.
+
+`window_days` accepts 1–14 and overrides the discovery date window for plan searches. SEEK rounds up to its next supported window and LinkedIn uses the exact window. When omitted, discovery uses its usual `max_age_days` value. Shortlist expiry still uses `max_age_days`.
+
+### Other ways to find jobs
+
+- **Indeed and Jora Australia browser reads (optional).** In `candidates/<slug>/methods.json`, set `{"indeed":{"read":"browser"},"jora":{"read":"browser"}}` to enable both, or include just the board you choose. Add searches with `platform`, `keywords` and `location` to `targets.json`. Email alerts are the default and stay available with browser reads. Jora ad pages are read inside the daily allowance; Indeed is discovery only (title, employer, place and date), because Indeed shows an ad's text only after a click, which the helper never does, so open an Indeed ad from the report to read it. A listing Indeed repeats on a page is read once. Review each board’s terms and `robots.txt` before enabling it, as they may restrict automated reading.
+- Each board uses a temporary signed-out Chrome profile and allows **8 results pages and 15 ad pages per person per local day**, with 6–10 seconds between reads in a run. The first HTTP 403 or 429, challenge, CAPTCHA or sign-in wall stops that board for everyone using the same local harness data until the next local day. `job doctor <slug>` checks the local browser tools and reports the allowance and any stop for enabled boards.
 - **Saved searches and alerts.** `job session <slug> alerts --file <dump.json>` compares a local SEEK or LinkedIn capture with `targets.json` by keyword and location. Add `--json` for the site's visible filters and a merge patch for the existing targets proposal. Review the additions before applying them. If a target search has no alert, the report suggests setting up email delivery. The person creates or changes the alert on the site.
 - **Source suggestions.** `job sources-suggest <slug>` previews searches without saving them. An employer URL such as `https://apply.workable.com/acme/` in a track’s `employers` identifies a public Workable ATS account. Only matching search configurations are skipped. Indeed, Jora and Jobs by Workable MCP are external connectors with no search entry.
 - **I WORK FOR SA**. South Australian government jobs. Search the public board locally by keywords and optional location (`{"platform": "sagov", "keywords": "engineer", "location": "Adelaide"}`).

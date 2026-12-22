@@ -169,6 +169,27 @@ def seek_browser_rows(found: dict | None) -> list[tuple[bool, str, str]]:
     return rows
 
 
+def board_browser_rows(board: str, found: dict) -> list[tuple[bool, str, str]]:
+    from board_budget import LIMITS
+
+    name = {"indeed": "Indeed", "jora": "Jora"}[board]
+    limits = LIMITS[board]
+    missing = [tool for tool in ("node", "playwright", "chrome") if not found[tool]]
+    requirements = f" ({', '.join(missing)} missing)" if missing else ""
+    rows = [(not missing, f"{name} browser read method{requirements}. {limits['searches']} search pages and "
+             f"{limits['ads']} ad pages per person per day. First block stops this board until tomorrow.",
+             "job setup --apply-tools, and install Google Chrome")]
+    budget = found["budget"]
+    if budget["block"]:
+        rows.append((False, f"{name} browser stopped today ({budget['block']['reason']})", "use email alerts or wait for tomorrow"))
+    if budget["unreadable"]:
+        rows.append((False, f"{name} browser budget file: {budget['unreadable']}", "wait for tomorrow"))
+    for slug, used in sorted(budget["people"].items()):
+        rows.append((True, f"{name} browser pages today for {slug}: {used['searches']}/{limits['searches']} searches, "
+                     f"{used['ads']}/{limits['ads']} ads", ""))
+    return rows
+
+
 def macos_tls_hint() -> str | None:
     if sys.platform == "darwin" and (bundle := macos_ca_bundle()).is_file():
         return (f"A TLS certificate check needed the macOS keychain fallback ({bundle}). "
@@ -268,6 +289,8 @@ def report(r: dict) -> tuple[list[tuple[bool, str, str]], list[tuple[bool, str, 
         (r.get("cloudflared", False), "cloudflared (only for the panel away from home: job panel --remote)",
          "brew install cloudflared (macOS) or https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"),
     ]
+    for board, found in r.get("board browsers", {}).items():
+        optional.extend(board_browser_rows(board, found))
     optional.extend(r.get("reference_data", []))
     if "windows_long_paths" in r:
         optional.extend([
@@ -326,6 +349,13 @@ def main() -> None:
         import seek_browser
         import seek_budget
         r["seek browser"] = seek_browser.available() | {"budget": seek_budget.status()}
+    import board_browser
+    import board_budget
+    chosen = [board for board in board_budget.BOARDS if any(methods.board_backend(s, board) == "browser" for s in slugs)]
+    if chosen:
+        found = board_browser.available()
+        r["board browsers"] = {board: found | {"budget": board_budget.status(board), "limits": board_budget.LIMITS[board]}
+                              for board in chosen}
     r["methods"] = {s: methods.effective(s) for s in slugs} or {"defaults": methods.effective()}
     if a.json:
         print(json.dumps(r, indent=2))

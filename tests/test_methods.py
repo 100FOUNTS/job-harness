@@ -154,13 +154,13 @@ class TestMethods(Base):
     def test_disabled_search_never_fetched(self):
         self.configure({"linkedin": {"read": False}, "seek": {"read": "search"}})
         searches, calls, log = self.searches()
-        self.assertEqual(calls, [call(searches[i], 3) for i in (0, 2)])
+        self.assertEqual(calls, [call({**searches[i], "page": 1}, 3) for i in (0, 2)])
         self.assertIn("linkedin.read guest: disabled", log)
 
     @patch("apply.origin", return_value="terminal")
     def test_previous_release_equivalence_and_seals(self, origin):
         searches, calls, log = self.searches()
-        self.assertEqual(calls, [call(s, 3) for s in searches])
+        self.assertEqual(calls, [call({**s, "page": 1}, 3) for s in searches])
         self.assertEqual(log, "")
         state.save_state("ana", state.default_state("ana"))
         state.set_mode("ana", "easy")

@@ -310,11 +310,16 @@ def approve(slug: str, name: str, confirm_seal: bool = False) -> dict[str, Any]:
     if kind == "targets":
         if not isinstance(new.get("tracks"), list):
             raise BadInput("The change would leave targets.json without its list of tracks.")
+        import sources
+        from search_plan import search_plan_errors
         from triage import track_daily_limits
         try:
             track_daily_limits(new)
         except ValueError as exc:
             raise BadInput(str(exc)) from exc
+        errors = search_plan_errors(new, sources.REGISTRY)
+        if errors:
+            raise BadInput("\n".join(errors))
     seal = breaks_go_live(slug, kind) and new != old
     if seal and not confirm_seal:
         return {"ok": False, "reason": "seal", "error": "Applying this change pauses sending until go-live is signed again."}

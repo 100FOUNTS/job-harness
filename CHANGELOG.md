@@ -6,6 +6,16 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
+### Added
+- **One shared search plan.** `targets.json` takes an optional `search_plan` (`locations`, `terms`, `platforms`, `window_days`) that is expanded at discovery time into the same searches on every platform, instead of a hand-made list per platform. A term can add `locations` (ids) to run only in some places. Existing `tracks[].searches` keep working and can run alongside it. `job targets check` and the panel validate the plan. See [docs/FEATURES.md](docs/FEATURES.md).
+- **Adaptive pagination.** Discovery reads every first page first, then later pages while the previous page was full (SEEK 20 ads, LinkedIn 10) and had at least five ads not yet known, up to `max_pages` (1 to 5, default 2). A spent allowance defers extra pages and never drops a whole area. LinkedIn reads with a `start` offset; sources receive the page in `search["page"]` (see [docs/ADDING-A-SOURCE.md](docs/ADDING-A-SOURCE.md)). The log and the daily report show pages read per search.
+- **Indeed and Jora, opt-in browser read.** `{"indeed": {"read": "browser"}, "jora": {"read": "browser"}}` in `candidates/<slug>/methods.json` reads au.indeed.com and au.jora.com with the same kind of helper as SEEK: a throwaway signed-out Chrome, no disguise, an allowlist of hosts, and a stop at the first 403, 429, challenge, CAPTCHA or sign-in wall (that board stays stopped for everyone on the machine until the next local day). Each board has its own daily allowance per person (8 results pages, 15 ad pages). Email alerts stay the default. Jora ad pages are read by triage and prepare inside the same allowance; Indeed is discovery only (its ad text needs a click, which the helper never does) and a listing it repeats on a page is read once. The owner decides whether to enable them: the sites' terms or robots.txt may restrict automated reading.
+
+### Changed
+- SEEK browser read: the daily allowance is 15 results pages per person (it was 12), and every page read counts, including page 2 and later. Ad pages stay at 40.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

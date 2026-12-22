@@ -50,7 +50,7 @@ class TestRegistry(unittest.TestCase):
     def test_every_source_is_registered_and_valid(self):
         self.assertEqual(set(sources.names()), {"seek", "linkedin", "wagov", "adzuna", "greenhouse", "lever", "workable",
                                                 "smartrecruiters", "ashby", "pageup", "dayforce", "actgov", "jobtools",
-                                                "sagov", "ntgov", "apsjobs", "ethicaljobs", "gumtree"})
+                                                "sagov", "ntgov", "apsjobs", "ethicaljobs", "gumtree", "indeed", "jora"})
         for name, mod in sources.REGISTRY.items():
             self.assertEqual(sources.problems(mod), [], name)
             self.assertEqual(mod.NAME, name)
@@ -59,7 +59,8 @@ class TestRegistry(unittest.TestCase):
 
     def test_optional_functions(self):
         for n in [x for x in sources.names() if x != "adzuna"]:
-            self.assertTrue(sources.has(n, "detail") and sources.has(n, "alive"), n)
+            self.assertEqual(sources.has(n, "detail"), n != "indeed", n)       # Indeed ad text needs a click: discovery only
+            self.assertEqual(sources.has(n, "alive"), n not in ("indeed", "jora"), n)
         self.assertFalse(sources.has("adzuna", "detail"))
         self.assertFalse(sources.has("nope", "detail"))
 
@@ -547,6 +548,7 @@ class TestDiscoverDispatch(unittest.TestCase):
             self.assertIn(line, daily)
         self.assertEqual(len(stderr.getvalue().splitlines()), 3)
         self.assertIn("3 ads, 1 new, 2 already seen", daily)
+        self.assertIn("3 ads, 1 new, 2 already seen · 1 page read", daily)
         self.assertIn(error, daily)
 
     def test_alert_only_when_every_search_on_the_platform_is_blocked(self):

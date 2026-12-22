@@ -9,6 +9,7 @@ whole machine (same connection):
                                         "swept": {"<slug>": {"seek:123": "2026-12-19"}}}
 
 Rules:
+  * Each person can read up to 15 result pages (including later pages of a search) and 40 ad pages per day.
   * A page is counted before it is loaded, under a file lock (fcntl, or msvcrt on Windows) and saved with an atomic replace.
   * A new local date starts a new day: counters and the block are cleared.
   * A file that cannot be read, locked or written means the day's allowance is spent for everybody, never unlimited:
@@ -25,7 +26,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Optional
 
-SEARCHES = 12                       # result pages per person per day
+SEARCHES = 15                       # result pages per person per day
 ADS = 40                            # ad pages per person per day
 # Ad pages are split so that one stage cannot use them all: triage reads descriptions first (up to TRIAGE_ADS); prepare
 # (up to PREPARE_ADS), the tracker sweep and add-link share the rest (ADS - TRIAGE_ADS).

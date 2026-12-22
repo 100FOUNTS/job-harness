@@ -108,6 +108,10 @@ class TestUrlAndDates(unittest.TestCase):
         self.assertEqual([sb.daterange(n) for n in (0, 1, 2, 3, 4, 7, 8, 14, 15, 31, 90)], [1, 1, 3, 3, 7, 7, 14, 14, 31, 31, 31])
         self.assertEqual(sb.daterange("x"), 31)
 
+    def test_second_page_keeps_the_search_path_and_rounded_window(self):
+        url = sb.results_url({"keywords": "gis", "where": "Adelaide SA", "page": 2}, 4)
+        self.assertEqual(url, "https://au.seek.com/gis-jobs/in-All-Adelaide-SA?daterange=7&sortmode=ListedDate&page=2")
+
     def test_listed_iso(self):
         now = datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc)
         for text, want in (("5h ago", "2026-12-20T05:00:00+00:00"), ("2d ago", "2026-12-18T10:00:00+00:00"),
@@ -122,7 +126,7 @@ class TestUrlAndDates(unittest.TestCase):
 
 class TestRotation(unittest.TestCase):
     def test_up_to_the_budget_nothing_moves(self):
-        items = [("seek", i) for i in range(12)] + [("linkedin", 0)]
+        items = [("seek", i) for i in range(15)] + [("linkedin", 0)]
         self.assertEqual(sb.rotate(items, lambda x: x[0] == "seek", date(2026, 12, 20)), items)
 
     def test_more_searches_than_the_budget_are_all_covered_over_the_next_days(self):
@@ -130,7 +134,7 @@ class TestRotation(unittest.TestCase):
         seek_ids = [x[1] for x in items if x[0] == "seek"]
         self.assertGreater(len(seek_ids), sb.SEARCH_BUDGET)
         covered, first = set(), []
-        for offset in range(3):
+        for offset in range(2):                                    # 30 SEEK searches, 15 in each daily slice
             day = date.fromordinal(date(2026, 12, 20).toordinal() + offset)
             rotated = sb.rotate(items, lambda x: x[0] == "seek", day)
             self.assertEqual(rotated, sb.rotate(items, lambda x: x[0] == "seek", day))            # deterministic
@@ -140,7 +144,7 @@ class TestRotation(unittest.TestCase):
             covered |= set(today)
             first.append(today[0])
         self.assertEqual(covered, set(seek_ids))
-        self.assertEqual(len(set(first)), 3)
+        self.assertEqual(len(set(first)), 2)
 
 
 class TestClient(unittest.TestCase):
@@ -156,7 +160,7 @@ class TestClient(unittest.TestCase):
         self.assertTrue(c.proc_for_test.ended)
 
     def test_pause_range_and_budgets_are_the_agreed_numbers(self):
-        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (12, 40, (6.0, 12.0)))
+        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (15, 40, (6.0, 12.0)))
 
     def test_search_budget_stops_before_any_request(self):
         c = client(answer, search_budget=2)
@@ -408,7 +412,7 @@ class TestSelection(Base):
         self.assertEqual((rows["search"]["enabled"], rows["browser"]["enabled"]), (True, False))
         self.assertEqual(rows["browser"]["risk"], "ip")
         self.assertEqual(methods.seek_backend("ana"), "search")
-        self.assertEqual(methods.read_disabled("ana"), {})
+        self.assertNotIn("seek", methods.read_disabled("ana"))
         self.assertEqual(methods.seek_backend(None), "search")
         self.config({})
         self.assertEqual(methods.seek_backend("ana"), "search")
@@ -417,6 +421,7 @@ class TestSelection(Base):
 
     def test_choosing_browser_turns_search_off_and_nothing_else(self):
         before = {(r["platform"], r["id"]): r["enabled"] for r in methods.effective("ana")}
+        disabled_before = methods.read_disabled("ana")
         self.config({"seek": {"read": "browser"}})
         rows = self.seek_read()
         self.assertEqual((rows["search"]["enabled"], rows["browser"]["enabled"]), (False, True))
@@ -424,7 +429,7 @@ class TestSelection(Base):
         self.assertEqual(methods.seek_backend("ana"), "browser")
         after = {(r["platform"], r["id"]): r["enabled"] for r in methods.effective("ana")}
         self.assertEqual({k: v for k, v in after.items() if k[0] != "seek"}, {k: v for k, v in before.items() if k[0] != "seek"})
-        self.assertEqual(methods.read_disabled("ana"), {})                  # the unselected method must not disable SEEK
+        self.assertEqual(methods.read_disabled("ana"), disabled_before)     # selecting SEEK's backend disables no platform
 
     def test_off_and_email_choices_still_disable_seek_reading(self):
         for choice in (False, methods.EMAIL_METHOD):
@@ -497,8 +502,8 @@ class TestSelection(Base):
             orders.append(order)
         self.addCleanup(seek.start_run)
         self.assertEqual(sorted(orders[0]), sorted(f"kw{i}" for i in range(20)))
-        self.assertNotEqual(orders[0][:12], orders[1][:12])
-        self.assertEqual(set(orders[0][:12]) | set(orders[1][:12]), {f"kw{i}" for i in range(20)})
+        self.assertNotEqual(orders[0][:15], orders[1][:15])
+        self.assertEqual(set(orders[0][:15]) | set(orders[1][:15]), {f"kw{i}" for i in range(20)})
 
     def test_searches_the_budget_had_no_room_for_are_one_summary_line(self):
         self.config({"seek": {"read": "browser"}})
@@ -528,6 +533,7 @@ class TestSelection(Base):
         self.assertEqual(saved["blocked_platforms"], [])
         self.assertIn("seek: 3 searches left for the next days (daily budget)", err.getvalue())
         self.assertIn("seek / kw2 / Western Australia WA · 0 ads, 0 new, 0 already seen · left for the next days (daily budget)", err.getvalue())
+        self.assertIn("· 0 pages read", err.getvalue())
         self.assertEqual(len(sleeps), 3)                                             # 2 + 1 requested; 3 deferred ones did not wait
         import report
         self.assertIn("- seek: 3 searches left for the next days (daily budget)", report.build("ana", saved["date"]))
@@ -637,15 +643,17 @@ class TestDailyBudget(DailyBase):
 
     def test_searches_are_shared_between_processes_and_manual_reruns(self):
         first, second = self.process(stage="discover"), self.process(stage="discover")
-        for _ in range(7):
-            first.search("u")
+        for i in range(7):
+            first.search(sb.results_url({"keywords": f"gis{i}"}, 3))
         for _ in range(5):
             second.search("u")
+        for page in (2, 3, 4):
+            second.search(sb.results_url({"keywords": "gis0", "page": page}, 3))
         third = self.process(stage="discover")                         # a manual re-run the same day
         with self.assertRaisesRegex(sb.OverBudget, "browser search budget reached"):
             third.search("u")
         self.assertEqual(third.proc_for_test.work(), [])               # counted and refused before any page
-        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 12)
+        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 15)
         other = self.process(slug="bea", stage="discover")             # another person has an allowance of their own
         other.search("u")
 
@@ -675,7 +683,7 @@ class TestDailyBudget(DailyBase):
 
     def test_a_new_local_date_starts_a_new_day(self):
         c = self.process(stage="discover")
-        for _ in range(12):
+        for _ in range(15):
             c.search("u")
         self.process(stage="discover").search if False else None
         with self.assertRaises(sb.OverBudget):
@@ -792,7 +800,7 @@ class TestBlockForTheWholeMachine(DailyBase):
         self.assertIn("HTTP 403", text)
         self.assertIn("met by ana", text)
         self.assertRegex(text, r"\d{4}-\d\d-\d\d \d\d:\d\d")
-        self.assertIn("ana: 0/12 searches, 1/40 ads", text)
+        self.assertIn("ana: 0/15 searches, 1/40 ads", text)
         before = self.file.read_text(encoding="utf-8")
         seek_budget.status()
         self.assertEqual(self.file.read_text(encoding="utf-8"), before)   # looking changes nothing
