@@ -22,7 +22,6 @@ import json
 import re
 import shutil
 import sys
-from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -39,7 +38,7 @@ from sponsor_evidence import HEADINGS, evidence, lines
 from sponsorship import FIXED_TERM_NOTES
 from tracker import add, load, set_flags, set_status
 from triage import (DEFERRED_TRACK_CAP, OFF_FIELD_PENALTY, ad_text, dedupe_key, fixed_term_eligibility,
-                    min_years_required, off_field_title_rx, track_daily_limits, words_rx)
+                    min_years_required, off_field_title_rx, words_rx)
 
 FIXED_TERM_PENALTY = 10
 
@@ -427,23 +426,19 @@ def build_one(slug: str, targets: dict[str, Any], pkg: Path, i: int, fit: int, h
             "dir": d.name, "ok": r["ok"], "easy_apply": j.get("easy_apply")}
 
 
-def select_ranked(short, targets, slug, max_n, out, done, texts, limits):
-    """Rank unique ads for the space left in today's package, keeping over-limit ads eligible for later runs."""
+def select_ranked(short, targets, slug, max_n, out, done, texts):
+    """Rank unique ads for the space left in today's package. A track's max_per_day limits sending (apply.py), not this."""
     ranked, outcome = [], {}
     remaining = max(0, max_n - len(out))
-    counts = Counter(item.get("track") for item in out)
     done = dict(done)
     for sc, j in sorted(((score(j, targets, slug), j) for j in short), key=lambda x: x[0][2]["rank"], reverse=True):
-        key, track = j["key"], j["track"]
+        key = j["key"]
         dk = dedupe_key(j.get("title", ""), j.get("company") or "")
         twin = done.get(dk) or repost_of(key, dk, done, texts)
         if twin:
             outcome[key] = (sc[0], f"twin of {twin}")
-        elif track in limits and counts[track] >= limits[track]:
-            outcome[key] = (sc[0], DEFERRED_TRACK_CAP)
         elif len(ranked) < remaining:
             done[dk] = key
-            counts[track] += 1
             ranked.append((sc, j))
         else:
             outcome[key] = (sc[0], DEFERRED_TRACK_CAP if j.get("deferred_track_cap") else "below the daily cap")
@@ -455,7 +450,6 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     from sources import ntgov, seek
     base = cand_dir(slug)
     targets = read_json(base / "targets.json")
-    limits = track_daily_limits(targets)
     ntgov.start_run()
     seek.set_backend(methods.seek_backend(slug), slug, "prepare")              # the SEEK read method the person selected (default: API)
     tracked = {a["key"]: a for a in load(slug)}
@@ -477,7 +471,7 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
     manifest = pkg / "items.json"
     out = read_json(manifest, {"items": []})["items"]
     start = max([x["n"] for x in out], default=0)
-    ranked, outcome = select_ranked(short, targets, slug, max_n, out, done, texts, limits)
+    ranked, outcome = select_ranked(short, targets, slug, max_n, out, done, texts)
     live = []
     for sc, j in ranked:                                  # never build a package for an ad that has already closed
         if j["platform"] == "gumtree":

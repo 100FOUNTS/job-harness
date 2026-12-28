@@ -68,6 +68,56 @@ class TestCanSubmit(Base):
         set_mode("ana", "easy")                      # easy itself does not ask for go-live: the submission does
         self.assertFalse(can_submit("ana")[0])
 
+    def track_jobs(self, limit=1):
+        import tracker
+        (self.d / "targets.json").write_text(json.dumps({"tracks": [{"id": "hse", "max_per_day": limit}, {"id": "water"}]}),
+                                             encoding="utf-8")
+        doc = str(self.d / "intake.json")
+        for key, track in (("seek:1", "hse"), ("seek:2", "hse"), ("seek:3", "water")):
+            tracker.add("ana", {"key": key, "platform": "seek", "title": key, "track": track, "cv": doc, "letter": doc})
+            tracker.set_status("ana", key, "prepared")
+        return tracker
+
+    def test_track_limit_counts_only_automatic_sends(self):
+        from apply import can_submit, create_permit
+        go_live()
+        tracker = self.track_jobs()
+        tracker.set_status("ana", "seek:1", "submitted", by="panel")     # by hand: does not use the track's limit
+        self.assertTrue(can_submit("ana", "seek", "seek:2")[0])
+        tracker.record_dispatch("ana", "seek:1")
+        ok, why = can_submit("ana", "seek", "seek:2")
+        self.assertFalse(ok)
+        self.assertIn("track 'hse'", why)
+        self.assertFalse(check_cli("ana", "--key=seek:2", "--permit", create_permit("ana"))["ok"])
+        self.assertTrue(can_submit("ana", "seek", "seek:1")[0])          # its own dispatch is not counted against it
+        self.assertTrue(can_submit("ana", "seek", "seek:3")[0])
+
+    def test_track_limit_fails_closed_on_an_invalid_value(self):
+        from apply import can_submit
+        go_live()
+        self.track_jobs(limit=0)
+        self.assertFalse(can_submit("ana", "seek", "seek:1")[0])
+
+    def test_scripted_run_leaves_jobs_over_the_track_limit_prepared(self):
+        import apply
+        go_live()
+        tracker = self.track_jobs()
+        sent = []
+
+        def run_node(args, **kw):
+            sent.append(args[-1])
+            self.assertTrue(apply.check_permit("ana", kw["env"]["JOB_SUBMIT_PERMIT"], consume=True))
+            return subprocess.CompletedProcess(args, 0, '{"outcome":"submitted"}', "")
+
+        with unittest.mock.patch("apply.apply_routes", return_value={}), unittest.mock.patch("apply.time.sleep"), \
+                unittest.mock.patch("apply.osutil.node", return_value="node"), \
+                unittest.mock.patch("apply.profile_dir", return_value=self.tmp), \
+                unittest.mock.patch("apply.subprocess.run", side_effect=run_node):
+            apply.apply("ana", False)
+        self.assertEqual(sent, ["seek:1", "seek:3"])
+        self.assertEqual({a["key"]: a["status"] for a in tracker.load("ana")},
+                         {"seek:1": "submitted", "seek:2": "prepared", "seek:3": "submitted"})
+
     def test_signed_go_live_allows_and_broken_seal_refuses(self):
         from apply import can_submit, create_permit
         go_live()

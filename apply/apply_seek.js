@@ -37,6 +37,7 @@ function submitAllowed(consume = false) {
     const grant = path.resolve(profileDir, "../../permits", slug + "-" + digest + ".json");
     if (JSON.parse(require("node:fs").readFileSync(grant, "utf8")).python !== python) throw new Error("wrong launcher");
     const args = ["-E", path.join(ROOT, "scripts/apply.py"), slug, "check", "--permit=" + (process.env.JOB_SUBMIT_PERMIT || "")];
+    if (key) args.push("--key=" + key);
     if (consume) args.push("--consume");
     const r = execFileSync(python, args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     return JSON.parse(r.trim().split("\n").pop());
