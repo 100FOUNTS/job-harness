@@ -14,8 +14,9 @@ After a change to targets.json or the filter rules, ads seen in the last 14 days
 rejected under the older rules are judged again with today's new ads.
 Before the shortlist cap, direct matches take turns by track (highest rank_adjust first), so no track is starved;
 within a track, keyword overlap in the listing first, off-field titles last, newer ads on ties.
-A track's optional `max_per_day` (integer >= 1) limits how many of its shortlisted jobs `job prepare` can add to
-the daily package. Ads deferred by that limit stay shortlisted and return while within `max_age_days` of their last sighting.
+A track's optional `max_per_day` (integer >= 1) limits how many of its jobs the harness sends by itself each day
+(apply.py). It does not limit the shortlist or the daily package. Ads that versions 0.15.0 to 0.16.1 deferred for that
+limit still return while within `max_age_days` of their last sighting.
 Shortlisted jobs get their full description (the source's detail(): LinkedIn guest page, SEEK GraphQL...; one request
 each, spaced) and are re-judged. Company feeds (greenhouse, lever, ashby) already carry it: no request.
 Generic titles that a track's `description_include` could still claim are read too, best keyword overlap first, at most

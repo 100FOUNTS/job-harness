@@ -6,7 +6,7 @@
                                      {"ok": true|false, "why": ...}: may a real submission happen now?
                                      apply_seek.js and harness_browser.js ask this themselves right before the final
                                      click, so calling a Node script directly (without `job apply` or the MCP server)
-                                     cannot skip the go-live, consent, quota and send permit checks.
+                                     cannot skip the go-live, consent, quota, track limit and send permit checks.
 
 Effective submission requires: state.mode in (easy, full) AND a valid go-live AND a one-time send permit. Agent shells fall back to dry-run
 when go-live requires a human signature. Use --dry to fill forms without sending.
@@ -33,7 +33,7 @@ from pathlib import Path
 
 import methods
 import osutil
-from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, private_dir, read_json, run_dir, save_json
+from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, private_dir, read_json, run_dir, save_json, today
 from gates import human_floor, legacy_snapshot, valid_approval
 from passphrase import atomic_file
 from state import load_state
@@ -224,8 +224,30 @@ def scheduled_run(slug, nonce=None):
         return False
 
 
-def can_submit(slug: str, platform: str = "seek") -> tuple[bool, str]:
-    """Check mode, seals, method and quota. The caller also checks the one-time permit."""
+def track_cap(slug: str, key: str) -> str:
+    """Why this job's track cannot send another application by itself today ('' when it can). Only sends made by the
+    harness count: what the person applies to by hand is not limited by the track's max_per_day."""
+    from triage import track_daily_limits
+    apps = load(slug)
+    track = next((a.get("track") for a in apps if a["key"] == key), None)
+    try:
+        limit = track_daily_limits(read_json(cand_dir(slug) / "targets.json", {"tracks": []})).get(track or "")
+    except (ValueError, KeyError, TypeError) as exc:
+        return f"targets.json is not valid: {exc}"
+    if limit is None:
+        return ""
+    day = today()
+
+    def sent_today(a: dict) -> bool:
+        events = [*a.get("dispatches", []), *(h for h in a.get("history", []) if h.get("status") == "submitted")]
+        return any(e.get("by") == "script" and str(e.get("date", ""))[:10] == day for e in events)
+
+    sent = sum(a["key"] != key and a.get("track") == track and sent_today(a) for a in apps)
+    return f"daily limit reached for track '{track}': {sent} of {limit} sent automatically" if sent >= limit else ""
+
+
+def can_submit(slug: str, platform: str = "seek", key: str = "") -> tuple[bool, str]:
+    """Check mode, seals, method, quota and, with the job's key, its track's daily limit. The caller also checks the one-time permit."""
     if platform not in ("seek", "linkedin"):
         return False, f"{platform} has no automatic submission method."
     mode = load_state(slug)["mode"]
@@ -247,13 +269,15 @@ def can_submit(slug: str, platform: str = "seek") -> tuple[bool, str]:
     q = quota(slug, platform)
     if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
         return False, f"limit reached: {q}"
+    if key and (capped := track_cap(slug, key)):
+        return False, capped
     return True, why
 
 
 def authorise(slug: str, platform: str = "seek", key: str = "", token: str = "", *, consume: bool = False) -> tuple[bool, str]:
     """The one check every final click asks (browser.py before and the Node helpers at the click). With consume the
     send permit is spent and, for LinkedIn, the dispatch is written to the tracker before the click can happen."""
-    ok, why = can_submit(slug, platform)
+    ok, why = can_submit(slug, platform, key)
     if not ok:
         return False, why
     scope = {}
@@ -289,6 +313,8 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
         q = quota(slug, "seek")
         if live and (q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0):
             break
+        if live and track_cap(slug, a["key"]):
+            continue                                       # stays prepared: the person can still send it today
         job_id = a["key"].split(":", 1)[1]
         cv_choice = []
         if saved is not None:

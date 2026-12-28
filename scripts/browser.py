@@ -366,7 +366,7 @@ class Browser:
         control = {"id": id, "expected_url": current}
         if easy:
             control["linkedin_key"] = key
-        ok, why = apply.can_submit(slug, platform)
+        ok, why = apply.can_submit(slug, platform, key)
         if not ok:
             raise ValueError(f"Submit refused: {why}")
         token = os.environ.get("JOB_SUBMIT_PERMIT", "")
@@ -386,7 +386,7 @@ class Browser:
             raise ValueError("Easy Apply review blocked. Hand back to the person.")
         if easy and tracked_job(slug, key) != row:
             raise ValueError("The tracked job changed during review.")
-        ok, why = apply.can_submit(slug, platform)
+        ok, why = apply.can_submit(slug, platform, key)
         if not ok:
             raise ValueError(f"Submit refused: {why}")
         q = tracker.quota(slug, row.get("platform"))

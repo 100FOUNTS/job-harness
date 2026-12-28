@@ -122,7 +122,7 @@ La captura del navegador cubrió la pantalla del CV. Los pasos de contacto, preg
 
   `job nearmiss <slug>` lista los avisos que casi pasaron el filtro y las exclusiones que más descartan. Lo principal sale en el reporte de los lunes.
 - **Prioridad como lista.** En `targets.json`, `"priority": ["ai", "data", "software"]` (de mayor a menor) da el peso de cada línea en el ranking, en vez de un `rank_adjust` por línea. Cada puesto vale +5 por defecto (`priority_step`). El orden de `tracks` sigue decidiendo qué línea se queda con un aviso. `ranking.level_adjust` (`{"senior": -5, "lead": -15}`) cambia los puntos por nivel para una persona; 0 lo apaga.
-- **Límite diario por línea.** En una línea de `targets.json`, `"max_per_day": 2` permite incluir hasta dos avisos en el paquete diario de `job prepare`, contando los que ya entraron ese día. Usa un entero mayor o igual que 1. Los avisos aplazados siguen en la shortlist y pueden volver a entrar mientras su última detección esté dentro de `max_age_days`. Otras líneas pueden ocupar los cupos libres.
+- **Límite diario por línea.** En una línea de `targets.json`, `"max_per_day": 2` permite que el harness envíe solo hasta dos postulaciones de esa línea al día. No limita las que `job prepare` prepara: las demás quedan preparadas para que las envíes tú, y lo que envías a mano no gasta ese cupo. Usa un entero mayor o igual que 1.
 - **Alertas rojas.** Cada aviso preparado se revisa (`job flags`) en busca de:
   - sueldo bajo tu mínimo o bajo el mínimo legal;
   - pruebas sin pago y trabajo solo a comisión;

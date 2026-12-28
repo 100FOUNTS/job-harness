@@ -106,24 +106,16 @@ class TestDailyTrackCap(unittest.TestCase):
         return {"key": f"seek:{key}", "track": track, "title": title, "company": "ACME",
                 "description": description}
 
-    def select(self, existing=(), limits=None, max_n=3):
+    def select(self, existing=(), max_n=3):
         from prepare import select_ranked
-        limits = {"hse": 2} if limits is None else limits
-        ranked, outcome = select_ranked(self.jobs, self.targets, "", max_n, existing, {}, {}, limits)
+        ranked, outcome = select_ranked(self.jobs, self.targets, "", max_n, existing, {}, {})
         return [j["key"] for _, j in ranked], {key: why for key, (_, why) in outcome.items()}
 
-    def test_overflow_is_deferred_and_other_track_fills_the_slot(self):
-        from triage import DEFERRED_TRACK_CAP
-        self.assertEqual(self.select(), (["seek:1", "seek:2", "seek:4"], {"seek:3": DEFERRED_TRACK_CAP}))
-        self.assertEqual(self.select(limits={})[0], ["seek:1", "seek:2", "seek:3"])
+    def test_track_limit_does_not_limit_the_package(self):
+        self.assertEqual(self.select(max_n=4), (["seek:1", "seek:2", "seek:3", "seek:4"], {}))
+        self.assertEqual(self.select(existing=[{"track": "hse"}] * 2, max_n=6)[0], ["seek:1", "seek:2", "seek:3", "seek:4"])
 
-    def test_already_packaged_jobs_count_in_same_day_top_up(self):
-        from triage import DEFERRED_TRACK_CAP
-        keys, outcome = self.select(existing=[{"track": "hse"}])
-        self.assertEqual(keys, ["seek:1", "seek:4"])
-        self.assertEqual(outcome, {"seek:2": DEFERRED_TRACK_CAP, "seek:3": DEFERRED_TRACK_CAP})
-
-    def test_duplicate_does_not_take_a_track_slot(self):
+    def test_duplicate_does_not_take_a_slot(self):
         self.jobs[1]["title"] = self.jobs[0]["title"]
         self.assertEqual(self.select(), (["seek:1", "seek:3", "seek:4"], {"seek:2": "twin of seek:1"}))
 

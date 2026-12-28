@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-28
+
+### Fixed
+- A track's `max_per_day` now limits what the harness sends by itself each day (SEEK Quick Apply, LinkedIn Easy Apply and the MCP browser), not what `job prepare` prepares. The other jobs of the track are prepared for the person to send, and applications sent by hand do not use the limit. The limit is checked again right before the final click.
+
 ## [0.16.1] - 2026-12-22
 
 ### Fixed
