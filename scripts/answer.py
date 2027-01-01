@@ -5,9 +5,11 @@
   job answer <slug> pending            list improvised answers waiting for the person to confirm
   job answer <slug> gaps               the common questions in answers.json that still have no answer (each one stops a form that asks it)
 
-Order: answers.json (approved) → rules (willingness → Yes; credential/experience not in profile → No;
-years → from CV dates; salary/education → closest option; free text → short true sentence) → safest option.
-Sensitive questions (visa, work rights, sponsorship) only come from answers.json: never improvised.
+Order: answers.json (approved) → rules (willingness → Yes; licence, ticket or certificate not in the profile → No; skill or
+experience named in the person's history, also under another usual name → Yes, otherwise the person answers; years → from CV dates; salary/education → closest option;
+"why this job" → short true sentence). Anything else stays empty and the form stops for the person: an invented "No" can
+rule someone out. Sensitive questions (visa, work rights, sponsorship) only come from answers.json: never improvised.
+An entry of answers.json may carry `options_all`: every listed option to tick in a "which of the following" question.
 """
 from __future__ import annotations
 
@@ -19,9 +21,30 @@ from typing import Any
 
 from common import cand_dir, now_iso, read_json, save_json
 
-SENSITIVE = re.compile(r"visa|right to work|work rights|sponsor|citizen|permanent resident|legally entitled|authori[sz]ed to work", re.I)
-WILLING = re.compile(r"\b(are you )?(willing|prepared|happy|able|comfortable|open) to\b|\bwould you\b|\bcan you\b", re.I)
+SENSITIVE = re.compile(r"visa|rights? to work|work(?:ing)? rights|sponsor|citizen|permanent resident|legally entitled|authori[sz]ed to work", re.I)
+WILLING = re.compile(r"\b(are you )?(willing|prepared|happy|able|comfortable|open) to\b|\bare you comfortable\b|\bwould you\b|\bcan you\b", re.I)
 HAVE = re.compile(r"\b(do you (have|hold|possess)|have you (completed|got|obtained|held|worked)|are you (licen[cs]ed|certified|registered|qualified|trained))\b", re.I)
+OPEN_QUESTION = re.compile(r"^\s*(how|what|which)\b", re.I)
+ACCEPTS = re.compile(r"^\s*(yes\b|i (understand|acknowledge|agree|accept|confirm|am (willing|happy|able)))", re.I)
+CREDENTIAL = re.compile(r"certificat|certified|licen[cs]|ticket|\bcards?\b|accredit|registr|clearance|\bchecks?\b|diploma|degree|qualif|induction|training course", re.I)
+SKILL = re.compile(r"\bare you (familiar|experienced|proficient|competent)\b|\bhave you (ever |previously )?(carried out|managed|conducted|used|performed|led)\b", re.I)
+WHICH = re.compile(r"\bwhich of the following\b", re.I)
+PAST_EMPLOYER = re.compile(r"\b(previously|currently|ever)\b.*\bemployed\b", re.I)
+SOFT_SKILL = re.compile(r"\b(rate|level of|describe)\b.*\b(communication|teamwork|team work|interpersonal|time management|organisational|"
+                        r"attention to detail|problem[- ]solving|customer service) skills?\b", re.I)
+# Other names for the same work: a form and a CV rarely use the same words.
+SAME_WORK = [
+    ("land rehabilitation", "bush regeneration", "revegetation", "ecological restoration", "coastal restoration"),
+    ("geographic information systems", "geographic information system", "gis", "arcgis", "qgis"),
+    ("environmental monitoring", "air quality monitoring", "environmental sampling", "water quality monitoring"),
+    ("technical writing", "technical documentation", "technical specifications", "technical reports"),
+    ("environmental auditing", "environmental audits", "environmental audit"),
+]
+LOOSE_WORDS = {"methods", "method", "techniques", "programs", "systems", "and", "of", "e.g", "work"}
+HARMLESS = re.compile(r"\bprefer(red)?\b|\bmotivates?\b", re.I)
+ABOUT_YOU = re.compile(r"\bwhy\b|motivat|interest|attract|tell us|about you", re.I)
+PAY = re.compile(r"salary|remuneration|rate of pay|pay rate|hourly rate|pay expectation", re.I)
+HOURS_PER_YEAR = 52 * 38
 YEARS = re.compile(r"how many years|years of (experience|work)|years'? experience", re.I)
 
 
@@ -75,6 +98,48 @@ def related_in_cvs(slug: str, keyword: str) -> bool:
     titled that way ("environmental health officer" for an environmental engineer who did health and compliance work)."""
     text = " ".join(json.dumps(read_json(p, {})) for p in sorted((cand_dir(slug) / "docs").glob("cv_*.json"))).lower()
     return any(w[:6] in text for w in role_words(keyword))
+
+
+def history_text(slug: str) -> str:
+    """What the person has done, in their own documents: every CV, the master letters and the intake's story bank."""
+    base = cand_dir(slug)
+    docs = [read_json(p, {}) for pat in ("cv_*.json", "cover_letter*.json") for p in sorted((base / "docs").glob(pat))]
+    docs.append(read_json(base / "intake.json", {}).get("story_bank", []))
+    return json.dumps(docs, ensure_ascii=False).lower()
+
+
+def in_cvs(slug: str, phrase: str) -> bool:
+    """The whole phrase, or another name for the same work, appears in the person's history ("risk assessment", "arcgis")."""
+    phrase = re.sub(r"\s+", " ", re.sub(r"\(.*?\)", " ", phrase.lower())).strip(" .?")
+    if len(phrase) < 2:
+        return False
+    names = [phrase]
+    for group in SAME_WORK:
+        for name in group:
+            rest = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", " ", phrase)
+            if rest != phrase and set(rest.split()) <= LOOSE_WORDS:      # "gis for the gas industry" asks for more than GIS
+                names += group
+    text = history_text(slug)
+    return any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", text) for n in names)
+
+
+def knows_option(slug: str, option: str) -> bool:
+    """One option of a "which of the following" list: it, or one of its examples in brackets ("Data analysis tools (e.g., Excel)"),
+    is in the person's history, or it starts with something they already answered Yes to ("Microsoft Office Suite")."""
+    name = re.sub(r"\(.*?\)", "", option).strip()
+    examples = [x.strip() for m in re.findall(r"\(\s*e\.?g\.?,?\s*(.*?)\)", option, re.I) for x in m.split(",")]
+    said_yes = any(name.lower().startswith(m.lower()) for a in load_answers(slug) if str(a.get("answer", "")).lower().startswith("yes")
+                   for m in a["match"])
+    return said_yes or any(in_cvs(slug, x) for x in [name, *examples])
+
+
+def asked_skill(q: str) -> str:
+    """'Do you have experience using ArcGIS?' → 'arcgis'; 'Do you have Risk Assessment experience?' → 'risk assessment'."""
+    s = re.sub(r"\s+", " ", q.lower()).strip().rstrip("?. ")
+    s = re.sub(r"^.*?\b(?:do you have|do you possess|are you (?:familiar|experienced|proficient|competent)|have you \w+)\b", "", s).strip()
+    s = re.sub(r"^(?:in )?a role which requires (?:a )?", "", s)
+    s = re.sub(r"^(?:(?:any|an|a|the|previous|prior|sound|current|experience|understanding|knowledge|using|with|in|of|performing) )+", "", s)
+    return re.sub(r" (?:experience|software|skills)$", "", s).strip()
 
 
 def experience_years(slug: str, keyword: str = "") -> float:
@@ -198,6 +263,15 @@ YES_LIKE = re.compile(r"^(yes|willing|available|happy|able)\b", re.I)
 NO_LIKE = re.compile(r"^(no|none|not)\b", re.I)
 
 
+def approved(a: dict[str, Any], options: list[str]) -> dict[str, Any] | None:
+    """The person's own answer on this form's options; None when it does not fit any of them."""
+    every = [o for o in options if any(o.strip().lower().startswith(w.lower()) for w in a.get("options_all", []))]
+    if every:
+        return {"answer": every[0], "answers": every, "source": "answers.json", "confidence": "approved"}
+    ans = to_option(a.get("answer"), options, a.get("option_prefer"))
+    return None if ans is None else {"answer": ans, "source": "answers.json", "confidence": "approved"}
+
+
 def to_option(ans: Any, options: list[str], prefer: list[str] | None = None) -> Any:
     """Map an approved answer onto the form's options without ever guessing a numeric neighbour for text."""
     if not options:
@@ -243,10 +317,8 @@ def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
             ans = pick(options, "Less than 1", "None", "0") or ans
         return {"answer": ans, "source": src if "related" in src else f"rule:years-from-cv ({yrs})", "confidence": "medium"}
     a = from_answers(slug, q)
-    if a:
-        ans = to_option(a.get("answer"), options, a.get("option_prefer"))
-        if ans is not None:
-            return {"answer": ans, "source": "answers.json", "confidence": "approved"}
+    if a and (res := approved(a, options)):
+        return res
     if SENSITIVE.search(q):
         return {"answer": None, "source": "sensitive-not-in-answers", "confidence": "none"}
     ql = q.lower()
@@ -259,35 +331,59 @@ def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
             if v >= own:
                 return {"answer": pick(options, "Yes"), "source": "rule:salary-meets-expectation", "confidence": "medium"}
         return {"answer": None, "source": "rule:salary-below-expectation", "confidence": "none"}
-    if "salary" in ql or "remuneration" in ql:
-        m = re.search(r"\d[\d,]*(?:\.\d+)?\s*k?", read_json(cand_dir(slug) / "intake.json", {}).get("preferences", {}).get("salary_expectation", ""), re.I)
-        if m:                                 # the person's own figure: "AUD 90,000 + super"
-            v = m.group().replace(",", "").strip()
-            target = float(v.rstrip("kK")) * (1000 if v.lower().endswith("k") else 1)
-            ans = closest_option(options, target) if options else str(int(target))
-            return {"answer": ans, "source": "rule:salary", "confidence": "medium"}
+    if PAY.search(q):
+        own = own_salary(slug)                # the person's own figure: "AUD 90,000 + super"
+        if not own:
+            return {"answer": None, "source": "rule:salary", "confidence": "none"}
+        if "hour" in ql and "annual" not in ql:
+            own = round(own / HOURS_PER_YEAR) if own > 1000 else own
+        ans = closest_option(options, own) if options else str(int(own))
+        return {"answer": ans, "source": "rule:salary", "confidence": "medium"}
     if ("education" in ql or "qualification" in ql) and options:
         ans = qualification_option(slug, q, options)
         return {"answer": ans, "source": "rule:education", "confidence": "medium" if ans else "none"}
-    if WILLING.search(q):
-        ans = pick(options, "Yes") if options else "Yes"
+    if SOFT_SKILL.search(q) and options:      # a self-rating, not a fact: a good level, never the top one
+        ans = pick(options, "Good", "Very good", "Strong", "Proficient", "Advanced")
+        return {"answer": ans, "source": "rule:self-rating", "confidence": "medium" if ans else "none"}
+    if WILLING.search(q) and not OPEN_QUESTION.search(q):
+        accepts = [o for o in options if ACCEPTS.search(o)]
+        ans = (pick(options, "Yes") or (accepts[0] if len(accepts) == 1 else None)) if options else "Yes"
         return {"answer": ans, "source": "rule:willingness", "confidence": "medium"}
-    if HAVE.search(q):
-        ans = pick(options, "No", "None", "I don't") if options else "No"
-        return {"answer": ans, "source": "rule:credential-not-in-profile", "confidence": "safe-no"}
-    if typ in ("text", "textarea"):
+    if WHICH.search(q):
+        named = [o for o in options if knows_option(slug, o)]
+        if named:
+            return {"answer": named[0], "answers": named, "source": "rule:named-in-cv", "confidence": "medium"}
+        none = pick(options, "None") if CREDENTIAL.search(q) and not a else None
+        return {"answer": none, "source": "rule:credential-not-in-profile" if none else "rule:ask-the-person",
+                "confidence": "safe-no" if none else "none"}
+    if (HAVE.search(q) or SKILL.search(q)) and not OPEN_QUESTION.search(q):
+        if in_cvs(slug, asked_skill(q)):
+            ans = pick(options, "Yes") if options else "Yes"
+            return {"answer": ans, "source": "rule:named-in-cv", "confidence": "medium"}
+        if CREDENTIAL.search(q) and not a:
+            ans = pick(options, "No", "None", "I don't") if options else "No"
+            return {"answer": ans, "source": "rule:credential-not-in-profile", "confidence": "safe-no"}
+        return {"answer": None, "source": "rule:ask-the-person", "confidence": "none"}
+    if typ in ("text", "textarea") and ABOUT_YOU.search(q):
         summary = re.split(r"(?<=\.)\s", main_cv(slug).get("summary", "").strip())[0].rstrip(".")
         return {"answer": f"{summary}; available to start immediately." if summary else None,
                 "source": "rule:short-true-text", "confidence": "low"}
-    if options:
-        ans = pick(options, "No", "Prefer not to say", "None") or options[0]
+    ans = pick(options, "Prefer not to")
+    if PAST_EMPLOYER.search(q):               # an employer no CV names
+        ans = pick(options, "No") or ans
+    elif options and HARMLESS.search(q):
+        ans = ans or options[0]
+    if ans:
         return {"answer": ans, "source": "rule:safest-option", "confidence": "low"}
-    return {"answer": None, "source": "unknown", "confidence": "none"}
+    return {"answer": None, "source": "rule:ask-the-person", "confidence": "none"}
 
 
 def record(slug: str, q: str, res: dict[str, Any], job: str, options: list[str]) -> None:
     p = cand_dir(slug) / "pending_questions.json"
     data = read_json(p, {"questions": []})
+    if any(job and x.get("job") == job and x["question"] == q and x.get("answered") == res["answer"] and x["status"] == "to-confirm"
+           for x in data["questions"]):
+        return                                # a form that did not move on asks the same again: one row is enough
     data["questions"].append({"date": now_iso(), "job": job, "question": q, "options": options,
                               "answered": res["answer"], "source": res["source"], "status": "to-confirm"})
     save_json(p, data)

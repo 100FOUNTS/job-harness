@@ -114,8 +114,10 @@ async function answerQuestions(page) {
     for (const i of inputs) labels.push((await i.evaluate((e) => (e.labels && e.labels[0] ? e.labels[0].innerText : e.value))).trim());
     const type = (await inputs[0].getAttribute("type")) === "checkbox" ? "checkbox" : "radio";
     const r = answer(legend, type, labels);
-    const idx = labels.findIndex((l) => l === r.answer);
-    if (idx >= 0) { await inputs[idx].check({ force: true }); out.answered.push({ q: legend, a: r.answer, src: r.source }); }
+    const want = type === "checkbox" && Array.isArray(r.answers) ? r.answers : [r.answer];
+    const found = labels.map((l, i) => (want.includes(l) ? i : -1)).filter((i) => i >= 0);
+    for (const i of found) await inputs[i].check({ force: true });
+    if (found.length) { out.answered.push({ q: legend, a: type === "checkbox" ? found.map((i) => labels[i]).join(", ") : r.answer, src: r.source }); }
     else out.unanswered.push(legend);
     await human();
   }

@@ -286,6 +286,57 @@ class TestAnswerEngine(Base):
                          "I have a qualification in engineering that isn't listed", "I don't have a qualification in engineering"])["answer"],
                          "I have a qualification in engineering that isn't listed")
 
+    def test_never_invents_a_no_about_skills_or_work_rights(self):
+        from answer import decide
+        (self.d / "docs").mkdir(exist_ok=True)
+        (self.d / "docs" / "cv_x.json").write_text(json.dumps({"title": "Engineer", "summary": "Engineer. Ready.", "experience": [],
+            "skills": ["Risk assessment", "ArcGIS, Excel"]}), encoding="utf-8")
+        (self.d / "answers.json").write_text(json.dumps({"answers": [
+            {"match": ["microsoft office"], "answer": "Yes", "options_all": ["Word", "Excel"]},
+            {"match": ["first aid"], "answer": "Yes, current"}, {"match": ["salary"], "answer": "85000"}]}), encoding="utf-8")
+        yn = ["Yes", "No"]
+        ask = lambda q, opts=yn, typ="radio": decide("ana", q, typ, opts)
+        self.assertEqual(ask("Do you have Risk Assessment experience?")["answer"], "Yes")
+        self.assertEqual(ask("Do you have experience using ArcGIS?")["answer"], "Yes")
+        for q in ("Do you have customer service experience?", "Are you familiar with the HSEQ standards?", "Have you carried out ISO audits?"):
+            self.assertIsNone(ask(q)["answer"], q)
+        self.assertEqual(ask("Do you have a current chainsaw ticket?")["answer"], "No")
+        self.assertEqual(ask("Have you previously been employed in the Armed Forces?")["answer"], "No")
+        rights = ["I am an Australian citizen/permanent resident", "No working rights in Australia"]
+        for q in ("What is your current working rights status in Australia?", "Which statement best describes your rights to work in Australia?"):
+            self.assertIsNone(ask(q, rights)["answer"], q)
+        office = ask("Which of the following Microsoft Office products are you experienced with?", ["Word", "Excel", "Access", "None of these"], "checkbox")
+        self.assertEqual(office["answers"], ["Word", "Excel"])
+        tools = ["Microsoft Office Suite (e.g., Outlook, Teams)", "ERP (e.g., Pronto, SAP)", "Data analysis tools (e.g., Excel, Power BI)", "None of the above"]
+        self.assertEqual(ask("Which of the following tools/systems are you proficient in?", tools, "checkbox")["answers"], [tools[0], tools[2]])
+        self.assertIsNone(ask("Which of the following First Aid accreditations do you hold?", ["Provide CPR", "None of these"], "checkbox")["answer"])
+        self.assertEqual(ask("What's your expected hourly rate?", ["$10", "$40", "$50", "$100+"])["answer"], "$40")
+        self.assertIsNone(ask("Where do you live?", [], "text")["answer"])
+        self.assertEqual(ask("What motivated you to apply?", [], "text")["source"], "rule:short-true-text")
+
+    def test_acknowledging_a_check_is_a_yes(self):
+        from answer import decide
+        q = "Please acknowledge that you are aware of this check and are willing to participate if needed."
+        yes = "I understand this is part of the recruitment process"
+        self.assertEqual(decide("ana", q, "radio", [yes, "No, I do not wish to proceed"])["answer"], yes)
+        self.assertEqual(decide("ana", "How would you rate your communication skills?", "radio", ["Excellent", "Good", "Fair"])["answer"], "Good")
+        self.assertIsNone(decide("ana", "How would you rate your welding?", "radio", ["Excellent", "Good", "Fair"])["answer"])
+
+    def test_same_work_under_another_name(self):
+        from answer import decide, in_cvs
+        (self.d / "docs" / "cv_x.json").write_text(json.dumps({"experience": [], "skills": ["QGIS", "coastal restoration"]}), encoding="utf-8")
+        yn = ["Yes", "No"]
+        for q in ("Do you have experience using Geographic Information Systems?",
+                  "Have you worked in a role which requires experience with land rehabilitation methods? (e.g. bush regeneration)"):
+            self.assertEqual(decide("ana", q, "radio", yn)["answer"], "Yes", q)
+        self.assertFalse(in_cvs("ana", "gis for the gas industry"))
+
+    def test_the_same_question_of_a_job_is_recorded_once(self):
+        from answer import record
+        for _ in range(3):
+            record("ana", "Mine site?", {"answer": None, "source": "x"}, "seek:1", ["Yes", "No"])
+        self.assertEqual(len(json.loads((self.d / "pending_questions.json").read_text(encoding="utf-8"))["questions"]), 1)
+
     def test_years_answered_by_the_person_win_over_the_cv(self):
         from answer import decide
         ans = json.loads((self.d / "answers.json").read_text(encoding="utf-8"))
