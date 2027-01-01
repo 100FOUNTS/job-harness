@@ -259,7 +259,7 @@ console.log(JSON.stringify(ctx.out));
             self.assertFalse(self.gate_in_node(good)["ok"])             # single use
         row = tracker.load("ana")[-1]
         self.assertEqual(row["status"], "prepared")
-        self.assertEqual(tracker.quota("ana", "linkedin")["platform_left"], 4)    # consumed although never marked submitted
+        self.assertEqual(tracker.quota("ana", "linkedin")["platform_left"], 4)    # counted while its result is unknown
 
     def test_helper_cannot_click_without_the_gate_and_does_not_mislabel_a_refusal(self):
         source = (ROOT / "apply/harness_browser.js").read_text(encoding="utf-8")
@@ -290,9 +290,9 @@ console.log(JSON.stringify(ctx.out));
             subprocess.run(base[:-1] + ["linkedin:456", "--permit=" + token, "--consume"], env=os.environ.copy(), capture_output=True)
             self.assertTrue(apply.permit_path("ana", token).exists())
 
-    # --- quota: every dispatch counts, whatever the status says afterwards ---------------------------------------
+    # --- quota: sends count whatever the status says afterwards; attempts do not ---------------------------------------
 
-    def test_quota_counts_dispatches_even_after_status_changes(self):
+    def test_unconfirmed_attempts_are_reported_but_do_not_use_the_quota(self):
         for i, status in enumerate(("dry-run", "manual-review", "interview", "skipped", "failed")):
             key = f"linkedin:9{i}"
             tracker.add("ana", {"key": key, "platform": "linkedin", "url": self.url})
@@ -300,19 +300,21 @@ console.log(JSON.stringify(ctx.out));
             tracker.record_dispatch("ana", key)                         # the click was gated
             tracker.set_status("ana", key, status, by="agent")          # then someone changes the status
         q = tracker.quota("ana", "linkedin")
-        self.assertEqual(q["platform_left"], 0)
-        self.assertEqual(q["day_left"], state.default_state("ana")["limits"]["per_day"] - 5)
-        with self.assertRaisesRegex(SystemExit, "Limit reached"):
-            tracker.set_status("ana", "linkedin:123", "submitted")
+        limits = state.default_state("ana")["limits"]
+        self.assertEqual((q["platform_left"], q["day_left"]), (limits["per_platform"], limits["per_day"]))
+        self.assertEqual(tracker.attempts("ana", "linkedin"), {"attempts_today": 5, "unconfirmed_today": 5})
+        self.assertEqual(tracker.unconfirmed_streak("ana", "linkedin"), 5)
+        tracker.set_status("ana", "linkedin:94", "submitted", by="script")          # a later confirmation does
+        self.assertEqual(tracker.quota("ana", "linkedin")["platform_left"], limits["per_platform"] - 1)
 
-    def test_submitted_then_changed_still_counts_and_uncertain_consumes(self):
+    def test_submitted_then_changed_still_counts_and_uncertain_does_not(self):
         key = "linkedin:777"
         tracker.add("ana", {"key": key, "platform": "linkedin", "url": self.url})
         tracker.set_status("ana", key, "submitted", by="script")
         before = tracker.quota("ana", "linkedin")
         tracker.set_status("ana", key, "interview", by="agent")         # status moved on: the send still happened today
         self.assertEqual(tracker.quota("ana", "linkedin"), before)
-        # An uncertain result (clicked, no confirmation) consumed quota through its dispatch.
+        # An uncertain result (clicked, no confirmation) is an attempt, not a send.
         self.sign("go-live", RISK)
         with self.scheduled():
             self.session.request.side_effect = lambda command, **p: (
@@ -321,7 +323,8 @@ console.log(JSON.stringify(ctx.out));
                 self.browser.action("ana", "submit", key=self.key, id="7")
         row = next(r for r in tracker.load("ana") if r["key"] == self.key)
         self.assertEqual(row["status"], "manual-review")
-        self.assertEqual(tracker.quota("ana", "linkedin")["platform_left"], before["platform_left"] - 1)
+        after = tracker.quota("ana", "linkedin")
+        self.assertEqual((after["platform_left"], tracker.attempts("ana", "linkedin")["unconfirmed_today"]), (before["platform_left"], 1))
 
     # --- scheduled-run proof ------------------------------------------------------------------------------------
 

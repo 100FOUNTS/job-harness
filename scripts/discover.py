@@ -74,6 +74,7 @@ def alive(key: str) -> tuple[bool | None, str | None]:
 # len(RETRY_WAITS) more rounds; a 4xx other than 429 is a broken search and is not retried. Real failure 2026-11-02:
 # LinkedIn answered 429 to 4 of one candidate's searches and the run finished without them.
 RETRY_WAITS = [float(x) for x in os.environ.get("JOB_DISCOVER_RETRY_WAITS", "90,300").split(",") if x]
+RATE_LIMIT_STOP = 3
 TRANSIENT = re.compile(r"HTTP (0|429|5\d\d)$")
 # SEEK browser method: searches the daily page allowance had no room for. Planned rotation, not a failure.
 DEFERRED = re.compile(r"browser search budget reached$")
@@ -137,6 +138,9 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
         if len(tracks) > 1:
             record["tracks"] = tracks
         searches.append((search, record, set()))
+    # The person's priority (rank_adjust) decides the order, so a rate limit or a spent budget costs the least wanted.
+    priority = {track["id"]: track.get("rank_adjust") or 0 for track in targets["tracks"]}
+    searches.sort(key=lambda item: -max(priority.get(t, 0) for t in item[1].get("tracks", [item[1]["track"]])))
     if backend == "browser":                           # more searches than the page budget: a different slice each day
         from seek_browser import rotate
         searches = rotate(searches, lambda item: item[1]["platform"] == "seek")
@@ -150,8 +154,17 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
             if rnd:
                 time.sleep(RETRY_WAITS[rnd - 1] * random.uniform(1.0, 1.3))
                 retried.extend(label(s) for s, _, _ in pending)
-            failed = []
+            failed, limited = [], {}                   # platform → 429 answers in a row in this round
             for s, row, keys in pending:
+                platform = row["platform"]
+                if limited.get(platform, 0) >= RATE_LIMIT_STOP:     # it said no several times: stop asking for now
+                    if rnd < len(RETRY_WAITS):
+                        failed.append((s, row, keys))
+                    else:
+                        row["error"] = f"{label(s)}: HTTP 429 (not asked again: {platform} is limiting requests)"
+                        errors.append(row["error"])
+                    continue
+                limited_now = False
                 page_keys = set()
                 retry = deferred = False
                 search_label = label(s)
@@ -159,6 +172,7 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
                 for j in fetch(s | {"page": page}, s.get("window_days", max_age_days)):
                     if "_error" in j:
                         error = j["_error"]
+                        limited_now = limited_now or error.endswith("HTTP 429")
                         if DEFERRED.search(error):
                             row["deferred"] = deferred = True
                             continue
@@ -185,8 +199,9 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
                             and len(page_keys - skip - keys) >= getattr(source, "MIN_NEW_PER_PAGE", 5)):
                         next_page.append((s, row, keys))
                 keys.update(page_keys)
+                limited[platform] = limited.get(platform, 0) + 1 if limited_now else 0
                 if not deferred:                              # nothing was requested for a deferred page
-                    time.sleep(random.uniform(2.0, 4.5))        # human-like spacing between requests
+                    time.sleep(random.uniform(*getattr(sources.get(platform), "SEARCH_DELAY", (2.0, 4.5))))
             pending = failed
             if not pending:
                 break

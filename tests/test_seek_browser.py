@@ -160,7 +160,7 @@ class TestClient(unittest.TestCase):
         self.assertTrue(c.proc_for_test.ended)
 
     def test_pause_range_and_budgets_are_the_agreed_numbers(self):
-        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (15, 40, (6.0, 12.0)))
+        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (25, 40, (6.0, 12.0)))
 
     def test_search_budget_stops_before_any_request(self):
         c = client(answer, search_budget=2)
@@ -490,7 +490,7 @@ class TestSelection(Base):
     def test_discover_rotates_when_there_are_more_searches_than_the_budget(self):
         self.config({"seek": {"read": "browser"}})
         targets = json.loads((self.d / "targets.json").read_text(encoding="utf-8"))
-        targets["tracks"][0]["searches"] = [{"platform": "seek", "keywords": f"kw{i}"} for i in range(20)]
+        targets["tracks"][0]["searches"] = [{"platform": "seek", "keywords": f"kw{i}"} for i in range(40)]
         (self.d / "targets.json").write_text(json.dumps(targets), encoding="utf-8")
         orders = []
         for day in (date(2026, 12, 20), date(2026, 12, 21)):
@@ -501,9 +501,9 @@ class TestSelection(Base):
                 discover.discover("ana", 3, dry=True)
             orders.append(order)
         self.addCleanup(seek.start_run)
-        self.assertEqual(sorted(orders[0]), sorted(f"kw{i}" for i in range(20)))
-        self.assertNotEqual(orders[0][:15], orders[1][:15])
-        self.assertEqual(set(orders[0][:15]) | set(orders[1][:15]), {f"kw{i}" for i in range(20)})
+        self.assertEqual(sorted(orders[0]), sorted(f"kw{i}" for i in range(40)))
+        self.assertNotEqual(orders[0][:25], orders[1][:25])
+        self.assertEqual(set(orders[0][:25]) | set(orders[1][:25]), {f"kw{i}" for i in range(40)})
 
     def test_searches_the_budget_had_no_room_for_are_one_summary_line(self):
         self.config({"seek": {"read": "browser"}})
@@ -643,7 +643,7 @@ class TestDailyBudget(DailyBase):
 
     def test_searches_are_shared_between_processes_and_manual_reruns(self):
         first, second = self.process(stage="discover"), self.process(stage="discover")
-        for i in range(7):
+        for i in range(17):
             first.search(sb.results_url({"keywords": f"gis{i}"}, 3))
         for _ in range(5):
             second.search("u")
@@ -653,7 +653,7 @@ class TestDailyBudget(DailyBase):
         with self.assertRaisesRegex(sb.OverBudget, "browser search budget reached"):
             third.search("u")
         self.assertEqual(third.proc_for_test.work(), [])               # counted and refused before any page
-        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 15)
+        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 25)
         other = self.process(slug="bea", stage="discover")             # another person has an allowance of their own
         other.search("u")
 
@@ -683,7 +683,7 @@ class TestDailyBudget(DailyBase):
 
     def test_a_new_local_date_starts_a_new_day(self):
         c = self.process(stage="discover")
-        for _ in range(15):
+        for _ in range(25):
             c.search("u")
         self.process(stage="discover").search if False else None
         with self.assertRaises(sb.OverBudget):
@@ -800,7 +800,7 @@ class TestBlockForTheWholeMachine(DailyBase):
         self.assertIn("HTTP 403", text)
         self.assertIn("met by ana", text)
         self.assertRegex(text, r"\d{4}-\d\d-\d\d \d\d:\d\d")
-        self.assertIn("ana: 0/15 searches, 1/40 ads", text)
+        self.assertIn("ana: 0/25 searches, 1/40 ads", text)
         before = self.file.read_text(encoding="utf-8")
         seek_budget.status()
         self.assertEqual(self.file.read_text(encoding="utf-8"), before)   # looking changes nothing

@@ -597,6 +597,33 @@ class TestDiscoverDispatch(unittest.TestCase):
                     self.assertRegex(row["error"], discover.BLOCKED_ERROR)
                     self.assertIsNone(discover.TRANSIENT.search(row["error"]))
 
+    def test_searches_follow_the_person_priority_and_stop_on_repeated_429(self):
+        import discover
+        asked = []
+
+        def fetch(search, days):
+            asked.append(search["keywords"])
+            return [{"_error": f"linkedin {search['keywords']}: HTTP 429"}]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            words = [("safety", "hse"), ("environmental", "env"), ("gis", "gis"), ("water", "water"), ("data", "data")]
+            points = {"hse": -5, "gis": 10, "water": 5, "data": 4}
+            (folder / "targets.json").write_text(json.dumps({"tracks": [
+                {"id": t, "searches": [{"platform": "linkedin", "keywords": k}]} | ({"rank_adjust": points[t]} if t in points else {})
+                for k, t in words]}), encoding="utf-8")
+            with unittest.mock.patch("discover.cand_dir", return_value=folder), unittest.mock.patch("discover.fetch", fetch), \
+                    unittest.mock.patch("discover.seen_keys", return_value=set()), unittest.mock.patch("discover.settled", return_value=set()), \
+                    unittest.mock.patch("blocklist.with_blocklist", side_effect=lambda slug, t: t), \
+                    unittest.mock.patch("discover.methods.read_disabled", return_value={}), \
+                    unittest.mock.patch("discover.methods.seek_backend", return_value="search"), \
+                    unittest.mock.patch("discover.time.sleep") as pause:
+                result = discover._discover("ana", 3, True)
+        self.assertEqual(asked, ["gis", "water", "data"] * 3)            # most wanted first; the rest not asked again
+        self.assertEqual([r["keywords"] for r in result["searches"]], ["gis", "water", "data", "environmental", "safety"])
+        self.assertTrue(all("HTTP 429" in r["error"] for r in result["searches"]))
+        self.assertTrue(any(10 <= c.args[0] <= 20 for c in pause.call_args_list))
+
     def test_search_block_also_stops_seek_graphql_in_separate_triage(self):
         import discover
         import triage

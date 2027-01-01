@@ -118,6 +118,21 @@ class TestCanSubmit(Base):
         self.assertTrue(can_submit("ana", "seek", "seek:1")[0])          # its own dispatch is not counted against it
         self.assertTrue(can_submit("ana", "seek", "seek:3")[0])
 
+    def test_attempts_do_not_use_limits_but_three_unconfirmed_stop_the_day(self):
+        from apply import can_submit
+        go_live()
+        tracker = self.track_jobs(limit=1)
+        for key in ("seek:1", "seek:2", "seek:3"):
+            self.assertTrue(can_submit("ana", "seek", key)[0], key)      # the failed hse attempt leaves the limit free
+            tracker.record_dispatch("ana", key)
+            tracker.set_status("ana", key, "manual-review", by="script")
+        self.assertEqual(tracker.quota("ana", "seek")["platform_left"], 5)
+        ok, why = can_submit("ana", "seek", "seek:1")
+        self.assertFalse(ok)
+        self.assertIn("without a confirmation", why)
+        tracker.set_status("ana", "seek:3", "submitted", by="script")
+        self.assertTrue(can_submit("ana", "seek", "seek:1")[0])
+
     def test_track_limit_fails_closed_on_an_invalid_value(self):
         from apply import can_submit
         go_live()

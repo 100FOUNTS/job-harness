@@ -6,6 +6,14 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.6] - 2027-01-02
+
+### Changed
+- Daily, weekly, platform and track limits count applications that were sent. An attempt with no confirmation is still recorded and shown by `job track <slug> quota` (`attempts_today`, `unconfirmed_today`), and no longer uses the limits. After three unconfirmed attempts in a row on a platform, automatic sending stops there for the day.
+- Searches run in the person's priority order (`rank_adjust` of each track) on every platform, so a rate limit or a spent budget costs the least wanted searches.
+- LinkedIn guest search asks more slowly (10 to 20 seconds between searches), and after three 429 answers in a row it waits for the next retry round instead of insisting.
+- SEEK browser reading: 25 result pages per person per day instead of 15.
+
 ## [0.16.5] - 2027-01-02
 
 ### Fixed
