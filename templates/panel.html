@@ -1726,7 +1726,7 @@ function board() {
     const empty = t("board.empty." + id);
     if (id === "todo") {                      /* today's package by default; a selector shows any earlier day */
       const days = [...new Set(g.map(a => a.date))].sort().reverse();
-      const pick = ["today", "top", "all", ...days].includes(S.todoDay) ? S.todoDay : "today", todayIso = new Date().toISOString().slice(0, 10);
+      const pick = ["today", "top", "all", ...days].includes(S.todoDay) ? S.todoDay : "today", todayIso = localIso();
       const shown = pick === "today" ? g.filter(a => a.new) : pick === "top" ? g.slice(0, TOP_N) : pick === "all" ? g : g.filter(a => a.date === pick);
       const slim = S.expanded.todo || pick === "top" ? shown.length : PER_COL;
       const opt = (v, label, n) => `<option value="${v}" ${pick === v ? "selected" : ""}>${esc(label)} (${n})</option>`;
@@ -1842,7 +1842,7 @@ async function setFav(company, on, note) {
   if (on && i < 0) {          /* counted here so the row shows at once; the next refresh brings the server's numbers */
     const mine = D.apps.filter(a => normCo(a.company) === k), row = D.companies.find(g => normCo(g.company) === k);
     const cols = Object.fromEntries(["todo", "sent", "interview", "offer", "closed"].map(c => [c, mine.filter(a => a.col === c).length]));
-    D.favorites.push({name: company, note: note || "", added: new Date().toISOString().slice(0, 10), cols, follow_up: mine.filter(a => a.follow_up).length,
+    D.favorites.push({name: company, note: note || "", added: localIso(), cols, follow_up: mine.filter(a => a.follow_up).length,
       last: mine.reduce((m, a) => a.since > m ? a.since : m, ""), priority: row ? row.priority : null, best: row ? row.best : null, ads: row ? row.ads : 0});
   }
   if (!D.favorites.length) FS().fav = false;
@@ -3040,7 +3040,7 @@ async function setStatus(key, opts) {
   try {
     const r = await post("/status", {key, ...opts});
     if (a) { a.status = r.status; a.col = Object.entries({todo: ["prepared", "dry-run", "manual-review", "shortlisted"], sent: ["applied", "submitted"], interview: ["interview"], offer: ["offer", "hired"], closed: ["closed", "rejected", "no-response", "withdrawn"]}).find(([, v]) => v.includes(r.status))?.[0] || null;
-      if (a.col === "sent" && !a.sent) a.sent = new Date().toISOString().slice(0, 10); if (a.col) a.since = a.col === "sent" ? a.sent : localIso(); if (!a.col) D.apps = D.apps.filter(x => x !== a); }
+      if (a.col === "sent" && !a.sent) a.sent = localIso(); if (a.col) a.since = a.col === "sent" ? a.sent : localIso(); if (!a.col) D.apps = D.apps.filter(x => x !== a); }
     toast(`${a ? a.title : t("toast.application")}: ${statusName(r.status)}`);
     if (S.open === key) { S.job.col = a?.col; S.job.status = r.status; await openDetail(key, S.tab); }
     render();
@@ -3053,7 +3053,7 @@ async function drop(key) {
   const snap = {...a}, order = [...document.querySelectorAll('.col[data-col="todo"] .card')].map(c => c.dataset.key), i = order.indexOf(key), next = order[i + 1] || order[i - 1];
   try { await post("/status", {key, status: "skipped", note: "dropped from the panel"}); } catch (e) { toast(t("toast.nodrop", {x: e.message})); return; } finally { drop.busy.delete(key); }
   D.apps = D.apps.filter(x => x !== a);
-  D.dropped_by_you = (D.dropped_by_you || []).filter(x => x.key !== key); D.dropped_by_you.unshift({key, title: a.title, company: a.company, url: a.url, fit: a.fit, day: new Date().toISOString().slice(0, 10), note: ""});
+  D.dropped_by_you = (D.dropped_by_you || []).filter(x => x.key !== key); D.dropped_by_you.unshift({key, title: a.title, company: a.company, url: a.url, fit: a.fit, day: localIso(), note: ""});
   if (S.open === key) { S.open = null; $("#drawer-root").innerHTML = ""; }
   render(); if (next && S.view === "board") focusCard(next);
   toast(t("toast.dropped", {x: a.title}), async () => {

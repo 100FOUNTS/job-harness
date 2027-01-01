@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.3] - 2027-01-02
+
+### Fixed
+- The panel uses this computer's local date everywhere. Where local time is ahead of UTC (Australia), the day selector hid the previous day's jobs from midnight until the UTC date changed (08:00 in Perth), and dates saved on screen in those hours could be one day behind.
+
 ## [0.16.2] - 2026-12-28
 
 ### Fixed

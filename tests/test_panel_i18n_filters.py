@@ -53,6 +53,18 @@ const names = (F, c) => applyFilters(ents, Object.assign(F0(), F), c || ctx).map
 """
 
 
+class LocalDayTests(unittest.TestCase):
+    def test_days_are_never_taken_from_the_utc_date(self):
+        # In Perth the UTC date is yesterday until 08:00: the day selector then hid yesterday's jobs.
+        self.assertNotRegex(script(), r"toISOString\(\)\.slice\(0, ?10\)")
+
+    @unittest.skipUnless(NODE, "node is not installed")
+    def test_local_day_just_after_midnight_in_perth(self):
+        helper = re.search(r"^const localIso = .*$", script(), re.M).group(0)
+        js = 'process.env.TZ = "Australia/Perth";\n' + helper + '\nconsole.log(JSON.stringify(localIso(new Date("2027-01-01T16:17:00Z"))));'
+        self.assertEqual(node(js), "2027-01-02")
+
+
 @unittest.skipUnless(NODE, "node is not installed")
 class FilterEngineTests(unittest.TestCase):
     def run_js(self, body: str):
