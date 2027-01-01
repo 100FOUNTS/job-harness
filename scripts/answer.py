@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from datetime import date
 from typing import Any
 
@@ -378,6 +379,33 @@ def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
     return {"answer": None, "source": "rule:ask-the-person", "confidence": "none"}
 
 
+LOW_PAY = 0.6            # of the person's own expectation: under it, a form option was surely misread ("$10" an hour)
+NO_EXPERIENCE = re.compile(r"^(no|none|never|not)\b|\bno experience\b", re.I)
+
+
+def yearly_pay(text: str) -> float | None:
+    """The highest figure in a pay answer, per year ("$40" an hour, "$80k - $100k", "95,000"); None without one."""
+    values = [float(n.replace(",", "")) * (1000 if k else 1) for n, k in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", text, re.I)]
+    top = max(values, default=0)
+    return None if not top else top * HOURS_PER_YEAR if top < 1000 else top
+
+
+def check_answers(slug: str, rows: list[dict[str, Any]]) -> list[str]:
+    """Problems in a filled form, before it is sent: pay far under the person's own, and a "No" the harness worked out
+    for something their history shows. What the person approved in answers.json is theirs, except a misread pay option."""
+    problems, own = [], own_salary(slug)
+    for row in rows:
+        q, given, source = str(row.get("q", "")), str(row.get("a", "")), str(row.get("src", ""))
+        pay = yearly_pay(given) if PAY.search(q) else None
+        if own and pay and pay < own * LOW_PAY:
+            problems.append(f"{q} → {given}: far below the expected salary")
+        elif source != "answers.json" and NO_EXPERIENCE.search(given) and not (SENSITIVE.search(q) or CREDENTIAL.search(q)):
+            skill = asked_skill(q)
+            if skill not in ("", "with", "using", "in", "to") and in_cvs(slug, skill):       # "which of the following…" names no skill
+                problems.append(f"{q} → {given}: the CV shows {skill}")
+    return problems
+
+
 def record(slug: str, q: str, res: dict[str, Any], job: str, options: list[str]) -> None:
     p = cand_dir(slug) / "pending_questions.json"
     data = read_json(p, {"questions": []})
@@ -406,10 +434,13 @@ def ask_person(slug: str, question: str, why: str, options=(), *, job: str = "")
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("slug"); ap.add_argument("action", nargs="?", default="ask", choices=["ask", "pending", "gaps"])
+    ap.add_argument("slug"); ap.add_argument("action", nargs="?", default="ask", choices=["ask", "pending", "gaps", "check"])
     ap.add_argument("--question", default=""); ap.add_argument("--type", default="radio")
     ap.add_argument("--options", default=""); ap.add_argument("--job", default="")
     a = ap.parse_args()
+    if a.action == "check":                     # the answers of a filled form, as JSON on stdin (apply_seek.js)
+        print(json.dumps({"problems": check_answers(a.slug, json.load(sys.stdin))}, ensure_ascii=False))
+        return
     if a.action == "gaps":
         g = gaps(a.slug)
         print(json.dumps({"unanswered": len(g), "questions": g}, ensure_ascii=False, indent=2))

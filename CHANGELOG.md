@@ -14,6 +14,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 - LinkedIn guest search asks more slowly (10 to 20 seconds between searches), and after three 429 answers in a row it waits for the next retry round instead of insisting.
 - SEEK browser reading: 25 result pages per person per day instead of 15.
 
+### Added
+- When a SEEK form stops, the exact question or page message is saved with the job, shown in the panel ("Forms stopped by a question") and sent as a desktop notification the same day.
+- Before sending, the filled answers are checked against the person's history and pay: a pay option far under their expectation, or a "No" the harness worked out for something in their CV, stops the form.
+- "What leads to interviews" in the panel and `job track <slug> calibrate` also compare who sent it, tailored or base documents, and the level of the title.
+
 ## [0.16.5] - 2027-01-02
 
 ### Fixed

@@ -301,6 +301,21 @@ def authorise(slug: str, platform: str = "seek", key: str = "", token: str = "",
     return True, why
 
 
+def stopped_by(res: dict) -> list[str]:
+    """The exact questions (or page messages) that stopped a form, once each."""
+    return list(dict.fromkeys(str(q).strip()[:300] for q in [*res.get("unanswered", []), *res.get("errors", [])] if str(q).strip()))[:6]
+
+
+def stuck_message(results: list[dict]) -> str:
+    """The desktop notification when a form stopped ('' when none did)."""
+    stuck = [r for r in results if r.get("blocked_on")]
+    if not stuck:
+        return ""
+    first = stuck[0]
+    more = f" (+{len(stuck) - 1})" if len(stuck) > 1 else ""
+    return f"{len(stuck)} form{'s' if len(stuck) > 1 else ''} stopped. {first.get('company') or first['title']}: {first['blocked_on'][0][:140]}{more}"
+
+
 def apply(slug: str, force_dry: bool) -> list[dict]:
     legacy_snapshot()  # Freeze pre-MAC approvals before the read-only method lookup.
     refusal = methods.seek_refusal(slug)
@@ -352,9 +367,13 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
         except Exception:
             res = {"outcome": "failed", "note": (r.stderr or r.stdout)[-300:]}
         status = {"submitted": "submitted", "dry-run": "dry-run", "needs-login": "prepared"}.get(res["outcome"], "manual-review")
+        blocked_on = [] if status in ("submitted", "dry-run", "prepared") else stopped_by(res)
+        if blocked_on:
+            res["note"] = f"{res.get('note', '')} · Stopped by: {' | '.join(blocked_on)}"[:900]
         if res["outcome"] != "needs-login":
-            set_status(slug, a["key"], status, note=res.get("note", ""), by="script",
+            set_status(slug, a["key"], status, note=res.get("note", ""), by="script", blocked_on=blocked_on,
                        reason="" if status in ("submitted", "dry-run") else res.get("note", ""))
+        res["blocked_on"] = blocked_on
         results.append({"key": a["key"], "company": a.get("company"), "title": a["title"], **res})
         if res["outcome"] == "needs-login":
             break
@@ -380,6 +399,8 @@ def main() -> None:
         print(json.dumps({"ok": ok, "why": why})); return
     res = apply(a.slug, a.dry)
     save_json(run_dir(a.slug) / "apply.json", {"results": res})        # the report reads it (e.g. a lost SEEK session)
+    if (stuck := stuck_message(res)):
+        osutil.notify(f"Job harness: {a.slug}", stuck)
     print(json.dumps([{k: r.get(k) for k in ("company", "title", "outcome", "note")} for r in res], ensure_ascii=False, indent=2))
 
 

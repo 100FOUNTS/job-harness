@@ -28,6 +28,7 @@ import argparse
 import csv
 import json
 import os
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -256,6 +257,14 @@ def reached_interview(app: dict[str, Any]) -> bool:
     return app["status"] in stages or any(h["status"] in stages for h in app.get("history", []))
 
 
+SENIOR_TITLE = re.compile(r"\b(senior|snr|sr|principal|lead|manager|superintendent|head|director)\b", re.I)
+ENTRY_TITLE = re.compile(r"\b(graduate|junior|trainee|intern|entry|assistant|cadet)\b", re.I)
+
+
+def title_level(title: str) -> str:
+    return "entry" if ENTRY_TITLE.search(title) else "senior" if SENIOR_TITLE.search(title) else "mid"
+
+
 def calibrate(slug: str) -> dict[str, Any]:
     """Interview rate by fit band, track and platform, over applications with a known outcome. Advisory only:
     under ~10 outcomes the numbers mean little, and nothing here changes targets.json by itself."""
@@ -279,6 +288,9 @@ def calibrate(slug: str) -> dict[str, Any]:
     total = row(done)
     return {"total": total, "by_fit": by(band), "by_track": by(lambda a: a.get("track") or "?"),
             "by_platform": by(lambda a: a.get("platform") or "?"),
+            "by_how": by(lambda a: "auto" if any(h["status"] == "submitted" for h in a.get("history", [])) else "hand"),
+            "by_documents": by(lambda a: "tailored" if any("tailored" in (h.get("note") or "") for h in a.get("history", [])) else "base"),
+            "by_level": by(lambda a: title_level(a.get("title") or "")),
             "note": "fewer than 10 outcomes: too early to change the ranking" if total["answered"] < 10 else
                     "compare the interview rate across fit bands: if high-fit does not beat low-fit, the ranking needs work"}
 

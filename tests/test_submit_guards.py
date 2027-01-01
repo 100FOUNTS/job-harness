@@ -42,6 +42,30 @@ def check_cli(slug="ana", *args):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+class TestStoppedForms(unittest.TestCase):
+    def test_the_exact_question_is_kept_once_and_notified(self):
+        from apply import stopped_by, stuck_message
+        res = {"unanswered": ["Do you hold a forklift licence?"] * 3, "errors": ["Do you agree to the Privacy Policy (You must accept to continue)"]}
+        blocked = stopped_by(res)
+        self.assertEqual(blocked, ["Do you hold a forklift licence?", "Do you agree to the Privacy Policy (You must accept to continue)"])
+        text = stuck_message([{"title": "Officer", "company": "Acme", "blocked_on": blocked}, {"title": "Sent", "blocked_on": []}])
+        self.assertEqual(text, "1 form stopped. Acme: Do you hold a forklift licence?")
+        self.assertEqual(stuck_message([{"title": "Sent", "blocked_on": []}]), "")
+
+    def test_answers_that_contradict_the_person_stop_the_form(self):
+        import answer
+        with unittest.mock.patch.object(answer, "own_salary", return_value=90000.0), \
+                unittest.mock.patch.object(answer, "history_text", return_value="arcgis and microsoft excel"):
+            check = lambda q, a, src="rule:x": answer.check_answers("ana", [{"q": q, "a": a, "src": src}])
+            self.assertTrue(check("What's your expected hourly rate?", "$10", "answers.json"))
+            self.assertFalse(check("What's your expected hourly rate?", "$45"))
+            self.assertFalse(check("What is your expected annual base salary?", "$80k - $100k"))
+            self.assertTrue(check("Do you have experience using ArcGIS?", "No"))
+            self.assertFalse(check("Do you have experience using ArcGIS?", "No", "answers.json"))    # the person's own word
+            self.assertFalse(check("Do you have experience using Surfer?", "No"))
+            self.assertFalse(check("Do you have an ArcGIS certificate?", "No"))
+
+
 @unittest.skipUnless(shutil.which("node"), "Node is not installed")
 class TestPrivacyConsent(unittest.TestCase):
     def run_boxes(self, labels, reply):

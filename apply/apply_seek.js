@@ -21,7 +21,7 @@ function launcherPython() {
 }
 const python = launcherPython();
 const ROOT = path.resolve(__dirname, "..");
-const out = { key, outcome: "failed", note: "", answered: [], unanswered: [] };
+const out = { key, outcome: "failed", note: "", answered: [], unanswered: [], errors: [] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const human = () => sleep(600 + Math.random() * 900);
 
@@ -50,6 +50,21 @@ function answer(question, type, options) {
   const r = execFileSync(python, [path.join(ROOT, "scripts/answer.py"), slug, "--question", question, "--type", type,
     "--options", options.join("|"), "--job", key], { cwd: ROOT, encoding: "utf8" });
   return JSON.parse(r.trim().split("\n").pop());
+}
+
+// Last look before sending: answers that contradict the person's own history or pay stop the form.
+function doubtful() {
+  const r = execFileSync(python, [path.join(ROOT, "scripts/answer.py"), slug, "check"],
+    { cwd: ROOT, encoding: "utf8", input: JSON.stringify(out.answered) });
+  return JSON.parse(r.trim().split("\n").pop()).problems;
+}
+
+// What the page itself says is missing ("You must accept to continue"), with the line above it: the question.
+const MISSING = /^(you must\b|please (select|enter|answer|choose|make|provide)\b|required( field)?$|this (field|question) is required)/i;
+async function formErrors(page) {
+  const lines = (await page.locator("body").innerText()).split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const found = lines.flatMap((l, i) => (MISSING.test(l) && l.length < 160 ? [`${(lines[i - 1] || "").slice(0, 200)} (${l})`] : []));
+  return [...new Set(found)].slice(0, 5);
 }
 
 // A stop that leaves the job for the person (manual-review) instead of guessing on their account.
@@ -202,7 +217,9 @@ async function acceptPrivacy(page) {
     }
     if (/review/.test(page.url())) await acceptPrivacy(page);
     await snap(page, "last_step");
-    if (!/review/.test(page.url())) { out.outcome = "manual-review"; out.note = "Did not reach the review step: " + page.url(); return; }
+    if (!/review/.test(page.url())) { out.outcome = "manual-review"; out.note = "Did not reach the review step: " + page.url(); out.errors = await formErrors(page); return; }
+    const problems = doubtful();
+    if (problems.length) { out.errors = problems; throw new SafeStop("An answer needs checking before sending"); }
     if (mode !== "submit") { out.outcome = "dry-run"; out.note = "Filled up to review, not submitted"; return; }
     const submit = page.getByRole("button", { name: /submit application/i }).first();
     await human();
@@ -213,7 +230,9 @@ async function acceptPrivacy(page) {
     await snap(page, "after_submit");
     const ok = /success|application (has been )?(sent|submitted)|you('ve| have) applied/i.test(await page.locator("body").innerText());
     out.outcome = ok ? "submitted" : "manual-review";
-    out.note = ok ? "SEEK confirmation shown" : "Clicked submit but no confirmation found: check SEEK 'Applied jobs'";
+    if (!ok && /review/.test(page.url())) out.errors = await formErrors(page);
+    out.note = ok ? "SEEK confirmation shown" : out.errors.length ? "Not sent: SEEK asks for something more"
+      : "Clicked submit but no confirmation found: check SEEK 'Applied jobs'";
   } catch (e) {
     await snap(page, "stopped");
     out.outcome = e instanceof SafeStop ? "manual-review" : "failed"; out.note = String(e.message || e).slice(0, 300);
