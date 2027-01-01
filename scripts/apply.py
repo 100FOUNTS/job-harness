@@ -37,7 +37,7 @@ from common import ROOT, apply_tools_dir, browser_dir, cand_dir, node_env, priva
 from gates import human_floor, legacy_snapshot, valid_approval
 from passphrase import atomic_file
 from state import load_state
-from tracker import load, origin, quota, record_dispatch, set_status
+from tracker import dispatch_date, load, origin, quota, record_dispatch, set_status, unconfirmed_streak
 
 APPLY = ROOT / "apply"
 
@@ -224,6 +224,9 @@ def scheduled_run(slug, nonce=None):
         return False
 
 
+MAX_UNCONFIRMED = 3     # attempts in a row with no confirmation: something changed on the site, stop for the day
+
+
 def track_cap(slug: str, key: str) -> str:
     """Why this job's track cannot send another application by itself today ('' when it can). Only sends made by the
     harness count: what the person applies to by hand is not limited by the track's max_per_day."""
@@ -239,6 +242,8 @@ def track_cap(slug: str, key: str) -> str:
     day = today()
 
     def sent_today(a: dict) -> bool:
+        if dispatch_date(a) != day:                    # an attempt with no confirmation does not use the limit
+            return False
         events = [*a.get("dispatches", []), *(h for h in a.get("history", []) if h.get("status") == "submitted")]
         return any(e.get("by") == "script" and str(e.get("date", ""))[:10] == day for e in events)
 
@@ -269,6 +274,8 @@ def can_submit(slug: str, platform: str = "seek", key: str = "") -> tuple[bool, 
     q = quota(slug, platform)
     if q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0:
         return False, f"limit reached: {q}"
+    if unconfirmed_streak(slug, platform) >= MAX_UNCONFIRMED:
+        return False, f"{MAX_UNCONFIRMED} attempts in a row without a confirmation on {platform}: check them before sending more"
     if key and (capped := track_cap(slug, key)):
         return False, capped
     return True, why
@@ -294,6 +301,21 @@ def authorise(slug: str, platform: str = "seek", key: str = "", token: str = "",
     return True, why
 
 
+def stopped_by(res: dict) -> list[str]:
+    """The exact questions (or page messages) that stopped a form, once each."""
+    return list(dict.fromkeys(str(q).strip()[:300] for q in [*res.get("unanswered", []), *res.get("errors", [])] if str(q).strip()))[:6]
+
+
+def stuck_message(results: list[dict]) -> str:
+    """The desktop notification when a form stopped ('' when none did)."""
+    stuck = [r for r in results if r.get("blocked_on")]
+    if not stuck:
+        return ""
+    first = stuck[0]
+    more = f" (+{len(stuck) - 1})" if len(stuck) > 1 else ""
+    return f"{len(stuck)} form{'s' if len(stuck) > 1 else ''} stopped. {first.get('company') or first['title']}: {first['blocked_on'][0][:140]}{more}"
+
+
 def apply(slug: str, force_dry: bool) -> list[dict]:
     legacy_snapshot()  # Freeze pre-MAC approvals before the read-only method lookup.
     refusal = methods.seek_refusal(slug)
@@ -313,6 +335,8 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
         q = quota(slug, "seek")
         if live and (q["platform_left"] <= 0 or q["day_left"] <= 0 or q["week_left"] <= 0):
             break
+        if live and unconfirmed_streak(slug, "seek") >= MAX_UNCONFIRMED:
+            break                                          # the rest stay prepared
         if live and track_cap(slug, a["key"]):
             continue                                       # stays prepared: the person can still send it today
         job_id = a["key"].split(":", 1)[1]
@@ -343,9 +367,13 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
         except Exception:
             res = {"outcome": "failed", "note": (r.stderr or r.stdout)[-300:]}
         status = {"submitted": "submitted", "dry-run": "dry-run", "needs-login": "prepared"}.get(res["outcome"], "manual-review")
+        blocked_on = [] if status in ("submitted", "dry-run", "prepared") else stopped_by(res)
+        if blocked_on:
+            res["note"] = f"{res.get('note', '')} · Stopped by: {' | '.join(blocked_on)}"[:900]
         if res["outcome"] != "needs-login":
-            set_status(slug, a["key"], status, note=res.get("note", ""), by="script",
+            set_status(slug, a["key"], status, note=res.get("note", ""), by="script", blocked_on=blocked_on,
                        reason="" if status in ("submitted", "dry-run") else res.get("note", ""))
+        res["blocked_on"] = blocked_on
         results.append({"key": a["key"], "company": a.get("company"), "title": a["title"], **res})
         if res["outcome"] == "needs-login":
             break
@@ -371,6 +399,8 @@ def main() -> None:
         print(json.dumps({"ok": ok, "why": why})); return
     res = apply(a.slug, a.dry)
     save_json(run_dir(a.slug) / "apply.json", {"results": res})        # the report reads it (e.g. a lost SEEK session)
+    if (stuck := stuck_message(res)):
+        osutil.notify(f"Job harness: {a.slug}", stuck)
     print(json.dumps([{k: r.get(k) for k in ("company", "title", "outcome", "note")} for r in res], ensure_ascii=False, indent=2))
 
 

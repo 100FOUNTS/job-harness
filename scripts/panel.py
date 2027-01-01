@@ -278,6 +278,7 @@ def calibration(cal: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {"answered": n, "needed": MIN_ANSWERED, "ready": n >= MIN_ANSWERED}
     if out["ready"]:
         out |= {"by_fit": cal["by_fit"], "by_track": cal["by_track"], "by_platform": cal["by_platform"],
+                **{k: cal[k] for k in ("by_how", "by_documents", "by_level") if k in cal},
                 "hint": calibration_hint(cal), "hint_info": calibration_hint_info(cal)}
     return out
 
@@ -529,6 +530,8 @@ def data(slug: str) -> dict[str, Any]:
                       "closing_soon": [a["key"] for a in apps if a["col"] == "todo" and a["closes"]
                                        and today <= a["closes"] <= soon],
                       "followups": [f for f in followups(slug) if f["action"] != "waiting (already chased)"],
+                      "stuck": [{"key": a["key"], "company": a.get("company") or "", "questions": a["blocked_on"]} for a in board
+                                if a["status"] == "manual-review" and a.get("blocked_on")],
                       "pending_answers": pending_answers, "blocks": blocks_recent(7, 10)},
             "funnel": funnel(slug, all_apps), "dropped": dropped(slug),
             "pending_alerts": [{k: j[k] for k in ("key", "url", "title", "company", "location", "teaser", "count")}

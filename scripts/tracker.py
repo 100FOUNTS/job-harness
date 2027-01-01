@@ -28,6 +28,7 @@ import argparse
 import csv
 import json
 import os
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -138,7 +139,7 @@ def set_followup(slug: str, key: str, draft: str) -> dict[str, Any]:
 
 def record_dispatch(slug: str, key: str, by: str = "script") -> dict[str, Any]:
     """The send click is about to happen (or just did). Written BEFORE the outcome is known, and never removed:
-    later status changes (manual-review, dry-run, interview...) cannot give the quota back."""
+    it is the record of every attempt. It uses the limits only while the result is unknown or once it is confirmed."""
     apps = load(slug)
     for a in apps:
         if a["key"] == key:
@@ -149,22 +150,36 @@ def record_dispatch(slug: str, key: str, by: str = "script") -> dict[str, Any]:
 
 
 def dispatch_date(a: dict[str, Any]) -> str:
-    """The day this application first consumed quota ('' if it never did). Evidence, oldest first: a recorded
-    dispatch; a 'submitted' entry in the history (rows written before dispatches existed); status submitted."""
-    dates = [d["date"][:10] for d in a.get("dispatches", []) if isinstance(d, dict) and d.get("date")]
-    dates += [h["date"][:10] for h in a.get("history", []) if h.get("status") in COUNTS_TOWARDS_LIMIT and h.get("date")]
+    """The day this application was first sent ('' if it never was): a 'submitted' entry in the history, status
+    submitted, or a click whose result is not written yet. A finished attempt with no confirmation is not a send."""
+    dates = [h["date"][:10] for h in a.get("history", []) if h.get("status") in COUNTS_TOWARDS_LIMIT and h.get("date")]
     if a["status"] in COUNTS_TOWARDS_LIMIT and a.get("submitted"):
         dates.append(a["submitted"])
+    last = last_dispatch(a)
+    if last and a["status"] == "prepared" and last >= max((h.get("date", "") for h in a.get("history", [])), default=""):
+        dates.append(last[:10])                                # the click is happening now
     return min(dates, default="")
 
 
+def last_dispatch(a: dict[str, Any]) -> str:
+    return max((d["date"] for d in a.get("dispatches", []) if isinstance(d, dict) and d.get("date")), default="")
+
+
+def unconfirmed_streak(slug: str, platform: str) -> int:
+    """How many of today's latest attempts on this platform ended, one after another, without a confirmation."""
+    tried = sorted((a for a in load(slug) if a.get("platform") == platform and last_dispatch(a)[:10] == today()),
+                   key=last_dispatch, reverse=True)
+    return next((n for n, a in enumerate(tried) if dispatch_date(a)), len(tried))
+
+
 def quota(slug: str, platform: str | None = None, exclude: str | None = None) -> dict[str, Any]:
-    """Every application dispatched in the period counts, whatever its status is now (a changed or uncertain
-    status does not give quota back). `exclude`: a job whose own dispatch is being finalised."""
+    """What is left of the limits. Only applications that were sent use them, whatever their status is now; attempts
+    with no confirmation do not use them (see `attempts`). Every value here is a limit: 0 means no more sends.
+    `exclude`: a job whose own dispatch is being finalised."""
     from state import load_state
     lim = load_state(slug)["limits"]
-    sent = [(dispatch_date(a), a) for a in load(slug) if a["key"] != exclude]
-    sent = [(d, a) for d, a in sent if d]
+    apps = [a for a in load(slug) if a["key"] != exclude]
+    sent = [(d, a) for a in apps if (d := dispatch_date(a))]
     t = today()
     week_start = (date.today() - timedelta(days=6)).isoformat()
     day = [a for d, a in sent if d == t]
@@ -172,6 +187,14 @@ def quota(slug: str, platform: str | None = None, exclude: str | None = None) ->
     plat = [a for a in day if platform and a.get("platform") == platform]
     return {"day_left": lim["per_day"] - len(day), "week_left": lim["per_week"] - len(week),
             "platform_left": lim["per_platform"] - len(plat) if platform else lim["per_platform"]}
+
+
+def attempts(slug: str, platform: str | None = None) -> dict[str, int]:
+    """Today's clicks on the send button, for information: all of them, and the jobs still without a confirmation."""
+    t = today()
+    tried = [a for a in load(slug) if last_dispatch(a)[:10] == t and platform in (None, a.get("platform"))]
+    return {"attempts_today": sum(d["date"][:10] == t for a in tried for d in a["dispatches"]),
+            "unconfirmed_today": sum(not dispatch_date(a) for a in tried)}
 
 
 def sent_date(a: dict[str, Any]) -> str:
@@ -234,6 +257,14 @@ def reached_interview(app: dict[str, Any]) -> bool:
     return app["status"] in stages or any(h["status"] in stages for h in app.get("history", []))
 
 
+SENIOR_TITLE = re.compile(r"\b(senior|snr|sr|principal|lead|manager|superintendent|head|director)\b", re.I)
+ENTRY_TITLE = re.compile(r"\b(graduate|junior|trainee|intern|entry|assistant|cadet)\b", re.I)
+
+
+def title_level(title: str) -> str:
+    return "entry" if ENTRY_TITLE.search(title) else "senior" if SENIOR_TITLE.search(title) else "mid"
+
+
 def calibrate(slug: str) -> dict[str, Any]:
     """Interview rate by fit band, track and platform, over applications with a known outcome. Advisory only:
     under ~10 outcomes the numbers mean little, and nothing here changes targets.json by itself."""
@@ -257,6 +288,9 @@ def calibrate(slug: str) -> dict[str, Any]:
     total = row(done)
     return {"total": total, "by_fit": by(band), "by_track": by(lambda a: a.get("track") or "?"),
             "by_platform": by(lambda a: a.get("platform") or "?"),
+            "by_how": by(lambda a: "auto" if any(h["status"] == "submitted" for h in a.get("history", [])) else "hand"),
+            "by_documents": by(lambda a: "tailored" if any("tailored" in (h.get("note") or "") for h in a.get("history", [])) else "base"),
+            "by_level": by(lambda a: title_level(a.get("title") or "")),
             "note": "fewer than 10 outcomes: too early to change the ranking" if total["answered"] < 10 else
                     "compare the interview rate across fit bands: if high-fit does not beat low-fit, the ranking needs work"}
 
@@ -329,7 +363,7 @@ def main() -> None:
                 continue
             print(f"{x['date']}  {x['status']:13} {x['platform']:8} {x.get('company') or '':30.30} {x['title']:45.45} {x['url']}")
     elif a.cmd == "quota":
-        print(json.dumps(quota(a.slug, a.platform)))
+        print(json.dumps(quota(a.slug, a.platform) | attempts(a.slug, a.platform)))
     elif a.cmd == "followups":
         print(json.dumps(followups(a.slug, a.days), ensure_ascii=False, indent=2))
     elif a.cmd == "calibrate":

@@ -12,7 +12,8 @@ NAME, COUNTRY, NEEDS_LOGIN = "linkedin", "*", False
 DESCRIPTION = "LinkedIn public guest search (no login; any country)"
 KEYS = "keywords, location"
 PAGE_SIZE = 10
-DETAIL_DELAY = (1.5, 3.5)
+SEARCH_DELAY = (10.0, 20.0)                      # 429 on many searches from 2026-12-30: ask more slowly
+DETAIL_DELAY = (4.0, 8.0)
 DEFAULT_LOCATION = "Western Australia, Australia"
 
 SEARCH = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
