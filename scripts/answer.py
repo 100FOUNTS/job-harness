@@ -123,6 +123,16 @@ def in_cvs(slug: str, phrase: str) -> bool:
     return any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", text) for n in names)
 
 
+def knows_option(slug: str, option: str) -> bool:
+    """One option of a "which of the following" list: it, or one of its examples in brackets ("Data analysis tools (e.g., Excel)"),
+    is in the person's history, or it starts with something they already answered Yes to ("Microsoft Office Suite")."""
+    name = re.sub(r"\(.*?\)", "", option).strip()
+    examples = [x.strip() for m in re.findall(r"\(\s*e\.?g\.?,?\s*(.*?)\)", option, re.I) for x in m.split(",")]
+    said_yes = any(name.lower().startswith(m.lower()) for a in load_answers(slug) if str(a.get("answer", "")).lower().startswith("yes")
+                   for m in a["match"])
+    return said_yes or any(in_cvs(slug, x) for x in [name, *examples])
+
+
 def asked_skill(q: str) -> str:
     """'Do you have experience using ArcGIS?' → 'arcgis'; 'Do you have Risk Assessment experience?' → 'risk assessment'."""
     s = re.sub(r"\s+", " ", q.lower()).strip().rstrip("?. ")
@@ -340,7 +350,7 @@ def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
         ans = (pick(options, "Yes") or (accepts[0] if len(accepts) == 1 else None)) if options else "Yes"
         return {"answer": ans, "source": "rule:willingness", "confidence": "medium"}
     if WHICH.search(q):
-        named = [o for o in options if in_cvs(slug, re.sub(r"\(.*?\)", "", o))]
+        named = [o for o in options if knows_option(slug, o)]
         if named:
             return {"answer": named[0], "answers": named, "source": "rule:named-in-cv", "confidence": "medium"}
         none = pick(options, "None") if CREDENTIAL.search(q) and not a else None

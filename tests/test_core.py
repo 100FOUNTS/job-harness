@@ -307,6 +307,8 @@ class TestAnswerEngine(Base):
             self.assertIsNone(ask(q, rights)["answer"], q)
         office = ask("Which of the following Microsoft Office products are you experienced with?", ["Word", "Excel", "Access", "None of these"], "checkbox")
         self.assertEqual(office["answers"], ["Word", "Excel"])
+        tools = ["Microsoft Office Suite (e.g., Outlook, Teams)", "ERP (e.g., Pronto, SAP)", "Data analysis tools (e.g., Excel, Power BI)", "None of the above"]
+        self.assertEqual(ask("Which of the following tools/systems are you proficient in?", tools, "checkbox")["answers"], [tools[0], tools[2]])
         self.assertIsNone(ask("Which of the following First Aid accreditations do you hold?", ["Provide CPR", "None of these"], "checkbox")["answer"])
         self.assertEqual(ask("What's your expected hourly rate?", ["$10", "$40", "$50", "$100+"])["answer"], "$40")
         self.assertIsNone(ask("Where do you live?", [], "text")["answer"])
