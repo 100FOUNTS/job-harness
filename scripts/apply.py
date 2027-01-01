@@ -14,7 +14,8 @@ Otherwise the form is filled up to the review step (dry-run). LinkedIn Easy Appl
 
 Resumés: with candidates/<slug>/seek_cvs.json ({"<track>": "<file name already saved on SEEK>"}) the area's resumé is
 selected and only the tailored letter is uploaded, so the SEEK profile default never changes (an upload always becomes
-SEEK's default). A track missing from that file is left for the person. Without the file, the job's CV is uploaded.
+SEEK's default). When the person turned on adapted documents (job state <slug> tailor on) that file is ignored: the job's adapted CV is uploaded,
+and a job that is not adapted is never sent by itself. A track missing from that file is left for the person. Without the file, the job's CV is uploaded.
 """
 from __future__ import annotations
 
@@ -251,6 +252,15 @@ def track_cap(slug: str, key: str) -> str:
     return f"daily limit reached for track '{track}': {sent} of {limit} sent automatically" if sent >= limit else ""
 
 
+def not_tailored(slug: str, key: str) -> str:
+    """Why this job cannot be sent by itself when the person asked for adapted documents ('' when it can)."""
+    import tailor
+    if not tailor.required(slug):
+        return ""
+    row = next((a for a in load(slug) if a["key"] == key), None)
+    return "" if row and tailor.is_tailored(row) else "its CV and letter are not adapted to the ad yet (job tailor)"
+
+
 def can_submit(slug: str, platform: str = "seek", key: str = "") -> tuple[bool, str]:
     """Check mode, seals, method, quota and, with the job's key, its track's daily limit. The caller also checks the one-time permit."""
     if platform not in ("seek", "linkedin"):
@@ -278,6 +288,8 @@ def can_submit(slug: str, platform: str = "seek", key: str = "") -> tuple[bool, 
         return False, f"{MAX_UNCONFIRMED} attempts in a row without a confirmation on {platform}: check them before sending more"
     if key and (capped := track_cap(slug, key)):
         return False, capped
+    if key and (general := not_tailored(slug, key)):
+        return False, general
     return True, why
 
 
@@ -328,7 +340,11 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
     results = []
     jobs = [a for a in load(slug) if a["status"] == "prepared" and a["platform"] == "seek"
             and Path(a.get("cv", "")).is_file() and Path(a.get("letter", "")).is_file()]
-    saved = saved_cvs(slug)
+    import tailor
+    from jobdb import descriptions
+    from prepare import closed_by_date
+    ad_text = descriptions(slug, [a["key"] for a in jobs])
+    saved = None if tailor.required(slug) else saved_cvs(slug)      # adapted documents: this job's own CV is uploaded
     route = apply_routes(slug, [a["key"] for a in jobs])
     jobs = [a for a in jobs if route.get(a["key"]) in (None, "", "quick", "unknown")]   # employer sites: the person's
     for a in jobs:
@@ -339,6 +355,11 @@ def apply(slug: str, force_dry: bool) -> list[dict]:
             break                                          # the rest stay prepared
         if live and track_cap(slug, a["key"]):
             continue                                       # stays prepared: the person can still send it today
+        if live and not_tailored(slug, a["key"]):
+            continue                                       # stays prepared until `job tailor` adapts it
+        if (closes := closed_by_date(a.get("closes"), ad_text.get(a["key"], ""))):
+            set_status(slug, a["key"], "closed", by="script", note=f"closing date passed ({closes})")
+            continue
         job_id = a["key"].split(":", 1)[1]
         cv_choice = []
         if saved is not None:

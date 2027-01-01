@@ -101,7 +101,7 @@ class PhaseOneTests(PanelBase):
 
     def test_local_guard_and_token_for_each_action(self):
         with patch.object(apply, "login") as login:
-            for path in ("/login-seek", "/tracks-order", "/mode"):
+            for path in ("/login-seek", "/tracks-order", "/mode", "/tailor"):
                 for options in ({"token": False}, {"lan": True}, {"remote": True}, {"headers": {"X-Forwarded-For": "127.0.0.1"}}):
                     with self.subTest(path=path, options=options):
                         self.assertEqual(self.call(path, {}, **options)[0], 403)
@@ -159,6 +159,15 @@ class PhaseOneTests(PanelBase):
         passphrase.password_file().unlink()
         self.assertEqual(self.call("/mode", {"mode": "dry-run"})[0], 200)
         self.assertEqual(state.load_state("ana")["mode"], "dry-run")
+
+
+    def test_adapted_documents_switch(self):
+        import tailor
+        self.assertEqual(self.call("/tailor", {"on": "yes"})[0], 400)
+        self.assertEqual(self.call("/tailor", {"on": True})[0], 200)
+        self.assertTrue(tailor.required("ana"))
+        self.assertEqual(self.call("/tailor", {"on": False})[0], 200)
+        self.assertFalse(tailor.required("ana"))
 
     def test_release_cache_and_opt_out(self):
         with patch.dict(os.environ, {"JOB_UPDATE_CHECK": "1"}), patch.object(update_check, "MEMORY", {}), \

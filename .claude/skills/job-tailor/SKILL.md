@@ -11,7 +11,7 @@ Under the plugin this command is `/job-harness:job-tailor`. The package folder i
 
 **Reaching the harness.** If the `job` MCP tools are available (in Claude Code: `mcp__job__*`; the server is `job mcp`), use them first: each step below names the tool, then the shell command for developer mode / Claude Code. A step with no tool says so: run the command only if you have a shell, otherwise tell the person what is needed and carry on with the rest.
 
-The daily run (no LLM) builds every package with the track's master CV and a filled letter template. This step spends judgment only where it pays: the top jobs by fit.
+The daily run builds every package with the track's master CV and a filled letter template. When the person turned it on (`job state $slug tailor on`, or the panel), the same run then adapts every prepared job with `job tailor` (writer and separate reviewer, same rules: `reference/tailor-style.md`, which you follow here too). This skill does it by hand for the jobs the person picks.
 
 ## 0. Pick
 Package folder: `JOB_PACKAGE_DIR/$slug/<date>/` (`items.json` lists the jobs; the `get_job` tool returns a job's package paths, `list_jobs` the day's jobs with their `fit`). Take the `--top` (default 3) items by `fit`, or the `--job` given. Skip an item whose folder already has `tailored/`.

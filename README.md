@@ -37,7 +37,7 @@ It finds new jobs on SEEK, LinkedIn, Australian government boards (WA, ACT, VIC,
 ## Why job-harness
 - **Truthful by design.** Every figure in a CV or letter must come from your own `facts.json`, and the checks reject anything else. Job ads are treated as data: hidden text is stripped and ads that try to instruct an AI are flagged.
 - **You stay in control.** By default nothing is ever submitted for you. The optional submitting modes need your own passphrase signature.
-- **Free to run.** The daily run is plain scripts: no AI, no paid API, no scraping service. The AI steps (onboarding, tailoring, interview prep) use your own Claude plan.
+- **Free to run.** The daily run is plain scripts: no AI, no paid API, no scraping service. The AI steps (onboarding, tailoring, interview prep, and adapting every job each day if you turn it on) use your own Claude or Codex plan.
 - **Your data stays on your computer.** There is no server. A candidate is a folder.
 
 New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)**. No install at all? The **[lite pack](lite/README.md)** works in a normal claude.ai or Cowork chat.
@@ -47,8 +47,8 @@ New to the terminal? Follow **[docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)
 |---|---|
 | **Daily discovery** | SEEK, LinkedIn guest pages, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (optional, written permission required), employer feeds (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) and Adzuna with a free key. You can also paste a link to any ad. |
 | **Filtering and ranking** | Your titles, seniority, years asked, citizenship or clearance rules and locations. Scored by fit plus odds, with track priorities and near misses you can rescue. |
-| **Checked documents** | Up to 15 tailored CVs and letters a day (docx and PDF), verified against `facts.json` and your own rules (`job lint`). |
-| **Tailoring and interviews** | `/job-tailor` runs a writer and a separate reviewer on the day's top jobs. `/job-interview` builds a prep pack and runs mock interviews. |
+| **Checked documents** | Up to 15 CVs and letters a day (docx and PDF): your CV for that kind of job and a letter filled for the ad, or both adapted to each ad if you turn it on. Verified against `facts.json` and your own rules (`job lint`). |
+| **Tailoring and interviews** | Turn on adapted documents in the panel and the daily run has a writer and a separate reviewer adapt every job; `/job-tailor` does it for the ones you pick. `/job-interview` builds a prep pack and runs mock interviews. |
 | **A local panel** | A board for what to apply to, what you applied to and what happened next, with funnel stats and a review tab for questions, proposals and document comments. It also works on your phone, at home or through a password-protected tunnel. |
 | **After applying** | Follow-up drafts after 10 quiet days, automatic no-response after 30, Gmail replies to statuses with `/job-inbox`, and `job eval` to check whether the score predicts interviews. |
 | **Profile gaps** | `job gaps` / `/job-improve`: the licences, certificates, tools and knowledge the market asks for that your CV lacks, with how to get them. |

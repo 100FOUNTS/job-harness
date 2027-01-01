@@ -38,6 +38,7 @@
   job ask <slug> add|list|close ...            open questions for the candidate
   job gate request|list|verify|reject <slug> ...
   job review <slug> <approval id>              what you are about to sign
+  job tailor <slug> [--job KEY ...] [--max 15] [--engine claude|codex] [--model NAME]   adapt the CV and letter of every prepared job to its ad (writer + separate reviewer)
   job review <slug> <job key> [--engine claude|codex] [--dry]   independent review of a tailored application: a fresh read-only session of the engine, saved to tailored/review-<engine>.md
   job sign <slug> <id>                         human signature with your passphrase (local panel or terminal)
   job passphrase set|status                   set your signing passphrase in your terminal or check its status
@@ -97,7 +98,7 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "ats-boards": "ats_boards.py", "report": "report.py", "prepare": "prepare.py", "apply": "apply.py",
           "answer": "answer.py", "cleanup": "cleanup.py", "state": "state.py", "learn": "learn.py",
           "schedule": "schedule.py", "sponsors": "sponsors.py", "employers": "employers.py", "guard": "guard.py",
-          "coverage": "coverage.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py",
+          "coverage": "coverage.py", "tailor": "tailor.py", "gaps": "gaps.py", "panel": "panel.py", "suggest": "suggest.py",
           "flags": "flags.py", "followup": "followup.py", "addlink": "addlink.py", "routes": "applyroute.py",
           "profile": "candidate_profile.py", "block": "blocklist.py", "fav": "favorites.py", "inbox": "inbox.py",
           "targets": "targets_check.py", "nearmiss": "nearmiss.py", "visits": "visits.py", "agents-md": "agents_md.py",

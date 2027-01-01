@@ -70,7 +70,8 @@ def job_folder(slug: str, key: str) -> Path:
     as_path = Path(key).expanduser()
     if as_path.is_dir():
         return as_path.resolve()
-    for rec in read_json(cand_dir(slug) / "tracker.json", []) or []:
+    tracked = read_json(cand_dir(slug) / "tracker.json", {"applications": []})
+    for rec in tracked["applications"] if isinstance(tracked, dict) else tracked:
         if rec.get("key") == key:
             for field in ("cv", "letter"):
                 p = Path(rec.get(field) or "")
@@ -114,7 +115,7 @@ def inputs(slug: str, key: str, folder: Path, write: bool) -> dict[str, Path]:
         raise ReviewError(f"No ad text saved for {key} (jobs.db has no description). Save it to {ad} and run again.")
     found["ad"] = ad
     base = cand_dir(slug)
-    for name, rel in (("intake", "intake.json"), ("facts", "facts.json"), ("cover_letter_master", "docs/cover_letter.json")):
+    for name, rel in (("intake", "intake.json"), ("experience", "experience.json"), ("facts", "facts.json"), ("cover_letter_master", "docs/cover_letter.json")):
         if (base / rel).is_file():
             found[name] = base / rel
     for i, p in enumerate(sorted((base / "docs").glob("cv_*.json")), 1):

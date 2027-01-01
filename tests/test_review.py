@@ -207,6 +207,12 @@ class TestEngineChoice(Base):
         (self.cands / "ana/tracker.json").write_text(json.dumps([{"key": "seek:1", "cv": str(self.folder / "Ana_Resume.pdf")}]), encoding="utf-8")
         self.assertEqual(review.job_folder("ana", "seek:1"), self.folder)
 
+    def test_the_real_tracker_shape_is_read(self):
+        (self.pkgs / "ana/2026-12-01/items.json").unlink()
+        apps = {"applications": [{"key": "seek:0"}, {"key": "seek:1", "cv": str(self.folder / "generic/Ana_Resume.pdf")}]}
+        (self.cands / "ana/tracker.json").write_text(json.dumps(apps), encoding="utf-8")
+        self.assertEqual(review.job_folder("ana", "seek:1"), self.folder)
+
 
 class TestOldReviewStillWorks(Base):
     def test_an_approval_id_goes_to_the_gate_review(self):

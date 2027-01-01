@@ -7,6 +7,7 @@ hand edits). The narrative context lives in progress.md.
   job state <slug> stage <n> --status done|pending [--summary "..."]
   job state <slug> mode dry-run|live          (live needs a signed, intact go-live approval)
   job state <slug> limits --per-platform 5 --per-day 10 --per-week 40 --reachout-per-week 5
+  job state <slug> tailor on|off              every prepared job gets its own CV and letter, and only adapted ones are sent
   job ask <slug> add "Who issued the First Aid certificate?" --blocks 4
   job ask <slug> list
   job ask <slug> close <id> --answer "..."
@@ -87,6 +88,15 @@ def set_mode(slug: str, mode: str) -> dict[str, Any]:
     return st
 
 
+def set_tailor(slug: str, on: bool) -> dict[str, Any]:
+    """The person's choice: adapt every prepared job to its ad (scripts/tailor.py). Off by default: it uses their AI plan."""
+    st = load_state(slug)
+    st["tailor"] = on
+    event(st, "tailor", "on" if on else "off")
+    save_state(slug, st)
+    return st
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("slug")
@@ -96,6 +106,7 @@ def main() -> None:
                                                                               choices=["pending", "in-progress", "done", "blocked"])
     p.add_argument("--summary", default="")
     p = sub.add_parser("mode"); p.add_argument("mode", choices=MODES)
+    p = sub.add_parser("tailor"); p.add_argument("value", choices=["on", "off"])
     p = sub.add_parser("limits")
     for k in ("per-platform", "per-day", "per-week", "reachout-per-week"):
         p.add_argument(f"--{k}", type=int)
@@ -109,6 +120,8 @@ def main() -> None:
         set_stage(a.slug, a.n, a.status, a.summary); print(f"stage {a.n} → {a.status}")
     elif a.cmd == "mode":
         set_mode(a.slug, a.mode); print(f"mode → {a.mode}")
+    elif a.cmd == "tailor":
+        set_tailor(a.slug, a.value == "on"); print(f"tailor → {a.value}")
     elif a.cmd == "limits":
         if a.reachout_per_week is not None and not valid_reachout_limit(a.reachout_per_week):
             ap.error("--reachout-per-week must be between 1 and 20")

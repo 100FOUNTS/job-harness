@@ -445,6 +445,32 @@ def select_ranked(short, targets, slug, max_n, out, done, texts):
     return ranked, outcome
 
 
+MONTHS = "january february march april may june july august september october november december".split()
+CLOSES = re.compile(r"\b(?:applications?|advert\w*|position|vacancy|role)\b[^.\n]{0,40}?\bclos(?:e|es|ing)\b[^.\n]{0,40}?"
+                    r"(?:(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(20\d\d)|(\d{1,2})/(\d{1,2})/(20\d\d))"
+                    r"|\bclosing date\b[^.\n]{0,25}?(?:(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(20\d\d)|(\d{1,2})/(\d{1,2})/(20\d\d))", re.I)
+
+
+def closing_date(text: str) -> str:
+    """The closing date the ad's own text gives, as YYYY-MM-DD ('' when it gives none with its year)."""
+    m = CLOSES.search(text or "")
+    if not m:
+        return ""
+    day, month, year = next((g for g in (m.groups()[i:i + 3] for i in range(0, 12, 3)) if g[0]))
+    number = int(month) if month.isdigit() else next((i for i, name in enumerate(MONTHS, 1) if name.startswith(month.lower()[:3])), 0)
+    try:
+        return date(int(year), number, int(day)).isoformat()
+    except ValueError:
+        return ""
+
+
+def closed_by_date(closes: str | None, text: str = "") -> str:
+    """The closing date, when it has already passed; '' otherwise. The board's own date wins over the ad's text."""
+    d = str(closes or "")[:10]
+    d = d if re.fullmatch(r"\d{4}-\d\d-\d\d", d) else closing_date(text)
+    return d if d and d < today() else ""
+
+
 def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool = False) -> list[dict[str, Any]]:
     import methods
     from sources import ntgov, seek
@@ -479,7 +505,7 @@ def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool 
             gumtree.remember(j["id"], j["url"])
         state, closes = alive(j["key"])
         time.sleep(random.uniform(1.0, 2.0))
-        if state is False:
+        if state is False or closed_by_date(closes or j.get("closes"), j.get("description", "")):
             outcome[j["key"]] = (sc[0], "ad closed")
         else:
             live.append((sc, j | ({"closes": closes} if closes else {})))

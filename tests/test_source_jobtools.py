@@ -2,6 +2,7 @@
 import io
 import re
 import urllib.request
+from datetime import datetime
 from email.message import Message
 from urllib.response import addinfourl
 import sys
@@ -15,6 +16,8 @@ sys.path.insert(0, str(ROOT.parent / "scripts"))
 
 from applyroute import klass  # noqa: E402
 from sources import jobtools  # noqa: E402
+
+datetime.strptime("1 Jan 2027", "%d %b %Y")       # fills the month-name cache before a test replaces time.strftime
 
 
 def fixture(board, kind):
