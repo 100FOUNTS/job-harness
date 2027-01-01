@@ -1,7 +1,7 @@
-"""Daily runner in prepare mode: scripts only (no LLM, no browser). Works on macOS, Windows and Linux.
+"""Daily runner in prepare mode: scripts only (no browser; the only step that may use an LLM is `tailor`, when the person asked for it). Works on macOS, Windows and Linux.
 
   python scripts/run_prepare.py <slug> [--env JOB_X=value ...]
-  discover → triage → prepare (top jobs, documents, package) → apply (modes easy/full) → sweep → stale → follow-up drafts → cleanup → report + notification.
+  discover → triage → prepare (top jobs, documents, package) → tailor (when the person turned it on) → apply (modes easy/full) → sweep → stale → follow-up drafts → cleanup → report + notification.
 A step that fails is logged and the run continues. A STOP file (repo or candidate) turns the run off; one run at a time per candidate.
 Everything goes to candidates/<slug>/logs/<date>.log.
 """
@@ -107,11 +107,20 @@ def mode_of(slug: str) -> str:
         return ""
 
 
+def tailoring_required(slug: str) -> bool:
+    try:
+        return read_json(cand_dir(slug) / "state.json", {}).get("tailor") is True
+    except (ValueError, OSError, AttributeError, SystemExit):
+        return False
+
+
 def prepare(slug: str, out: TextIO) -> None:
     step(out, "backup", py("backup", "run"))       # before anything writes: a snapshot to go back to (job backup)
     step(out, "discover", py("discover", slug))
     step(out, "triage", py("triage", slug, "--max", "40"))
     step(out, "prepare", py("prepare", slug, "--max", setting("JOB_PREPARE_MAX", "15") or "15"))
+    if tailoring_required(slug):                  # the person turned it on: every job gets its own CV and letter
+        step(out, "tailor", py("tailor", slug, "--max", setting("JOB_TAILOR_MAX", "15") or "15"))
     if mode_of(slug) in ("easy", "full"):
         step(out, "apply", py("apply", slug))
     step(out, "sweep", py("tracker", slug, "sweep"))

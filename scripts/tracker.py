@@ -137,6 +137,23 @@ def set_followup(slug: str, key: str, draft: str) -> dict[str, Any]:
     raise SystemExit(f"{key} not tracked")
 
 
+def set_tailored(slug: str, key: str, result: dict[str, Any] | None, why: str = "") -> dict[str, Any]:
+    """The documents of this job were adapted to its ad (`result` of scripts/tailor.py), or why they were not."""
+    apps = load(slug)
+    for a in apps:
+        if a["key"] == key:
+            if result:
+                a["tailored"] = {"date": today(), "before": result["before"], "after": result["after"]}
+                a.pop("tailor_failed", None)
+                if a["status"] == "prepared":
+                    _record_status(a, "prepared", "script", cv=result["cv"], letter=result["letter"], note="tailored (writer + reviewer)")
+            else:
+                a["tailor_failed"] = {"date": today(), "why": why[:500], "tries": (a.get("tailor_failed") or {}).get("tries", 0) + 1}
+            save(slug, apps)
+            return a
+    raise SystemExit(f"{key} not tracked")
+
+
 def record_dispatch(slug: str, key: str, by: str = "script") -> dict[str, Any]:
     """The send click is about to happen (or just did). Written BEFORE the outcome is known, and never removed:
     it is the record of every attempt. It uses the limits only while the result is unknown or once it is confirmed."""

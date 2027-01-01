@@ -133,8 +133,9 @@ def vocabulary(slug: str, track_id: str | None = None) -> list[tuple[str, str]]:
 
 
 def profile_text(slug: str) -> str:
-    """intake.json (skills, coursework, experience), normalised: what the person has even when the CV does not say it."""
-    return _norm(json.dumps(read_json(cand_dir(slug) / "intake.json"), ensure_ascii=False))
+    """intake.json (skills, coursework, experience) and the experience bank, normalised: what the person has even when the CV does not say it."""
+    base = cand_dir(slug)
+    return _norm(json.dumps([read_json(base / "intake.json"), read_json(base / "experience.json", {})], ensure_ascii=False))
 
 
 def status_of(term: str | Term, cv: str, profile: str) -> str:

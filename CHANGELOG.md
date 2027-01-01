@@ -6,6 +6,22 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-02
+
+### Added
+- **Documents adapted to every ad (optional, off by default).** `job state <slug> tailor on`, or the panel (Profile → Application settings). The daily run then adapts the CV and letter of each prepared job with a writer and a separate reviewer that have no tools, on the person's own Claude or Codex plan. Roles, employers, dates, education and figures always come from the master CV. A draft is refused when it claims a licence, certificate or program the person does not have, names a program the ad does not ask for, runs over the page limit or lowers the keyword match; the general documents then stay. `job tailor <slug>` runs it by hand.
+- With it on, a job that is not adapted is never sent on its own (SEEK Quick Apply and LinkedIn Easy Apply), and SEEK gets the CV of the job's folder instead of the general one in `seek_cvs.json`.
+- `candidates/<slug>/experience.json`, the experience bank: what the person did, used or knows, with where and for how long. Coverage, adapted documents and form answers read it.
+- The panel shows the keyword match before and after adapting, and why a job kept its general documents.
+- Starting questions for the answers most forms ask (type of employment, car, manual licence, first aid, White Card, referees, privacy policy), and plain explanations of Australian terms during onboarding.
+
+### Changed
+- An ad whose own text gives a closing date that has passed is not prepared, adapted or sent.
+- Form answers recognise more names for the same work (toolbox talks and pre-starts, JSA and SWMS, inductions, contractors), and that a named program is an example of a kind (SAP is an ERP), never the other way round. "Years of experience" in one activity uses the years given in the experience bank.
+
+### Fixed
+- `job review <slug> <key>` stopped with an error on every real tracker.
+
 ## [0.16.6] - 2027-01-02
 
 ### Changed

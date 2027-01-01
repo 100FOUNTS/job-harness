@@ -517,7 +517,8 @@ def data(slug: str) -> dict[str, Any]:
                      "sent": sent, "since": since_of(a, sent), "closes": closes_of(a, it), "sponsor": n.get("sponsor", ""),
                      "match": c["match_pct"] if c else None, "gaps": (c or {}).get("gaps", [])[:3],
                      "have_it": (c or {}).get("have_it", [])[:3],
-                     "tailored": any("tailored" in (h.get("note") or "") for h in a["history"]),
+                     "tailored": any((h.get("note") or "").startswith("tailored") for h in a["history"]),
+                     "match_before": (a.get("tailored") or {}).get("before"), "tailor_failed": (a.get("tailor_failed") or {}).get("why", ""),
                      "has_folder": job_dir(slug, a, it) is not None, "notes": bool(a.get("notes")),
                      "red_flags": red_flags_of(a), "follow_up": follow_up_due(a), "draft": draft_file(slug, a) is not None,
                      "new": a["date"] == today, **sponsor_of(a.get("company") or ""), **route_of(ad)})
@@ -1137,7 +1138,7 @@ def visits_post(path: str, slug: str, body: dict[str, Any]) -> dict[str, Any]:
     return visits.set_address(slug, company, city, address)
 
 
-LOCAL_ACTIONS = ("/request-risk", "/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/proposal-approve", "/agent-mode")
+LOCAL_ACTIONS = ("/request-risk", "/sign", "/reject", "/login-seek", "/tracks-order", "/mode", "/tailor", "/proposal-approve", "/agent-mode")
 REVIEW_GETS = ("/api/review", "/api/proposal", "/api/document", "/api/ai", "/api/guide", "/doc")
 REVIEW_POSTS = ("/comment", "/comment-resolve", "/proposal-approve", "/proposal-changes", "/answer", "/ai-app", "/agent-mode")
 CHECKS_LOCK = threading.Lock()
@@ -1207,7 +1208,7 @@ def sending_settings(slug: str) -> dict[str, Any]:
     ids = track_ids(targets)
     priority = targets.get("priority")
     ordered = [i for i in priority if i in ids] if isinstance(priority, list) else []
-    return {"mode": load_state(slug)["mode"], "go_live": valid, "go_live_reason": "" if valid else reason,
+    return {"mode": load_state(slug)["mode"], "tailor": load_state(slug).get("tailor") is True, "go_live": valid, "go_live_reason": "" if valid else reason,
             "tracks": list(dict.fromkeys(ordered + ids)), "track_seal": reason if sealed else "",
             "questions": pending_questions(slug)}
 
@@ -1297,6 +1298,15 @@ def set_panel_mode(slug: str, body: dict[str, Any]) -> dict[str, Any]:
             return {"ok": False, "reason": "go-live", "error": reason}
         require_passphrase(body)
     set_mode(slug, mode)
+    return {"ok": True}
+
+
+def set_panel_tailor(slug: str, body: dict[str, Any]) -> dict[str, Any]:
+    from state import set_tailor
+
+    if not isinstance(body.get("on"), bool):
+        raise BadInput("Choose on or off.")
+    set_tailor(slug, body["on"])
     return {"ok": True}
 
 
@@ -1683,9 +1693,9 @@ class Handler(BaseHTTPRequestHandler):
                 import apply
                 apply.login(slug, "seek")
                 return self.json({"ok": True})
-            if self.path in ("/tracks-order", "/mode"):
+            if self.path in ("/tracks-order", "/mode", "/tailor"):
                 with WRITE:
-                    result = (save_track_order if self.path == "/tracks-order" else set_panel_mode)(slug, body)
+                    result = {"/tracks-order": save_track_order, "/mode": set_panel_mode, "/tailor": set_panel_tailor}[self.path](slug, body)
                 return self.json(result, 200 if result["ok"] else 409)
             if self.path in REVIEW_POSTS:
                 with WRITE:

@@ -40,6 +40,16 @@ SAME_WORK = [
     ("environmental monitoring", "air quality monitoring", "environmental sampling", "water quality monitoring"),
     ("technical writing", "technical documentation", "technical specifications", "technical reports"),
     ("environmental auditing", "environmental audits", "environmental audit"),
+    ("toolbox talks", "toolbox talk", "toolbox meetings", "pre-starts", "pre-start meetings", "prestart meetings", "safety talks"),
+    ("site inductions", "safety inductions", "inductions", "induction"),
+    ("swms", "safe work method statements", "jsa", "job safety analysis", "jha", "job hazard analysis"),
+    ("contractor management", "contractor coordination", "managing contractors", "supervising contractors"),
+]
+# One way only: whoever used SAP has used an ERP, but an ERP is not SAP. Asking for the kind accepts any example of it.
+KIND_OF = [
+    (("erp", "enterprise resource planning"), ("erp", "sap", "jd edwards", "oracle e-business", "technologyone", "dynamics 365")),
+    (("crm", "customer relationship management"), ("crm", "salesforce", "hubspot", "zoho", "dynamics 365")),
+    (("incident investigation", "incident investigations", "root cause analysis"), ("icam", "incident investigation", "incident investigations", "root cause analysis", "taproot")),
 ]
 LOOSE_WORDS = {"methods", "method", "techniques", "programs", "systems", "and", "of", "e.g", "work"}
 HARMLESS = re.compile(r"\bprefer(red)?\b|\bmotivates?\b", re.I)
@@ -106,6 +116,7 @@ def history_text(slug: str) -> str:
     base = cand_dir(slug)
     docs = [read_json(p, {}) for pat in ("cv_*.json", "cover_letter*.json") for p in sorted((base / "docs").glob(pat))]
     docs.append(read_json(base / "intake.json", {}).get("story_bank", []))
+    docs.append([i for i in read_json(base / "experience.json", {}).get("items", []) if i.get("level") == "did"])   # studied is not done
     return json.dumps(docs, ensure_ascii=False).lower()
 
 
@@ -120,6 +131,11 @@ def in_cvs(slug: str, phrase: str) -> bool:
             rest = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", " ", phrase)
             if rest != phrase and set(rest.split()) <= LOOSE_WORDS:      # "gis for the gas industry" asks for more than GIS
                 names += group
+    for asked, examples in KIND_OF:
+        for name in asked:
+            rest = re.sub(r"(?<!\w)" + re.escape(name) + r"(?!\w)", " ", phrase)
+            if rest != phrase and set(rest.split()) <= LOOSE_WORDS | {"software", "system", "a", "an"}:
+                names += examples
     text = history_text(slug)
     return any(re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", text) for n in names)
 
@@ -139,7 +155,7 @@ def asked_skill(q: str) -> str:
     s = re.sub(r"\s+", " ", q.lower()).strip().rstrip("?. ")
     s = re.sub(r"^.*?\b(?:do you have|do you possess|are you (?:familiar|experienced|proficient|competent)|have you \w+)\b", "", s).strip()
     s = re.sub(r"^(?:in )?a role which requires (?:a )?", "", s)
-    s = re.sub(r"^(?:(?:any|an|a|the|previous|prior|sound|current|experience|understanding|knowledge|using|with|in|of|performing) )+", "", s)
+    s = re.sub(r"^(?:(?:any|an|a|the|previous|prior|sound|current|experience|understanding|knowledge|using|with|in|of|performing|conducting|delivering|preparing|undertaking) )+", "", s)
     return re.sub(r" (?:experience|software|skills)$", "", s).strip()
 
 
@@ -166,6 +182,16 @@ def experience_years(slug: str, keyword: str = "") -> float:
         (m2, y2) = m[1] if len(m) > 1 else (date.today().strftime("%b"), str(date.today().year))
         months += (int(y2) - int(y1)) * 12 + mon[m2.lower()] - mon[m1.lower()] + 1
     return round(months / 12, 1)
+
+
+def bank_years(slug: str, keyword: str) -> float | None:
+    """Years the person gave for one skill in experience.json ({"term": "internal audits", "years": 1}), or None."""
+    asked = keyword.strip().lower()
+    for i in read_json(cand_dir(slug) / "experience.json", {}).get("items", []):
+        term = str(i.get("term", "")).lower()
+        if i.get("level") == "did" and isinstance(i.get("years"), (int, float)) and term and (term in asked or asked in term):
+            return float(i["years"])
+    return None
 
 
 def closest_option(options: list[str], target: float) -> str | None:
@@ -301,8 +327,12 @@ def decide(slug: str, q: str, typ: str, options: list[str]) -> dict[str, Any]:
             ans = to_option(a.get("answer"), options, a.get("option_prefer"))
             if ans is not None:
                 return {"answer": ans, "source": "answers.json", "confidence": "approved"}
-        kw =re.search(r"(?:as an?|in|with|of) ([a-z][a-z /&-]{2,40}?)(?:\?|$| role| position| work)", q.lower())
+        kw = re.search(r"(?:as an?|in|with|of|using|conducting|delivering|preparing|performing|managing|leading|undertaking|doing) ([a-z][a-z /&-]{2,40}?)(?:\?|$| role| position| work)", q.lower())
         yrs = experience_years(slug, kw.group(1) if kw else "")
+        known = bank_years(slug, kw.group(1)) if kw else None
+        if known is not None:                 # the person said how long they did this one thing
+            ans = (floor_option(options, known) or pick(options, "Less than 1")) if options else str(int(known))
+            return {"answer": ans, "source": f"rule:years-from-experience-bank ({known})", "confidence": "medium"}
         src = f"rule:years-from-cv ({yrs})"
         if yrs < 1 and kw and experience_years(slug) >= 1:
             if not related_in_cvs(slug, kw.group(1)):

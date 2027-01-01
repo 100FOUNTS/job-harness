@@ -762,7 +762,7 @@ const TR = {
   "sort.label": ["Sort by", "Ordenar por"], "sort.priority": ["Priority", "Prioridad"], "sort.best": ["Best score", "Mejor puntaje"], "sort.ads": ["Most ads", "Más avisos"],
   "sort.small": ["Small, hiring first", "Pequeñas, primero las que contratan"], "sort.name": ["Name (A–Z)", "Nombre (A–Z)"],
 
-  "tag.agency": ["Agency", "Agencia"], "tag.tailored": ["Tailored", "Personalizada"], "tag.notes": ["Has notes", "Con notas"], "tag.new": ["New", "Nueva"], "tag.followup": ["Follow up", "Seguimiento"],
+  "tag.agency": ["Agency", "Agencia"], "tag.tailored": ["Tailored", "Personalizada"], "tag.general": ["General CV", "CV general"], "card.before": ["was {n}%", "antes {n}%"], "tag.notes": ["Has notes", "Con notas"], "tag.new": ["New", "Nueva"], "tag.followup": ["Follow up", "Seguimiento"],
   "flag.aria.one": ["{n} red flag", "{n} señal de alerta"], "flag.aria.other": ["{n} red flags", "{n} señales de alerta"],
   "tag.quick": ["Portal form", "Formulario del portal"], "tag.quick.tip": ["Apply on SEEK, LinkedIn Easy Apply or Indeed Apply.", "Se postula en SEEK, LinkedIn Easy Apply o Indeed Apply."],
   "tag.open": ["Public form", "Formulario público"], "tag.open.tip": ["The employer's own public form, usually with no account.", "El formulario público del empleador, normalmente sin cuenta."],
@@ -1026,6 +1026,9 @@ const TR = {
   "phase.seal": ["Changing track order pauses sending until you sign go-live again.", "Cambiar el orden pausa los envíos hasta que vuelvas a firmar go-live."],
   "phase.resign": ["Renew and sign go-live with this passphrase", "Renovar y firmar go-live con esta frase de contraseña"],
   "phase.save.tracks": ["Save track order", "Guardar el orden"],
+  "phase.tailor": ["Documents adapted to each ad", "Documentos adaptados a cada aviso"],
+  "phase.tailor.help": ["Your AI plan writes a CV and a letter for every prepared job and reviews them. Only adapted jobs are sent on their own, and SEEK gets that job's CV. It uses more of your plan each day.", "Tu plan de IA escribe y revisa un CV y una carta para cada oferta preparada. Solo las adaptadas se envían solas, y SEEK recibe el CV de esa oferta. Gasta más de tu plan cada día."],
+  "phase.tailor.on": ["Adapt every job", "Adaptar todas las ofertas"],
   "phase.mode": ["Application mode", "Modo de postulación"],
   "phase.dry-run": ["Prepare only", "Solo preparar"],
   "phase.prepare": ["Prepare only", "Solo preparar"],
@@ -1702,12 +1705,12 @@ function card(a) {
   const d = daysTo(a.closes), soon = a.col === "todo" && d != null && d >= 0 && d <= 3;
   const tags = [`<span class="tag">${esc(platName(a.platform))}</span>`, a.track ? `<span class="tag">${esc(a.track)}</span>` : "",
     a.indeed_ready ? `<span class="tag on">${esc(t("tag.indeed-ready"))}</span>` : "",
-    a.col === "todo" ? applyTag(a) : "", a.tailored ? `<span class="tag on">${esc(t("tag.tailored"))}</span>` : "", a.notes ? `<span class="tag">${esc(t("tag.notes"))}</span>` : "", a.new ? `<span class="tag on">${esc(t("tag.new"))}</span>` : "",
+    a.col === "todo" ? applyTag(a) : "", a.tailored ? `<span class="tag on">${esc(t("tag.tailored"))}</span>` : a.tailor_failed ? `<span class="tag" title="${esc(a.tailor_failed)}">${esc(t("tag.general"))}</span>` : "", a.notes ? `<span class="tag">${esc(t("tag.notes"))}</span>` : "", a.new ? `<span class="tag on">${esc(t("tag.new"))}</span>` : "",
     a.red_flags?.length ? `<span class="tag flag" title="${esc(a.red_flags.join("\n"))}" aria-label="${esc(tn("flag.aria", a.red_flags.length) + ": " + a.red_flags.join("; "))}">⚠ ${a.red_flags.length}</span>` : "",
     a.follow_up ? `<span class="tag late">${esc(t("tag.followup"))}</span>` : ""].join("");
   let body = "";
   if (a.col === "todo") {
-    if (a.match != null) body += `<div class="meter"><div class="row"><span>${esc(t("card.keywords"))}</span><b class="num">${a.match}%</b></div><div class="bar"><i style="width:${a.match}%"></i></div>`
+    if (a.match != null) body += `<div class="meter"><div class="row"><span>${esc(t("card.keywords"))}</span><b class="num">${a.match}%${a.match_before != null && a.match_before !== a.match ? ` <small>(${esc(t("card.before", {n: a.match_before}))})</small>` : ""}</b></div><div class="bar"><i style="width:${a.match}%"></i></div>`
       + (a.gaps.length ? `<span class="gapline">${esc(t("card.missing", {x: a.gaps.join(", ")}))}</span>` : "") + `</div>`;
     if (a.closes) body += `<div class="when ${soon ? "urgent" : ""}">${soon ? icon.clock : icon.cal}${esc(d < 0 ? t("card.closed", {d: fmt(a.closes)}) : d === 0 ? t("card.closes.today") : soon ? tn("card.closes.in", d) : t("card.closes.on", {d: fmt(a.closes), n: nf(d)}))}</div>`;
   } else if (a.col === "sent" && a.sent) {
@@ -2423,7 +2426,7 @@ document.addEventListener("submit", async e => {
 });
 
 function sendingSection(P, A) {
-  const {tracks, track_seal, mode, go_live, go_live_reason, questions} = P;
+  const {tailor, tracks, track_seal, mode, go_live, go_live_reason, questions} = P;
   const pass = `<label class="field">${esc(t("appr.passphrase"))}
     <input name="passphrase" type="password" autocomplete="current-password"></label>`;
   const order = `<ol id="track-order">${tracks.map(id => `<li data-track-id="${esc(id)}" draggable="${A.can_decide && A.passphrase_set}">
@@ -2443,6 +2446,12 @@ function sendingSection(P, A) {
     ${A.can_decide ? `<button class="btn" type="button" data-phase-action="login-seek">${esc(t("phase.fix.login-seek"))}</button>` : `<p>${esc(t("appr.local"))}</p>`}
     ${A.can_decide && !A.passphrase_set ? `<p>${esc(t("appr.setup"))}</p>` : ""}
     ${trackEditor}
+    <form data-panel-setting="tailor"><h3>${esc(t("phase.tailor"))}</h3>
+      <fieldset ${A.can_decide ? "" : "disabled"}>
+        <p>${esc(t("phase.tailor.help"))}</p>
+        <label><input name="on" type="checkbox" ${tailor ? "checked" : ""}> ${esc(t("phase.tailor.on"))}</label>
+        <button class="btn" type="submit">${esc(t("phase.save.mode"))}</button>
+      </fieldset><p role="status"></p></form>
     <form data-panel-setting="mode"><h3>${esc(t("phase.mode"))}</h3>
       <p>${esc(t("phase.current", {mode: modeText}))}</p>
       ${!go_live ? `<p>${esc(t("phase.go-live", {reason: go_live_reason}))}</p>` : ""}
@@ -2514,12 +2523,12 @@ document.addEventListener("submit", async e => {
   if (!kind) return;
   e.preventDefault();
   const slug = D.slug, fields = form.elements;
-  const body = kind === "mode" ? {mode: fields.mode.value} : {
+  const body = kind === "tailor" ? {on: fields.on.checked} : kind === "mode" ? {mode: fields.mode.value} : {
     order: [...form.querySelectorAll("[data-track-id]")].map(row => row.dataset.trackId),
     track_seal: form.dataset.seal, resign_go_live: fields.resign.checked
   };
-  if (kind !== "mode" || body.mode === "easy") body.passphrase = fields.passphrase.value;
-  fields.passphrase.value = "";
+  if (kind === "tracks-order" || body.mode === "easy") body.passphrase = fields.passphrase.value;
+  if (fields.passphrase) fields.passphrase.value = "";
   const button = form.querySelector('button[type="submit"]');
   const message = form.querySelector("[role=status]");
   button.disabled = true;

@@ -38,7 +38,7 @@ Busca ofertas nuevas en SEEK, LinkedIn, portales públicos australianos (WA, ACT
 ## Por qué job-harness
 - **Honesto por diseño.** Cada cifra de un CV o carta tiene que salir de tu propio `facts.json`, y las revisiones rechazan cualquier otra. Los avisos se tratan como datos: se les quita el texto oculto y se marcan los que intentan dar instrucciones a una IA.
 - **Tú decides.** Por defecto nunca se envía nada por ti. Los modos opcionales que envían necesitan tu firma con tu frase secreta.
-- **Gratis de usar.** La corrida diaria son scripts: sin IA, sin APIs de pago, sin servicios de scraping. Los pasos con IA (configuración inicial, adaptación de documentos, preparación de entrevistas) usan tu propio plan de Claude.
+- **Gratis de usar.** La corrida diaria son scripts: sin IA, sin APIs de pago, sin servicios de scraping. Los pasos con IA (configuración inicial, preparación de entrevistas y adaptar cada oferta todos los días, si lo activas) usan tu propio plan de Claude o Codex.
 - **Tus datos quedan en tu computador.** No hay servidor. Un candidato es una carpeta.
 
 ¿Sin terminal? Sigue el **[paso a paso](../GETTING-STARTED.md)** (en inglés). ¿No quieres instalar nada? La **[versión lite](../../lite/README.md)** funciona en un chat normal de claude.ai o Cowork.
@@ -48,8 +48,8 @@ Busca ofertas nuevas en SEEK, LinkedIn, portales públicos australianos (WA, ACT
 |---|---|
 | **Búsqueda diaria** | SEEK, páginas públicas de LinkedIn, WA Government Jobs, ACT Government Jobs (RSS), Careers Vic, Queensland SmartJobs, I WORK FOR SA, NT Government Jobs, APSJobs, EthicalJobs, Gumtree Jobs (opcional, requiere permiso escrito), feeds de empresas (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, PageUp, Dayforce) y Adzuna con una clave gratuita. También puedes pegar el link de cualquier aviso. |
 | **Filtro y ranking** | Tus títulos, nivel, años pedidos, reglas de ciudadanía o habilitación y lugares. Puntaje por calce más probabilidad, con prioridades por línea y ofertas que casi calzaron para rescatar. |
-| **Documentos revisados** | Hasta 15 CV y cartas adaptados al día (docx y PDF), verificados contra `facts.json` y tus propias reglas (`job lint`). |
-| **Adaptación y entrevistas** | `/job-tailor` usa un redactor y un revisor independiente para las mejores ofertas del día. `/job-interview` arma la preparación y hace entrevistas de práctica. |
+| **Documentos revisados** | Hasta 15 CV y cartas al día (docx y PDF): tu CV para ese tipo de trabajo y una carta llenada para el aviso, o ambos adaptados a cada aviso si lo activas. Verificados contra `facts.json` y tus propias reglas (`job lint`). |
+| **Adaptación y entrevistas** | Activa los documentos adaptados en el panel y la corrida diaria adapta cada oferta con un redactor y un revisor independiente; `/job-tailor` lo hace para las que elijas. `/job-interview` arma la preparación y hace entrevistas de práctica. |
 | **Un panel local** | Un tablero con lo que tienes por postular, lo que postulaste y qué pasó después, con estadísticas y una pestaña para revisar preguntas, propuestas y comentarios en documentos. También funciona en el celular, en casa o por un túnel con contraseña. |
 | **Después de postular** | Borradores de seguimiento a los 10 días sin noticias, "sin respuesta" automático a los 30, respuestas de Gmail a estados con `/job-inbox`, y `job eval` para ver si el puntaje predice entrevistas. |
 | **Vacíos del perfil** | `job gaps` / `/job-improve`: las licencias, certificados, herramientas y conocimientos que pide el mercado y tu CV no muestra, y cómo conseguirlos. |

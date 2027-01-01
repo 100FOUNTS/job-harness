@@ -1,21 +1,248 @@
 {
   "_note": "Answers for common application questions. match = words that identify the question. Anything not covered here → manual-review, never guessed.",
   "answers": [
-    {"match": ["right to work", "legally entitled", "authorised to work", "authorized to work", "work rights"], "answer": null, "sensitive": true},
-    {"match": ["require sponsorship", "need sponsorship", "visa sponsorship"], "answer": null, "sensitive": true, "_note": "now vs future: see intake.sensitive_only_if_asked"},
-    {"match": ["visa", "subclass"], "answer": null, "sensitive": true},
-    {"match": ["salary", "remuneration", "expected pay"], "answer": null},
-    {"match": ["notice period", "start date", "available to start", "availability"], "answer": null},
-    {"match": ["years of experience", "how many years"], "answer": null},
-    {"match": ["driver", "licence", "license"], "answer": null},
-    {"match": ["police", "criminal record check"], "answer": null},
-    {"match": ["drug", "alcohol", "medical"], "answer": null},
-    {"match": ["relocate", "relocation"], "answer": null},
-    {"match": ["fifo", "fly-in", "dido", "roster"], "answer": null},
-    {"match": ["travel", "fieldwork", "field work"], "answer": null},
-    {"match": ["gender"], "answer": null},
-    {"match": ["aboriginal", "torres strait"], "answer": null},
-    {"match": ["disability"], "answer": null},
-    {"match": ["how did you hear", "where did you find"], "answer": "the platform where the job was found"}
+    {
+      "match": [
+        "right to work",
+        "legally entitled",
+        "authorised to work",
+        "authorized to work",
+        "work rights"
+      ],
+      "answer": null,
+      "sensitive": true
+    },
+    {
+      "match": [
+        "require sponsorship",
+        "need sponsorship",
+        "visa sponsorship"
+      ],
+      "answer": null,
+      "sensitive": true,
+      "_note": "now vs future: see intake.sensitive_only_if_asked"
+    },
+    {
+      "match": [
+        "visa",
+        "subclass"
+      ],
+      "answer": null,
+      "sensitive": true
+    },
+    {
+      "match": [
+        "salary",
+        "remuneration",
+        "expected pay"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "notice period",
+        "start date",
+        "available to start",
+        "availability"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "years of experience",
+        "how many years"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "driver",
+        "licence",
+        "license"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "police",
+        "criminal record check"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "drug",
+        "alcohol",
+        "medical"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "relocate",
+        "relocation"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "fifo",
+        "fly-in",
+        "dido",
+        "roster"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "travel",
+        "fieldwork",
+        "field work"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "gender"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "aboriginal",
+        "torres strait"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "disability"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "type of employment",
+        "preferred work type",
+        "employment type are you"
+      ],
+      "answer": null,
+      "_note": "permanent, fixed-term contract or casual, and full time or part time. In Australia 'contract' means a job with an end date"
+    },
+    {
+      "match": [
+        "access to a car",
+        "own a car",
+        "reliable vehicle",
+        "own transport"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "manual vehicle",
+        "manual licence",
+        "manual car"
+      ],
+      "answer": null,
+      "_note": "can you drive a manual car?"
+    },
+    {
+      "match": [
+        "current australian driver",
+        "australian driver's licence",
+        "australian drivers licence"
+      ],
+      "answer": null,
+      "_note": "only Yes if the licence was issued in Australia; an overseas licence is a No here"
+    },
+    {
+      "match": [
+        "first aid"
+      ],
+      "answer": null,
+      "_note": "is the certificate current, and who issued it?"
+    },
+    {
+      "match": [
+        "white card",
+        "construction induction"
+      ],
+      "answer": null,
+      "_note": "the general construction induction card: a one-day course, asked for on every building site"
+    },
+    {
+      "match": [
+        "working with children"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "highest qualification",
+        "education level"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "language proficiency",
+        "level of english"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "where do you live",
+        "where do you reside",
+        "suburb do you live"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "preferred name"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "referee"
+      ],
+      "answer": null,
+      "_note": "referees: two people, at least one from work, who agreed to be called"
+    },
+    {
+      "match": [
+        "government sector",
+        "public sector"
+      ],
+      "answer": null,
+      "_note": "have you worked for a government?"
+    },
+    {
+      "match": [
+        "microsoft office",
+        "microsoft word",
+        "microsoft excel"
+      ],
+      "answer": null
+    },
+    {
+      "match": [
+        "agree to the privacy policy",
+        "accept the privacy policy",
+        "agree to the privacy statement"
+      ],
+      "answer": null,
+      "_note": "may the harness accept an employer's privacy policy when you apply? It never accepts marketing"
+    },
+    {
+      "match": [
+        "how did you hear",
+        "where did you find"
+      ],
+      "answer": "the platform where the job was found"
+    }
   ]
 }
