@@ -139,6 +139,12 @@ class TestTailor(Base):
         self.assertIn("SAP, a program this ad does not ask for", asked[1])        # the writer corrects itself once
         self.assertNotIn("SAP", json.dumps(read_json(self.folder / "tailored/cv.json")))
 
+    def test_office_is_not_an_exception_for_every_microsoft_program(self):
+        save_json(self.base / "experience.json", {"items": [{"term": t, "level": "did", "kind": "tool"} for t in ("Microsoft Project", "Microsoft Office")]})
+        office, project = (draft(summary=f"Engineer with experience in toolbox talks and {t}.") for t in ("Microsoft Office", "Microsoft Project"))
+        rows, asked = self.run_it([project, office, {"edits": []}])
+        self.assertTrue(rows[0]["ok"], rows); self.assertIn("Microsoft Project, a program", asked[1])
+
     def test_a_program_the_ad_asks_for_stays(self):
         sap = draft(skills=[["Safety", "toolbox talks"], ["Audits", "internal audits"], ["Software", "Excel, SAP"]])
         self.assertTrue(self.run_it([sap, {"edits": []}], ad=AD + " You have used SAP.")[0][0]["ok"])

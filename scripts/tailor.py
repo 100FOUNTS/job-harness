@@ -50,7 +50,7 @@ TIMEOUT = 10 * 60
 MAX_TRIES = 3
 HARD = {"licence", "certificate", "check", "membership", "tool"}     # never deduced: the person has it or not
 LETTER_PARTS = ("purpose", "why_company", "technical", "australia", "closing")
-GENERAL = re.compile(r"\b(crm|erp|gis)\b|customer relationship|systems?$|microsoft|office", re.I)     # a kind of program, or what everybody uses
+GENERAL = re.compile(r"\b(crm|erp|gis)\b|customer relationship|systems?$|microsoft (?:office|365|excel|word|outlook|powerpoint)|^excel", re.I)     # a kind of program, or what everybody uses
 ADMITS = re.compile(r"\b(I (?:do not|don't|have not|haven't) (?:yet )?(?:have|hold|worked|got)|not yet (?:hold|worked)|I lack|although I (?:have no|lack))\b", re.I)
 
 
