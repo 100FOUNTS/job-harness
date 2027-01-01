@@ -6,6 +6,18 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.4] - 2027-01-02
+
+### Fixed
+- The answer engine no longer invents a "No" or picks the first option. A skill or experience named in the person's CVs, letters or story bank, also under another usual name, is answered Yes; one that is not is left for the person, and the form stops. Self-ratings of soft skills take a good level. "No" stays for licences, tickets and certificates that are not in the profile.
+- Questions worded as "working rights" or "rights to work" count as sensitive: they are only answered from `answers.json`.
+- An acknowledgement ("I understand this is part of the recruitment process") is accepted as a yes, and hourly pay questions use the person's own expected salary.
+
+- A form that asks the same question again no longer adds repeated rows to the pending questions.
+
+### Added
+- `options_all` in an entry of `answers.json`: every option to tick in a "which of the following" question.
+
 ## [0.16.3] - 2027-01-02
 
 ### Fixed
