@@ -167,6 +167,14 @@ class TestTailor(Base):
     def test_an_ad_that_asks_for_an_erp_accepts_the_one_the_person_used(self):
         self.assertNotIn("SAP", tailor.unasked("ana", "hse", AD + " Experience with an ERP."))
 
+    def test_what_is_not_confirmed_is_never_written(self):
+        save_json(self.base / "experience.json", {"items": [{"term": "ERP systems", "level": "did"}], "to_confirm": [{"term": "SAP"}, {"term": "WHS Act"}]})
+        ad = AD + " SAP and the WHS Act are essential. ERP."
+        self.assertEqual({"SAP", "WHS Act"} - set(tailor.unasked("ana", "hse", ad)), set())
+        rows, _ = self.run_it([draft(summary="Engineer with toolbox talks and knowledge of the WHS Act.")] * 2, ad=ad)
+        self.assertFalse(rows[0]["ok"])
+        self.assertTrue(self.run_it([draft(summary="Engineer with toolbox talks and ERP systems."), {"edits": []}], ad=ad)[0][0]["ok"])
+
     def test_a_job_bullet_of_the_master_keeps_its_program(self):
         m = json.loads(json.dumps(CV)); m["experience"][0]["bullets"][0] = "Drew plans in AutoCAD."; save_json(self.base / "docs/cv_main.json", m)
         self.assertTrue(self.run_it([draft(experience=[["Drew plans in AutoCAD.", "Wrote reports."]]), {"edits": []}])[0][0]["ok"])
