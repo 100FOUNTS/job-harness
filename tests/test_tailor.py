@@ -132,18 +132,50 @@ class TestTailor(Base):
             self.assertFalse(rows[0]["ok"])
         self.assertEqual((self.folder / "Ana_Resume.pdf").read_text(), "general")
 
-    def test_a_program_is_named_only_when_the_ad_asks_for_it(self):
-        sap = draft(skills=[["Safety", "toolbox talks"], ["Audits", "internal audits"], ["Software", "Excel, SAP"]])
-        rows, asked = self.run_it([sap, draft(), {"edits": []}])
+    def test_a_name_left_in_the_skills_is_removed_by_code(self):
+        sap = draft(skills=[["Safety", "toolbox talks"], ["Audits", "internal audits"], ["Software", "Excel, SAP"], ["Systems", "SAP"]])
+        rows, asked = self.run_it([sap, {"edits": []}])
+        self.assertTrue(rows[0]["ok"], rows); self.assertEqual(len(asked), 2)
+        self.assertEqual(read_json(self.folder / "tailored/cv.json")["skills"][2:], [["Software", "Excel"]])
+        self.assertIn("LEAVE OUT", asked[0]); self.assertIn("): SAP", asked[0])
+
+    def test_a_name_in_a_sentence_is_sent_back_to_the_writer(self):
+        rows, asked = self.run_it([draft(summary="Engineer with toolbox talks and SAP."), draft(), {"edits": []}])
+        self.assertTrue(rows[0]["ok"], rows); self.assertIn("SAP, which this ad does not ask for", asked[1])
+
+    def test_the_reviewer_cannot_bring_a_name_back(self):
+        rows, _ = self.run_it([draft(), {"edits": [{"old": "toolbox talks.", "new": "toolbox talks and SAP."}]}])
         self.assertTrue(rows[0]["ok"], rows)
-        self.assertIn("SAP, a program this ad does not ask for", asked[1])        # the writer corrects itself once
-        self.assertNotIn("SAP", json.dumps(read_json(self.folder / "tailored/cv.json")))
+        self.assertNotIn("SAP", (self.folder / "tailored/cv.json").read_text())
+
+    def names(self, ad, track="hse", **item):
+        save_json(self.base / "experience.json", {"items": [{"term": "HAZOP", "level": "background", "kind": "name"} | item]})
+        return "HAZOP" in tailor.unasked("ana", track, ad)
+
+    def test_one_rule_for_standards_laws_and_methods_too(self):
+        self.assertTrue(self.names(AD))
+        self.assertFalse(self.names(AD + " HAZOP studies."))
+        self.assertFalse(self.names(AD + " Process safety reviews.", asked_as=["process safety"]))
+        self.assertFalse(self.names(AD, fits=["hse"])); self.assertTrue(self.names(AD, fits=["gis"]))
+
+    def test_programs_of_the_master_follow_the_rule_and_track_keywords_stay(self):
+        self.assertIn("AutoCAD", tailor.unasked("ana", "hse", AD))
+        self.assertNotIn("AutoCAD", tailor.unasked("ana", "hse", AD + " AutoCAD is a plus."))
+        t = read_json(self.base / "targets.json"); t["tracks"][0]["keywords"]["core"].append("autocad"); save_json(self.base / "targets.json", t)
+        self.assertNotIn("AutoCAD", tailor.unasked("ana", "hse", AD))
+
+    def test_an_ad_that_asks_for_an_erp_accepts_the_one_the_person_used(self):
+        self.assertNotIn("SAP", tailor.unasked("ana", "hse", AD + " Experience with an ERP."))
+
+    def test_a_job_bullet_of_the_master_keeps_its_program(self):
+        m = json.loads(json.dumps(CV)); m["experience"][0]["bullets"][0] = "Drew plans in AutoCAD."; save_json(self.base / "docs/cv_main.json", m)
+        self.assertTrue(self.run_it([draft(experience=[["Drew plans in AutoCAD.", "Wrote reports."]]), {"edits": []}])[0][0]["ok"])
 
     def test_office_is_not_an_exception_for_every_microsoft_program(self):
         save_json(self.base / "experience.json", {"items": [{"term": t, "level": "did", "kind": "tool"} for t in ("Microsoft Project", "Microsoft Office")]})
         office, project = (draft(summary=f"Engineer with experience in toolbox talks and {t}.") for t in ("Microsoft Office", "Microsoft Project"))
         rows, asked = self.run_it([project, office, {"edits": []}])
-        self.assertTrue(rows[0]["ok"], rows); self.assertIn("Microsoft Project, a program", asked[1])
+        self.assertTrue(rows[0]["ok"], rows); self.assertIn("Microsoft Project, which", asked[1])
 
     def test_a_program_the_ad_asks_for_stays(self):
         sap = draft(skills=[["Safety", "toolbox talks"], ["Audits", "internal audits"], ["Software", "Excel, SAP"]])

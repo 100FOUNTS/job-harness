@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.17.1] - 2027-01-02
+
+### Changed
+- Adapted documents: one rule for everything with a name of its own (programs, standards, laws, methods). It is written in the title, summary, skills and letter only when the ad asks for it, by name or by kind, or when it belongs to that kind of role (a keyword of the track, or `fits` in `experience.json`). It now also covers programs the master CV lists. Names left over in the skills are removed by code. The bullets under each job do not change.
+
 ## [0.17.0] - 2027-01-02
 
 ### Added
