@@ -132,6 +132,21 @@ async function answerQuestions(page) {
   }
 }
 
+// The review step may ask for consent to the employer's privacy policy. Ticked only when the person approved it in
+// answers.json ("agree to the privacy policy" → Yes). Marketing, talent pools and any other box are never touched.
+const PRIVACY = /\b(agree|accept|consent|acknowledge)\b.*\b(privacy policy|privacy statement|collection notice)\b/i;
+const NOT_PRIVACY = /marketing|newsletter|promotion|talent (pool|community)|job alerts|future (roles|opportunities)|third part/i;
+async function acceptPrivacy(page) {
+  for (const box of await page.locator("input[type=checkbox]").all()) {
+    if (await box.isChecked()) continue;
+    const label = (await box.evaluate((e) => (e.labels && e.labels[0] ? e.labels[0].innerText : e.getAttribute("aria-label") || ""))).replace(/\s+/g, " ").trim();
+    if (!PRIVACY.test(label) || NOT_PRIVACY.test(label)) continue;
+    const r = answer(label, "checkbox", ["Yes", "No"]);
+    if (r.source !== "answers.json" || r.answer !== "Yes") throw new SafeStop("The employer asks to accept its privacy policy: the person decides");
+    await box.check({ force: true }); out.answered.push({ q: label, a: "Yes", src: r.source }); await human();
+  }
+}
+
 (async () => {
   if (!python) {
     out.outcome = "refused"; out.note = "Missing Python launcher. Use job apply.";
@@ -185,6 +200,7 @@ async function answerQuestions(page) {
       if (/review/.test(page.url())) break;
       await clickContinue(page);
     }
+    if (/review/.test(page.url())) await acceptPrivacy(page);
     await snap(page, "last_step");
     if (!/review/.test(page.url())) { out.outcome = "manual-review"; out.note = "Did not reach the review step: " + page.url(); return; }
     if (mode !== "submit") { out.outcome = "dry-run"; out.note = "Filled up to review, not submitted"; return; }
@@ -194,6 +210,7 @@ async function answerQuestions(page) {
     if (gate.ok !== true) { out.outcome = "refused"; out.note = "Filled up to review; submit refused by the harness: " + gate.why; return; }
     await submit.click();
     await page.waitForLoadState("domcontentloaded"); await sleep(5000);
+    await snap(page, "after_submit");
     const ok = /success|application (has been )?(sent|submitted)|you('ve| have) applied/i.test(await page.locator("body").innerText());
     out.outcome = ok ? "submitted" : "manual-review";
     out.note = ok ? "SEEK confirmation shown" : "Clicked submit but no confirmation found: check SEEK 'Applied jobs'";

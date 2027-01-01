@@ -6,6 +6,11 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.16.5] - 2027-01-02
+
+### Fixed
+- SEEK Quick Apply: when the review step asks to agree to the employer's privacy policy, the box is ticked only if the person approved it in `answers.json` ("agree to the privacy policy" → Yes); otherwise the form stops for the person. Marketing and talent pool boxes are never ticked. A screenshot is kept after the final click.
+
 ## [0.16.4] - 2027-01-02
 
 ### Fixed
