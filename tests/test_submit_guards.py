@@ -42,6 +42,32 @@ def check_cli(slug="ana", *args):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+@unittest.skipUnless(shutil.which("node"), "Node is not installed")
+class TestPrivacyConsent(unittest.TestCase):
+    def run_boxes(self, labels, reply):
+        source = (ROOT / "apply" / "apply_seek.js").read_text(encoding="utf-8")
+        code = source[source.index("const PRIVACY = "):source.index("(async () => {\n  if (!python)")]
+        js = """class SafeStop extends Error {}
+const out = {answered: []}, human = async () => {}, ticked = [];
+const answer = () => (REPLY);
+CODE
+const box = (label) => ({isChecked: async () => false, check: async () => ticked.push(label),
+  evaluate: async (fn) => fn({labels: [{innerText: label}]})});
+const page = {locator: () => ({all: async () => LABELS.map(box)})};
+acceptPrivacy(page).then(() => console.log(JSON.stringify(ticked)), (e) => console.log(JSON.stringify(e.constructor.name)));
+""".replace("REPLY", json.dumps(reply)).replace("CODE", code).replace("LABELS", json.dumps(labels))
+        r = subprocess.run(["node", "-"], input=js, capture_output=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_only_an_approved_privacy_box_is_ticked(self):
+        privacy = "Do you agree to the Privacy Policy. Click here to view"
+        others = ["I agree to the privacy policy and to marketing emails", "Show strong interest", "Join our talent pool"]
+        approved = {"answer": "Yes", "source": "answers.json"}
+        self.assertEqual(self.run_boxes([privacy, *others], approved), [privacy])
+        self.assertEqual(self.run_boxes([privacy], {"answer": "Yes", "source": "rule:willingness"}), "SafeStop")
+
+
 class TestCanSubmit(Base):
     def setUp(self):
         env = {k: v for k, v in os.environ.items()
