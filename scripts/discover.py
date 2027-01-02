@@ -118,6 +118,7 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
     backend = methods.seek_backend(slug)               # "browser" only when methods.json selects it
     if backend != "search":
         sources.seek.start_run(backend=backend, slug=slug, stage="discover")
+    sources.linkedin.set_backend(methods.linkedin_backend(slug))
     jobs: dict[str, dict[str, Any]] = {}
     disabled = methods.read_disabled(slug)
     saved = [(search, [track["id"]]) for track in targets["tracks"] for search in track.get("searches", [])]
@@ -144,6 +145,9 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
     if backend == "browser":                           # more searches than the page budget: a different slice each day
         from seek_browser import rotate
         searches = rotate(searches, lambda item: item[1]["platform"] == "seek")
+    if sources.linkedin.backend() == "account":
+        from linkedin_account import pending_first
+        searches = pending_first(searches, lambda item: item[0])
     from blocklist import with_blocklist
     skip = seen_keys(slug) | settled(slug, with_blocklist(slug, targets))      # same hash triage records under
     errors, retried = [], []
@@ -195,6 +199,8 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
                     source = sources.get(row["platform"])
                     full_page = getattr(source, "PAGE_SIZE", None)
                     cap = s.get(getattr(source, "PAGES_KEY", "max_pages"), getattr(source, "DEFAULT_PAGES", 1))
+                    if row["platform"] == "linkedin" and sources.linkedin.backend() == "account":
+                        cap = 1                                  # one page (about 25 ads) per search
                     if (full_page and page < cap and len(page_keys) >= full_page
                             and len(page_keys - skip - keys) >= getattr(source, "MIN_NEW_PER_PAGE", 5)):
                         next_page.append((s, row, keys))

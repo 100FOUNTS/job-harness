@@ -6,6 +6,15 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-02
+
+### Added
+- **LinkedIn read with an account (optional, off by default).** LinkedIn now answers 429 to many signed-out requests. `{"linkedin": {"read": "account"}}` in `methods.json` reads results and ads in a dedicated Chrome profile where a person logged in once (`job linkedin login`). It needs the person's own approval `riesgo-linkedin-account`, because LinkedIn does not allow automated reading and can restrict the account. It only reads: 8 searches and 25 ads a day for the account, one page per search, long pauses, and it stops for the day at the first refusal. Searches a day had no room for go first the next day. Results are dropped when LinkedIn did not apply the place asked for.
+- With it on, the closed-ad sweep checks at most 10 old LinkedIn ads per run.
+
+### Changed
+- `scripts/methods.py` and `scripts/tracker.py` are in the go-live seal: sign `go-live` again after updating.
+
 ## [0.17.1] - 2027-01-02
 
 ### Changed

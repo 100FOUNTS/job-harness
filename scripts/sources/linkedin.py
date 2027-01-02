@@ -1,8 +1,12 @@
-"""LinkedIn: the public guest search (HTML cards) and guest job pages. No login; rate limits (429) are retried by discover."""
+"""LinkedIn: the public guest search (HTML cards) and guest job pages. No login; rate limits (429) are retried by discover.
+
+A second, opt-in backend ("account", methods.linkedin_backend) reads the same things in a dedicated Chrome profile with
+a saved session, through scripts/linkedin_account.py. It never falls back to guest requests."""
 from __future__ import annotations
 
 import html
 import re
+import sys
 import urllib.parse
 from typing import Any
 
@@ -18,10 +22,40 @@ DEFAULT_LOCATION = "Western Australia, Australia"
 
 SEARCH = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 POSTING = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/"
-_APPLY: dict[str, str] = {}                      # job id → "quick" | "external", noted while reading the guest page
+_APPLY: dict[str, str] = {}                      # job id → "quick" | "external", noted while reading the page
+_backend = "guest"
+_shown: set[str] = set()                         # account backend: each reason for an unread ad is said once per run
+
+
+def set_backend(backend: str) -> None:
+    global _backend
+    _backend = "account" if backend == "account" else "guest"
+    _shown.clear()
+
+
+def backend() -> str:
+    return _backend
+
+
+def _account_detail(job_id: str) -> str:
+    import linkedin_account
+    try:
+        ad = linkedin_account.client().ad(job_id)
+    except linkedin_account.BrowserError as exc:
+        why = linkedin_account.error_text(exc)
+        if why not in _shown:
+            print(f"linkedin {job_id}: {why}", file=sys.stderr)
+            _shown.add(why)
+        return ""
+    if ad.get("route") in ("quick", "external"):
+        _APPLY[job_id] = ad["route"]
+    return base.guarded(ad["adHtml"]) if ad["state"] == "open" else ""
 
 
 def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
+    if _backend == "account":
+        import linkedin_account
+        return linkedin_account.search(search, max_age_days)
     q = {"keywords": search["keywords"], "location": search.get("location", DEFAULT_LOCATION),
          "f_TPR": f"r{max_age_days * 86400}", "start": (search.get("page", 1) - 1) * PAGE_SIZE}
     code, body = base.http_get(f"{SEARCH}?{urllib.parse.urlencode(q)}")
@@ -46,6 +80,8 @@ def search(search: dict[str, Any], max_age_days: int) -> list[dict[str, Any]]:
 
 def detail(job_id: str) -> str:
     """Full description of a LinkedIn job (public guest endpoint). Used for the shortlist only."""
+    if _backend == "account":
+        return _account_detail(job_id)
     code, body = base.http_get(POSTING + job_id)
     if code == 200:
         _note(job_id, body)
@@ -65,7 +101,7 @@ def _note(job_id: str, page: str) -> None:
 
 def route(job_id: str) -> tuple[str, str] | None:
     """"quick" (Easy Apply) or "external" (the employer's site): free when detail() just read the page, else one request."""
-    if job_id not in _APPLY:
+    if job_id not in _APPLY and _backend == "guest":
         code, body = base.http_get(POSTING + job_id)
         if code == 200:
             _note(job_id, body)

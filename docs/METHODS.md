@@ -42,6 +42,18 @@ Since 2026-12-16 SEEK answers 403 (Cloudflare) to the plain requests behind the 
 - **Needs** Node.js, the browser tools (`job setup --apply-tools`) and Google Chrome. `job doctor` checks them, shows today's use and any block with its reason and time (without any request to SEEK) when you have chosen this method; if something is missing, the SEEK searches report one clear error and the rest of the run goes on.
 - **Release note.** `scripts/methods.py` is part of the go-live seal, so after updating you sign `go-live` again.
 
+### LinkedIn with a logged-in account (`"linkedin": {"read": "account"}`)
+
+LinkedIn limits signed-out requests (HTTP 429). This opt-in method reads the same results and ads in a separate Chrome profile with a saved session. **LinkedIn does not allow automated reading and can restrict the account you use**, so it stays off until you do all three:
+
+1. `job linkedin login`: a Chrome window opens on LinkedIn's login page. You enter your own details; the harness never sees them. The session stays in your private folder on this computer.
+2. Approve `riesgo-linkedin-account` in **Profile → Approvals**. An agent cannot approve it.
+3. Add `{"linkedin": {"read": "account"}}` to the candidate's `methods.json`.
+
+- **Only reads.** It opens results and ad pages. It never clicks, types, applies, messages or changes the profile.
+- **Small and slow.** 8 searches and 25 ads a day for the account, shared by every candidate on the computer, 15 to 30 seconds apart, one page (about 25 ads) per search. Searches left out go first the next day.
+- **Stops at the first "no".** HTTP 403, 429 or 999, a security check or a closed session ends LinkedIn reading until the next day. It does not go back to signed-out requests. If the session ended, run `job linkedin login` again. `job linkedin status` shows today's use without contacting LinkedIn.
+
 ### LinkedIn Easy Apply
 
 Off by default. Only you can sign `riesgo-linkedin-easy-apply` for your account. Sign in yourself with `job apply <slug> login linkedin` and close Chrome. Register local MCP again and reinstall `job schedule install <slug> --runner agent` after upgrading. Guest search stays independent.
@@ -91,3 +103,13 @@ En easy/full, solo la ejecución programada del agente emite un permiso de un us
 Cómo se acredita una "ejecución programada": `job schedule install <slug> --runner agent` crea un secreto en tu carpeta privada y el programador del sistema lo devuelve (`--scheduled <token>`). El runner lo comprueba y crea una prueba de una sola ejecución, ligada a su bloqueo y a la hora de inicio. Un `run_daily.py --scheduled` manual sin el token, o desde la terminal de un agente, no recibe permisos. Límite: quien ya pueda leer como tú la definición del programador (plist, unidad systemd o tarea) puede reutilizar el token. `job schedule install --print` lo oculta. Reinstala la tarea tras actualizar para que lleve el token.
 
 Chrome: el hook evalúa a la persona de la sesión (`JOB_ACTIVE_CANDIDATE`, que fija el runner programado, o el único candidato) y bloquea los clics de envío que nombren LinkedIn en cualquier campo o URL. Un clic "Submit" sin nombre en una pestaña de LinkedIn ya abierta no se puede atribuir desde el hook; es un límite que queda. El arnés nunca entrega un permiso a un agente fuera de `browser_submit`.
+
+### LinkedIn con una cuenta (`"linkedin": {"read": "account"}`)
+
+LinkedIn limita las peticiones sin sesión (HTTP 429). Este método opcional lee los mismos resultados y ofertas en un perfil de Chrome aparte, con la sesión guardada. **LinkedIn no permite la lectura automática y puede restringir la cuenta que uses**, por eso está apagado hasta que hagas las tres cosas:
+
+1. `job linkedin login`: se abre Chrome en la página de acceso de LinkedIn. Escribes tus datos tú; el harness nunca los ve. La sesión queda en tu carpeta privada, en este equipo.
+2. Aprueba `riesgo-linkedin-account` en **Perfil → Aprobaciones**. Un agente no puede aprobarlo.
+3. Agrega `{"linkedin": {"read": "account"}}` al `methods.json` del candidato.
+
+Solo lee: no hace clic, no escribe, no postula y no cambia el perfil. Hace como máximo 8 búsquedas y abre 25 ofertas al día por cuenta, con pausas de 15 a 30 segundos. Lo que no cabe un día va primero al siguiente. Se detiene hasta el día siguiente ante el primer rechazo, control de seguridad o sesión cerrada, y no vuelve a las peticiones sin sesión. `job linkedin status` muestra el uso del día sin contactar a LinkedIn.
