@@ -6,7 +6,7 @@
 LinkedIn's terms do not allow automated reading and it can restrict the account used, so this is off until a person
 approves `riesgo-linkedin-account` and methods.json says {"linkedin": {"read": "account"}}. It only reads
 (apply/linkedin_read.js): it never clicks, types, applies or writes to anyone. Limits, counted for the ACCOUNT (shared by
-every candidate on this machine): 8 result pages and 25 ad pages a day, one page per search, long pauses. The first time
+every candidate on this machine): 12 result pages and 30 ad pages a day, one page per search, long pauses. The first time
 LinkedIn says no (429, security check), nothing else is read until the next day."""
 from __future__ import annotations
 

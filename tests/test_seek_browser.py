@@ -126,15 +126,15 @@ class TestUrlAndDates(unittest.TestCase):
 
 class TestRotation(unittest.TestCase):
     def test_up_to_the_budget_nothing_moves(self):
-        items = [("seek", i) for i in range(15)] + [("linkedin", 0)]
+        items = [("seek", i) for i in range(35)] + [("linkedin", 0)]
         self.assertEqual(sb.rotate(items, lambda x: x[0] == "seek", date(2026, 12, 20)), items)
 
     def test_more_searches_than_the_budget_are_all_covered_over_the_next_days(self):
-        items = [("seek", i) if i % 3 else ("linkedin", i) for i in range(45)]
+        items = [("seek", i) if i % 3 else ("linkedin", i) for i in range(90)]
         seek_ids = [x[1] for x in items if x[0] == "seek"]
         self.assertGreater(len(seek_ids), sb.SEARCH_BUDGET)
         covered, first = set(), []
-        for offset in range(2):                                    # 30 SEEK searches, 15 in each daily slice
+        for offset in range(2):                                    # 60 SEEK searches, 35 in each daily slice
             day = date.fromordinal(date(2026, 12, 20).toordinal() + offset)
             rotated = sb.rotate(items, lambda x: x[0] == "seek", day)
             self.assertEqual(rotated, sb.rotate(items, lambda x: x[0] == "seek", day))            # deterministic
@@ -160,7 +160,7 @@ class TestClient(unittest.TestCase):
         self.assertTrue(c.proc_for_test.ended)
 
     def test_pause_range_and_budgets_are_the_agreed_numbers(self):
-        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (25, 40, (6.0, 12.0)))
+        self.assertEqual((sb.SEARCH_BUDGET, sb.AD_BUDGET, sb.PAUSE_SECONDS), (35, 60, (6.0, 12.0)))
 
     def test_search_budget_stops_before_any_request(self):
         c = client(answer, search_budget=2)
@@ -502,8 +502,8 @@ class TestSelection(Base):
             orders.append(order)
         self.addCleanup(seek.start_run)
         self.assertEqual(sorted(orders[0]), sorted(f"kw{i}" for i in range(40)))
-        self.assertNotEqual(orders[0][:25], orders[1][:25])
-        self.assertEqual(set(orders[0][:25]) | set(orders[1][:25]), {f"kw{i}" for i in range(40)})
+        self.assertNotEqual(orders[0][:35], orders[1][:35])
+        self.assertEqual(set(orders[0][:35]) | set(orders[1][:35]), {f"kw{i}" for i in range(40)})
 
     def test_searches_the_budget_had_no_room_for_are_one_summary_line(self):
         self.config({"seek": {"read": "browser"}})
@@ -643,7 +643,7 @@ class TestDailyBudget(DailyBase):
 
     def test_searches_are_shared_between_processes_and_manual_reruns(self):
         first, second = self.process(stage="discover"), self.process(stage="discover")
-        for i in range(17):
+        for i in range(27):
             first.search(sb.results_url({"keywords": f"gis{i}"}, 3))
         for _ in range(5):
             second.search("u")
@@ -653,12 +653,12 @@ class TestDailyBudget(DailyBase):
         with self.assertRaisesRegex(sb.OverBudget, "browser search budget reached"):
             third.search("u")
         self.assertEqual(third.proc_for_test.work(), [])               # counted and refused before any page
-        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 25)
+        self.assertEqual(json.loads(self.file.read_text(encoding="utf-8"))["people"]["ana"]["searches"], 35)
         other = self.process(slug="bea", stage="discover")             # another person has an allowance of their own
         other.search("u")
 
     def test_ad_pages_are_reserved_by_stage(self):
-        stages = {"triage": 25, "prepare": 10, "sweep": 5}
+        stages = {"triage": 40, "prepare": 12, "sweep": 8}
         for stage, n in stages.items():
             c = self.process(stage=stage)
             for _ in range(n):
@@ -667,13 +667,13 @@ class TestDailyBudget(DailyBase):
                 c.detail("1")
         self.assertEqual(sum(stages.values()), seek_budget.ADS)
         late = self.process(stage="addlink")
-        with self.assertRaises(sb.OverBudget):                         # 40 in all, never more
+        with self.assertRaises(sb.OverBudget):                         # 60 in all, never more
             late.detail("1")
-        self.assertEqual((seek_budget.TRIAGE_ADS, seek_budget.PREPARE_ADS, seek_budget.SHARED_ADS), (25, 10, 15))
+        self.assertEqual((seek_budget.TRIAGE_ADS, seek_budget.PREPARE_ADS, seek_budget.SHARED_ADS), (40, 12, 20))
 
     def test_one_stage_cannot_starve_the_others(self):
         prepare = self.process(stage="prepare")
-        for _ in range(10):
+        for _ in range(12):
             prepare.detail("1")
         with self.assertRaises(sb.OverBudget):
             prepare.detail("1")
@@ -683,7 +683,7 @@ class TestDailyBudget(DailyBase):
 
     def test_a_new_local_date_starts_a_new_day(self):
         c = self.process(stage="discover")
-        for _ in range(25):
+        for _ in range(35):
             c.search("u")
         self.process(stage="discover").search if False else None
         with self.assertRaises(sb.OverBudget):
@@ -800,7 +800,7 @@ class TestBlockForTheWholeMachine(DailyBase):
         self.assertIn("HTTP 403", text)
         self.assertIn("met by ana", text)
         self.assertRegex(text, r"\d{4}-\d\d-\d\d \d\d:\d\d")
-        self.assertIn("ana: 0/25 searches, 1/40 ads", text)
+        self.assertIn("ana: 0/35 searches, 1/60 ads", text)
         before = self.file.read_text(encoding="utf-8")
         seek_budget.status()
         self.assertEqual(self.file.read_text(encoding="utf-8"), before)   # looking changes nothing
@@ -860,12 +860,12 @@ class TestReviewFixes(DailyBase):
     def test_sweep_and_add_link_cannot_take_the_pages_kept_for_prepare(self):
         for stage in ("sweep", "addlink"):
             c = self.process(stage=stage)
-            for _ in range(2 if stage == "sweep" else 3):
+            for _ in range(4):
                 c.detail("1")
         self.assertFalse(seek_budget.ads_left("ana", "sweep"))
         self.assertFalse(seek_budget.ads_left("ana", "addlink"))
         prepare = self.process(stage="prepare")
-        for _ in range(10):
+        for _ in range(12):
             prepare.detail("1")                      # all ten are still there
         with self.assertRaises(sb.OverBudget):
             prepare.detail("1")

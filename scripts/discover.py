@@ -141,7 +141,9 @@ def _discover(slug: str, max_age_days: int, dry: bool) -> dict[str, Any]:
         searches.append((search, record, set()))
     # The person's priority (rank_adjust) decides the order, so a rate limit or a spent budget costs the least wanted.
     priority = {track["id"]: track.get("rank_adjust") or 0 for track in targets["tracks"]}
-    searches.sort(key=lambda item: -max(priority.get(t, 0) for t in item[1].get("tracks", [item[1]["track"]])))
+    # A plan with `first` terms sets its own stages; the priority then orders the searches inside each one.
+    searches.sort(key=lambda item: (item[0].get("stage", 0),
+                                    -max(priority.get(t, 0) for t in item[1].get("tracks", [item[1]["track"]]))))
     if backend == "browser":                           # more searches than the page budget: a different slice each day
         from seek_browser import rotate
         searches = rotate(searches, lambda item: item[1]["platform"] == "seek")
