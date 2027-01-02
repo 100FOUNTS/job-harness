@@ -14,7 +14,7 @@ from common import data_dir
 
 BOARDS = ("indeed", "jora")
 LIMITS = {board: {"searches": 8, "ads": 15} for board in BOARDS}
-LIMITS["linkedin"] = {"searches": 8, "ads": 25}       # the account session (linkedin_account.py), not a signed-out board
+LIMITS["linkedin"] = {"searches": 12, "ads": 30}       # the account session (linkedin_account.py), not a signed-out board
 LOCK_SECONDS = 20
 UNREADABLE = "the browser budget file could not be used: treated as spent for today"
 

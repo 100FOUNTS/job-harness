@@ -48,6 +48,26 @@ class TestExpansion(unittest.TestCase):
         self.assertTrue(all(s["window_days"] == 4 for s in result))
 
 
+    def test_first_terms_run_in_every_place_before_the_others(self):
+        data = plan("seek", "wagov")
+        data["locations"] = [{"id": "wa", "seek": "Western Australia WA"}, {"id": "sa", "seek": "Adelaide SA"}]
+        data["terms"] = [{"keywords": "compliance", "track": "mapping"}, {"keywords": "gis", "track": "mapping", "first": True}]
+        self.assertEqual({(s["platform"], s["keywords"], s.get("where")): s["stage"] for s in expand_search_plan(data, sources.REGISTRY)},
+                         {("seek", "gis", "Western Australia WA"): 0, ("seek", "gis", "Adelaide SA"): 1,
+                          ("seek", "compliance", "Western Australia WA"): 2, ("seek", "compliance", "Adelaide SA"): 3,
+                          ("wagov", "gis", None): 0, ("wagov", "compliance", None): 2})
+        targets = {"tracks": [{"id": "mapping"}], "search_plan": data}
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"JOB_CANDIDATES_DIR": tmp, "JOB_DATA_DIR": tmp}), \
+                patch("discover.fetch", return_value=[]) as fetch, patch("discover.time.sleep"):
+            (Path(tmp) / "ana").mkdir()
+            (Path(tmp) / "ana/targets.json").write_text(json.dumps(targets))
+            discover.discover("ana", 3, dry=True)
+        self.assertEqual([c.args[0]["stage"] for c in fetch.call_args_list], [0, 0, 1, 2, 2, 3])
+        del data["terms"][1]["first"]
+        self.assertFalse(any("stage" in s for s in expand_search_plan(data, sources.REGISTRY)))
+        data["terms"][1]["first"] = "yes"
+        self.assertEqual(search_plan_errors(targets, sources.REGISTRY), ["search_plan.terms[1].first must be true or false"])
+
     def test_term_locations_limit_where_a_term_runs(self):
         data = plan("seek", "linkedin", "wagov")
         data["locations"] = [{"id": "wa", "seek": "Western Australia WA", "linkedin": "Western Australia, Australia"},

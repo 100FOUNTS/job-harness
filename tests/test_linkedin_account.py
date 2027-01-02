@@ -106,12 +106,12 @@ class Reading(Base):
         self.assertEqual(board_budget.status("linkedin")["block"]["reason"], "HTTP 429")
 
     def test_daily_allowance_belongs_to_the_account(self):
-        self.helper(*[OK] * 8)
-        for n in range(8):
+        self.helper(*[OK] * 12)
+        for n in range(12):
             self.assertEqual(len(linkedin.search({"keywords": f"word {n}"}, 3)), 1)
-        self.assertRegex(linkedin.search({"keywords": "ninth"}, 3)[0]["_error"], discover.DEFERRED)
-        self.assertEqual(self.pauses, [20] * 7)
-        self.assertEqual(board_budget.status("linkedin")["people"], {"account": {"searches": 8, "ads": 0}})
+        self.assertRegex(linkedin.search({"keywords": "one more"}, 3)[0]["_error"], discover.DEFERRED)
+        self.assertEqual(self.pauses, [20] * 11)
+        self.assertEqual(board_budget.status("linkedin")["people"], {"account": {"searches": 12, "ads": 0}})
 
     def test_ad_text_and_route_come_from_one_page(self):
         self.helper(AD)

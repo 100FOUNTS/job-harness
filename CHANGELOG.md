@@ -6,6 +6,15 @@ The plugin version (in `.claude-plugin/plugin.json`, `.claude-plugin/marketplace
 
 ## [Unreleased]
 
+## [0.19.0] - 2027-01-02
+
+### Added
+- `"first": true` on a term of `search_plan`: those terms run first in every place, in the order of `locations`, and then the other terms the same way. Track priority orders the searches inside each stage. Plans without it run as before.
+
+### Changed
+- SEEK browser method: 35 search pages and 60 ad pages per person per day (were 25 and 40).
+- LinkedIn account method: 12 searches and 30 ads per day for the account (were 8 and 25).
+
 ## [0.18.0] - 2027-01-02
 
 ### Added

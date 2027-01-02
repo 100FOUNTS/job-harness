@@ -66,6 +66,8 @@ def search_plan_errors(targets: dict[str, Any], platforms: Collection[str]) -> l
             pages = term.get("max_pages", DEFAULT_MAX_PAGES)
             if type(pages) is not int or not 1 <= pages <= 5:
                 errors.append(f"{path}.max_pages must be an integer from 1 to 5")
+            if "first" in term and type(term["first"]) is not bool:
+                errors.append(f"{path}.first must be true or false")
             only = term.get("locations")
             if only is not None:
                 ids = {loc.get("id") for loc in (locations if isinstance(locations, list) else []) if isinstance(loc, dict)}
@@ -88,6 +90,7 @@ def plan_searches(targets: dict[str, Any]) -> list[dict[str, Any]]:
 def expand_search_plan(plan: dict[str, Any], registry: Mapping[str, ModuleType]) -> list[dict[str, Any]]:
     """Expand a validated plan in plan order, retaining all tracks of a duplicate query."""
     searches = {}
+    staged = any(term.get("first") for term in plan["terms"])
     for platform in plan["platforms"]:
         source = registry[platform]
         location_key = getattr(source, "PLAN_LOCATION_KEY", "location")
@@ -95,10 +98,10 @@ def expand_search_plan(plan: dict[str, Any], registry: Mapping[str, ModuleType])
         for term in plan["terms"]:
             keywords, track = term["keywords"], term["track"]
             only = term.get("locations")        # optional: this term only runs in these location ids (others skip it)
-            places = [loc[platform] for loc in plan["locations"]
-                      if platform in loc and (only is None or loc.get("id") in only)] if location_key else [None]
+            places = [(i, loc[platform]) for i, loc in enumerate(plan["locations"])
+                      if platform in loc and (only is None or loc.get("id") in only)] if location_key else [(0, None)]
             pages = term.get("max_pages", DEFAULT_MAX_PAGES)
-            for place in places:
+            for where, place in places:
                 key = (platform, keywords, place)
                 search = searches.setdefault(key, {"platform": platform, "keywords": keywords, "track": track,
                                                     "tracks": [], "max_pages": pages})
@@ -107,6 +110,9 @@ def expand_search_plan(plan: dict[str, Any], registry: Mapping[str, ModuleType])
                     search["tracks"].append(track)
                 if location_key:
                     search[location_key] = place
+                if staged:        # the `first` terms in every place, in the order of the places; then the other terms, the same way
+                    stage = where + (0 if term.get("first") else len(plan["locations"]))
+                    search["stage"] = min(stage, search.get("stage", stage))
                 if "window_days" in plan:
                     search["window_days"] = plan["window_days"]
     return list(searches.values())
