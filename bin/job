@@ -4,6 +4,7 @@
   job status [slug] [--json]                   where every candidate is, and the exact next step
   job setup [--check] [--apply-tools]          get this machine ready: tools, `job` on your PATH, package folder
   job methods <slug> [--json]                  effective access methods and risk approvals
+  job linkedin login|status                    open a session once for the optional LinkedIn "account" read method
   job session <slug> alerts|profile --file <dump.json> [--json]   compare a saved read-only browser capture
   job doctor [slug] [--json]                   what this machine can run, and how to fix what is missing
   job new <slug> --name "..."                  create a candidate
@@ -106,7 +107,8 @@ DIRECT = {"launcher": "launcher.py", "backup": "backup.py", "passphrase": "passp
           "review": "review.py", "skills": "skills_install.py", "settings": "settings_cli.py",
           "track-preset": "track_preset.py", "sources-suggest": "source_suggest.py",
           "sponsor-history": "sponsor_history.py", "import": "import_jobs.py", "alerts": "alerts.py", "methods": "methods.py",
-          "workable": "workable_connector.py", "network": "network.py", "session": "session.py"}
+          "workable": "workable_connector.py", "network": "network.py", "session": "session.py",
+          "linkedin": "linkedin_account.py"}
 
 
 def replace_with(argv):

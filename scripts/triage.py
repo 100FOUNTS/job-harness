@@ -398,6 +398,7 @@ def triage(slug: str, day: str | None, max_n: int, rejudge_days: int = 14) -> di
     sources.seek.start_run(blocked=any(row.get("platform") == "seek" and BLOCKED_ERROR.search(row.get("error") or "")
                                       for row in discovery.get("searches", [])),
                            backend=methods.seek_backend(slug), slug=slug, stage="triage")
+    sources.linkedin.set_backend(methods.linkedin_backend(slug))
     jobs = discovery["new_jobs"]
     if rejudge_days:                                            # old rules or repeat email sightings after the shortlist cap
         have = {j["key"] for j in jobs}

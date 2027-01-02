@@ -1,4 +1,4 @@
-"""Daily, local allowances for the Indeed and Jora browser readers."""
+"""Daily, local allowances for the Indeed and Jora browser readers, and for the LinkedIn account reader."""
 from __future__ import annotations
 
 import contextlib
@@ -14,6 +14,7 @@ from common import data_dir
 
 BOARDS = ("indeed", "jora")
 LIMITS = {board: {"searches": 8, "ads": 15} for board in BOARDS}
+LIMITS["linkedin"] = {"searches": 8, "ads": 25}       # the account session (linkedin_account.py), not a signed-out board
 LOCK_SECONDS = 20
 UNREADABLE = "the browser budget file could not be used: treated as spent for today"
 
@@ -146,6 +147,19 @@ def record_block(board: str, slug: str, reason: str) -> None:
             data = _read(file, repair=True)
             if not data["block"]:
                 data["block"] = {"reason": reason, "by": slug, "at": datetime.now().astimezone().isoformat(timespec="seconds")}
+                _save(file, data)
+    except OSError:
+        pass
+
+
+def clear_block(board: str, reason: str) -> None:
+    """Forget today's stop when it was for `reason` and the person has just fixed it (a new login)."""
+    file = path(board)
+    try:
+        with _lock(file.with_suffix(".lock")):
+            data = _read(file, repair=True)
+            if data["block"] and data["block"]["reason"] == reason:
+                data["block"] = None
                 _save(file, data)
     except OSError:
         pass

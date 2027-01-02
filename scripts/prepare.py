@@ -473,11 +473,12 @@ def closed_by_date(closes: str | None, text: str = "") -> str:
 
 def prepare(slug: str, max_n: int, requeue: list[str] | None = None, only: bool = False) -> list[dict[str, Any]]:
     import methods
-    from sources import ntgov, seek
+    from sources import linkedin, ntgov, seek
     base = cand_dir(slug)
     targets = read_json(base / "targets.json")
     ntgov.start_run()
     seek.set_backend(methods.seek_backend(slug), slug, "prepare")              # the SEEK read method the person selected (default: API)
+    linkedin.set_backend(methods.linkedin_backend(slug))
     tracked = {a["key"]: a for a in load(slug)}
     seen = set(tracked) - set(requeue or [])
     short = [] if only else [j for j in read_json(run_dir(slug) / "shortlist.json")["shortlist"] if j["key"] not in seen]

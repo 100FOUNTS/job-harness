@@ -29,6 +29,8 @@ PORTALS = {
                     permitted=False, opt_in=True),
              method("apply", "quick-apply", "Scripted Quick Apply", needs_account=True, permitted=False)],
     "linkedin": [method("read", "guest", "Guest search", permitted=False),
+                 method("read", "account", "Logged-in account, read-only (LinkedIn can restrict it)", needs_account=True,
+                        permitted=False, opt_in=True),
                  method("apply", "easy-apply", "Easy Apply", needs_account=True, permitted=False, implemented=True)],
     "indeed": [method("read", "browser", BROWSER_READ, opt_in=True),
                method("apply", "indeed-apply", "Indeed Apply (your logged-in browser)",
@@ -147,6 +149,12 @@ def seek_backend(slug):
         return "search"
     rows = read_state(slug).get("seek", [])
     return "browser" if any(r["id"] == "browser" and r["enabled"] for r in rows) else "search"
+
+
+def linkedin_backend(slug):
+    """"account" when the person selected and approved LinkedIn's account read method, otherwise "guest"."""
+    rows = read_state(slug).get("linkedin", []) if slug else []
+    return "account" if any(r["id"] == "account" and r["enabled"] for r in rows) else "guest"
 
 
 def board_backend(slug, board):
